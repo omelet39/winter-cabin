@@ -77,6 +77,7 @@ const Sound = (() => {
     if (k === 'log') { n(t, .2, .9, 300); for (let i = 0; i < 9; i++) n(t + .15 + Math.random() * .8, .04, .6, 2600); }
     if (k === 'cat') for (let i = 0; i < 44; i++) n(t + i * .045, .035, .35 * (.6 + .4 * Math.sin(i / 5)), 110);
     if (k === 'door') { for (let i = 0; i < 7; i++) tone('sawtooth', 150 + Math.sin(i * 1.7) * 40 + i * 9, t + i * .075, .07, .035, { to: tg, wet: 0, lp: 900 }); n(t + .6, .16, .5, 170); }
+    if (k === 'knock') for (const d of [0, .22, .44]) { tone('sine', 150, t + d, .09, .3, { to: tg, wet: 0, lp: 700 }); n(t + d, .03, .5, 260); }
     if (k === 'page') n(t, .22, .25, 3800, 'highpass'); if (k === 'pour') for (let i = 0; i < 12; i++) tone('sine', 420 + i * 28 + Math.random() * 90, t + i * .07, .08, .08, { to: tg, wet: 0 });
     if (k === 'click') tone('square', 880, t, .04, .04, { to: tg, wet: 0 });
   }

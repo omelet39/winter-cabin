@@ -34,13 +34,16 @@
     ['gate', '門：打開', -112, 86, 58, 84, () => visit(-38, 206, 'stand', () => {
       S.p.dir = -1; S.doorTo = S.doorTo ? 0 : 1; Sound.fx('door'); Sound.draft = S.doorTo; $('spot-gate').firstElementChild.textContent = S.doorTo ? '門：關上' : '門：打開';
       if (S.doorTo && S.cat.awake <= 0 && Math.random() < .5) Scene.catGo([-82, 214], Scene.catPose('sit', 10, -1)); // 貓有時會好奇跑來看
-      say(!S.doorTo ? '門關好了，暖和多了。' : (S.dayTo ? ['外面一片白茫茫。', '風雪灌進來了，快關上！', '陽光好亮，雪都在發光。'] : ['雪落在門口，好安靜。', '風雪灌進來了，快關上！', '哇，極光就在門外！'])[S.weather]);
+      if (S.doorTo && S.parcel) { setTimeout(() => S.parcel = 0, 5000); return say(pick(['有包裹！裡面是一盒手工餅乾。', '有包裹！是朋友寄來的明信片。', '有包裹！裡面是一雙毛線襪。', '有包裹！是一包可可粉，剛好快喝完了。', '有包裹！寄件人寫著「過路的狐狸」。']), 7); }
+      say(!S.doorTo ? '門關好了，暖和多了。' : Scene.theme().out ? wxText(Scene.theme().wsay) : (S.dayTo ? ['外面一片白茫茫。', '風雪灌進來了，快關上！', '陽光好亮，雪都在發光。'] : ['雪落在門口，好安靜。', '風雪灌進來了，快關上！', '哇，極光就在門外！'])[S.weather]);
     }, 7)], // id, 名稱, 熱區 x y w h, 動作
     ['bed', '床：小睡', 506, 124, 68, 110, () => Scene.go(492, 216, () => { S.p.pose = 'sleep'; idle = 1e9; say('躺一下就好…'); })],
     ['lamp', '檯燈：開關', 12, 134, 20, 26, () => visit(26, 204, 'reach', () => { S.lamp = !S.lamp; save('lamp', S.lamp); Sound.fx('click'); say(S.lamp ? '亮一點比較好讀。' : '只留爐火的光。'); })],
     ['desk', '書桌：工作', 33, 138, 58, 64, () => { setAct('work'); say(T.run ? '繼續工作。' : '坐好了，按「開始」就專心。'); }],
     ['shelf', '書櫃：抽一本書', 262, 60, 38, 130, () => visit(284, 204, 'reach', () => { Sound.fx('page'); say(pick(POEMS), 9); }, 9)],
     ['fire', '壁爐：添柴', 330, 122, 50, 68, () => visit(355, 204, 'reach', () => { S.fire = 1; S.glow = 1.18; Sound.fx('log'); say('添了柴，火又旺起來了。'); })],
+    ['cal', '月曆：專注紀錄', 587, 50, 29, 37, () => openRec()],
+    ['jars', '玻璃罐：紙星星', 506, 72, 64, 24, () => say(S.total ? `罐子裡有 ${S.total} 顆紙星星，一顆番茄折一顆。` : '空的罐子。完成一顆番茄，就折一顆星星放進去。')],
     ['chair', '扶手椅：讀書', 254, 186, 54, 70, () => { setAct('read'); say(T.run ? '翻到剛剛那一頁。' : '書翻開了，按「開始」就專心。'); }],
     ['pot', '茶壺：倒熱可可', 324, 218, 30, 38, () => { const sip = () => { Sound.fx('pour'); say(pick(['熱可可，加兩顆棉花糖。', '好燙，慢慢喝。', '手也暖起來了。'])); }; if (S.p.pose === 'read') { S.p.sip = 6; sip(); } else visit(376, 250, 'drink', () => { S.p.dir = -1; sip(); }, 7); }],
     ['rug', '地毯：烤火', 360, 226, 40, 38, () => { setAct('rest'); say('把手伸近一點，好暖。'); }],
@@ -48,7 +51,7 @@
     ['cat', '貓：摸摸', 296, 212, 34, 28, () => { const [x, y, at] = Scene.catHold(20), up = at !== 'floor', left = !up && x > 200; visit(up ? 100 : x + (left ? -31 : 31), up ? 218 : Math.max(206, Math.min(272, y - 2)), 'stand', () => { S.p.dir = up || left ? 1 : -1; S.cat.dir = -S.p.dir; S.cat.awake = 6; Sound.fx('cat'); say(pick(up ? ['牠在上面當國王。', '伸手才摸得到，呼嚕呼嚕…'] : ['呼嚕呼嚕…', '牠把頭靠過來蹭了蹭。', '貓說：喵。']), 4); }); }],
     ['gram', '唱機：播放音樂', 436, 106, 50, 84, () => visit(460, 204, 'reach', () => { if (Tube.cur) { const was = Tube.playing; toggleMusic(); say(was ? '唱針抬起來了。' : '繼續放。'); return; } const y = ytOn; toggleMusic(); say(y && !Sound.playing ? '唱針抬起來了。YT Music 要到它的分頁暫停。' : Sound.playing ? `正在放〈${Sound.cur.name}〉` : '唱針抬起來了。'); })],
     ['board', '備忘板：寫便條', 436, 58, 52, 44, () => { openDock(); $('draft').focus({ preventScroll: innerWidth > 899 }); visit(462, 204, 'reach', () => { const n = notes.filter(x => !x.done).length; say(n ? `板子上還有 ${n} 張便條。` : '板子是空的，真清爽。'); }); }],
-    ['tree', '聖誕樹：燈飾', 196, 66, 64, 146, () => visit(192, 226, 'stand', () => { S.p.dir = 1; S.tree = !S.tree; save('tree', S.tree); Sound.fx('click'); say(S.tree ? S.dayTo ? '白天點燈也很漂亮。' : '燈亮了，冬夜快樂。' : '先讓樹休息一下。'); })]
+    ['tree', '聖誕樹：燈飾', 196, 66, 64, 146, () => visit(192, 226, 'stand', () => { S.p.dir = 1; S.tree = !S.tree; save('tree', S.tree); Sound.fx('click'); say(S.tree ? '燈亮了，真漂亮。' : '燈關了，先休息一下。'); })]
   ];
   for (const [id, name, x, y, w, h, fn] of items) { const b = document.createElement('button'), s = document.createElement('span'); b.id = 'spot-' + id; s.textContent = name; b.append(s); b.style.cssText = `left:${(x + Scene.PAD) / Scene.CW * 100}%;top:${(y + Scene.TOP) / Scene.H * 100}%;width:${w / Scene.CW * 100}%;height:${h / Scene.H * 100}%`; if (id === 'tree') s.style.bottom = '80%'; b.onclick = e => { e.stopPropagation(); if (!drag.moved) { pan = 0; b.classList.add('hit'); fn(); } }; b.onpointerleave = b.onblur = () => b.classList.remove('hit'); $('spots').append(b); }
 
@@ -62,7 +65,7 @@
   addEventListener('pointerup', () => { drag.on = false; }); addEventListener('pointercancel', () => { drag.on = false; });
   world.addEventListener('click', e => { if (drag.moved) return; const r = world.getBoundingClientRect(), x = (e.clientX - r.left) / sc - Scene.PAD, y = (e.clientY - r.top) / sc - Scene.TOP; if (y > 168) { pan = 0; Scene.go(Math.max(-160, Math.min(Scene.XR - 25, x)), Scene.LANE, () => idle = 40); } });
   const keys = {};
-  const typing = e => /INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName) || e.target.isContentEditable || $('set').open || $('yt').open || $('door').open;
+  const typing = e => /INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName) || e.target.isContentEditable || $('set').open || $('yt').open || document.querySelector('dialog[open]');
   addEventListener('keydown', e => { if (typing(e)) return; if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { keys[e.key] = 1; e.preventDefault(); } if (e.key === ' ') { e.preventDefault(); $('go').click(); } });
   addEventListener('keyup', e => { delete keys[e.key]; }); addEventListener('blur', () => { delete keys.ArrowLeft; delete keys.ArrowRight; });
   const catSpot = $('spot-cat').style;
@@ -87,7 +90,12 @@
   /* ===== 番茄鐘 ===== */
   const cfg = Object.assign({ focus: 25, short: 5, long: 15, every: 4, auto: true }, load('cfg', {}));
   const T = Object.assign({ mode: 'focus', left: cfg.focus * 60, total: cfg.focus * 60, end: 0, run: false, round: 0 }, load('timer', {}));
-  let stat = load('stat', {}); const today = () => { if (stat.d !== day()) stat = { d: day(), n: 0, m: 0 }; return stat; };
+  let stat = load('stat', {}); 
+  const log = load('log', {}), dkey = d => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; if (stat.d && stat.n && !log[stat.d]) log[stat.d] = { n: stat.n, m: stat.m };
+  const trace = () => { S.total = Object.values(log).reduce((a, r) => a + r.n, 0); const d = new Date(); S.days = {}; for (let i = 1; i < 32; i++) S.days[i] = log[`${d.getFullYear()}-${d.getMonth() + 1}-${i}`]?.n || 0; };
+  const record = m => { const s = today(), r = log[day()] ||= { n: 0, m: 0 }; s.n++; s.m += m; r.n++; r.m += m; save('stat', stat); save('log', log); trace(); }; trace();
+  const gain = () => (!Scene.theme().out && { 3: '院子裡有人開始堆雪人了。', 6: '雪人長高了！', 10: '雪人完成了，開門看看。' }[S.total]) || (S.total <= 25 ? '書櫃多了一本書。' : '罐子裡多了一顆星星。');
+  const today = () => { if (stat.d !== day()) stat = { d: day(), n: 0, m: 0 }; return stat; };
   const keep = () => save('timer', T), NAME = { focus: '專注', short: '短休息', long: '長休息' };
   const fmt = s => { s = Math.max(0, Math.ceil(s)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
   const remain = () => T.run ? (T.end - Date.now()) / 1000 : T.left;
@@ -98,7 +106,7 @@
   }
   function finish(skipped) {
     const was = T.mode, run = cfg.auto && !(skipped && !T.run);
-    if (was === 'focus') { if (!skipped) { const s = today(); s.n++; s.m += Math.round(T.total / 60); save('stat', s); T.round++; S.logs = s.n; } setMode(!skipped && T.round % cfg.every === 0 ? 'long' : 'short', run); settle('rest'); if (!skipped) { Sound.bell(true); say('一顆番茄完成！來烤火吧。', 8); } }
+    if (was === 'focus') { if (!skipped) { record(Math.round(T.total / 60)); T.round++; } setMode(!skipped && T.round % cfg.every === 0 ? 'long' : 'short', run); settle('rest'); if (!skipped) { Sound.bell(true); say('一顆番茄完成！\n' + gain(), 8); } }
     else { setMode('focus', run); settle(act); if (!skipped) { Sound.bell(false); say('休息夠了，回到位子上。', 8); } }
   }
   function draw() {
@@ -112,8 +120,8 @@
   document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => setAct(b.dataset.act));
   $('go').onclick = $('mini').onclick = () => { if (T.run) { T.left = Math.max(1, remain()); T.run = false; } else { Sound.init(); T.end = Date.now() + T.left * 1000; T.run = true; settle(T.mode === 'focus' ? act : 'rest'); say(T.mode === 'focus' ? `專心 ${Math.ceil(T.left / 60)} 分鐘，開始。` : '放鬆一下，火正旺。'); } keep(); draw(); };
   $('reset').onclick = () => setMode(T.mode); $('skip').onclick = () => finish(true);
-  $('setBtn').onclick = () => { for (const k of ['focus', 'short', 'long', 'every']) $('s-' + k).value = cfg[k]; $('s-auto').checked = cfg.auto; $('set').showModal(); };
-  $('set').addEventListener('close', () => { for (const k of ['focus', 'short', 'long', 'every']) { const e = $('s-' + k), v = Math.round(+e.value); if (v) cfg[k] = Math.max(+e.min, Math.min(+e.max, v)); } cfg.auto = $('s-auto').checked; save('cfg', cfg); if (!T.run && T.left === T.total) setMode(T.mode); draw(); });
+  $('setBtn').onclick = () => { for (const k of ['focus', 'short', 'long', 'every']) $('s-' + k).value = cfg[k]; $('s-auto').checked = cfg.auto; $('s-awake').checked = cfg.awake !== false; $('set').showModal(); };
+  $('set').addEventListener('close', () => { for (const k of ['focus', 'short', 'long', 'every']) { const e = $('s-' + k), v = Math.round(+e.value); if (v) cfg[k] = Math.max(+e.min, Math.min(+e.max, v)); } cfg.auto = $('s-auto').checked; cfg.awake = $('s-awake').checked; save('cfg', cfg); if (!T.run && T.left === T.total) setMode(T.mode); draw(); });
   $('set').addEventListener('click', e => { if (e.target === $('set')) $('set').close(); });
 
   /* ===== 音樂 ===== */
@@ -224,13 +232,48 @@
   const dock = open => { $('app').classList.toggle('closed', !open); $('dockBtn').textContent = open ? '收起面板' : '展開面板'; $('dockBtn').setAttribute('aria-expanded', open); $('mini').hidden = open; };
   const openDock = () => dock(true); $('dockBtn').onclick = () => dock($('app').classList.contains('closed'));
 
-  let look = load('look', 'boy'); const setLook = k => { look = k; Scene.setLook(k); $('look').textContent = '角色：' + (k === 'girl' ? '女生' : '男生'); save('look', k); };
-  setLook(look); $('look').onclick = () => setLook(look === 'girl' ? 'boy' : 'girl');
+  // 換裝：帽子圍巾一組顏色、毛衣一組顏色，沒選就用角色原本的
+  const HATS = [['紅', '#c8443f', '#99303a', '#e4705f'], ['湖綠', '#3f8a90', '#2c666f', '#7cc0bd'], ['芥黃', '#d99a35', '#a8702a', '#f3c468'], ['松綠', '#4f8a55', '#34643f', '#83b980'], ['靛藍', '#4b62a8', '#33437c', '#7f95d4'], ['薰衣草', '#9470b4', '#6a4d88', '#bd9bd6']];
+  const TOPS = [['芥末黃', '#e3a548', '#bd7d35'], ['莓紅', '#cf5f78', '#a34360'], ['奶油白', '#efe0c4', '#cbb494'], ['霧藍', '#6f9fc0', '#4c7797'], ['抹茶', '#8fae62', '#688544'], ['可可', '#9a6a4e', '#704734']];
+  let look = load('look', 'boy'), wear = load('wear', {});
+  const setLook = () => { Scene.setLook(look, { hat: HATS[wear.hat]?.slice(1), sw: TOPS[wear.sw]?.slice(1) }); document.querySelectorAll('[data-look]').forEach(b => b.setAttribute('aria-pressed', b.dataset.look === look)); document.querySelectorAll('.sw').forEach(b => b.setAttribute('aria-pressed', wear[b.dataset.k] === +b.dataset.i)); save('look', look); save('wear', wear); };
+  for (const [k, list] of [['hat', HATS], ['sw', TOPS]]) $('w-' + k).append(...list.map(([name, c, d], i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sw'; b.dataset.k = k; b.dataset.i = i; b.title = name; b.setAttribute('aria-label', name); b.style.background = `linear-gradient(90deg,${c} 65%,${d} 65%)`; b.onclick = () => { if (wear[k] === i) delete wear[k]; else wear[k] = i; setLook(); }; return b; }));
+  document.querySelectorAll('[data-look]').forEach(b => b.onclick = () => { look = b.dataset.look; setLook(); }); setLook();
+  $('look').onclick = () => $('wear').showModal(); for (const d of ['wear', 'rec']) $(d).addEventListener('click', e => { if (e.target === $(d)) $(d).close(); });
+
+  /* ===== 專注紀錄 ===== */
+  let month = 0;
+  function drawRec() {
+    const n = new Date(), a = new Date(n.getFullYear(), n.getMonth() + month, 1), y = a.getFullYear(), m = a.getMonth(), len = new Date(y, m + 1, 0).getDate(), get = d => log[dkey(d)] || { n: 0, m: 0 };
+    $('recM').textContent = `${y} 年 ${m + 1} 月`; $('recNext').disabled = month >= 0;
+    const cells = [...'日一二三四五六'].map(t => Object.assign(document.createElement('b'), { textContent: t })); for (let i = 0; i < a.getDay(); i++) cells.push(document.createElement('i'));
+    for (let i = 1; i <= len; i++) { const r = get(new Date(y, m, i)), e = document.createElement('span'); e.textContent = i; e.dataset.n = Math.min(4, r.n); if (!month && i === n.getDate()) e.className = 'now'; e.title = r.n ? `${r.n} 顆，${r.m} 分鐘` : '沒有紀錄'; e.setAttribute('aria-label', `${m + 1} 月 ${i} 日，${e.title}`); cells.push(e); }
+    $('recGrid').replaceChildren(...cells);
+    let wk = 0; for (let i = 0; i <= (n.getDay() + 6) % 7; i++) wk += get(new Date(n.getFullYear(), n.getMonth(), n.getDate() - i)).m;
+    let st = 0; for (let i = get(n).n ? 0 : 1; get(new Date(n.getFullYear(), n.getMonth(), n.getDate() - i)).n; i++) st++;
+    const hm = t => t < 60 ? `${t} 分鐘` : `${Math.floor(t / 60)} 小時${t % 60 ? ` ${t % 60} 分` : ''}`, all = Object.values(log).reduce((s, r) => s + r.m, 0);
+    $('recSum').textContent = S.total ? `這週專注 ${hm(wk)}，連續 ${st} 天。\n累計 ${S.total} 顆番茄，${hm(all)}。` : '還沒有紀錄。完成一顆番茄，那天就會塗上顏色，書櫃也會多一本書。';
+  }
+  const openRec = () => { month = 0; drawRec(); $('rec').showModal(); }; $('recBtn').onclick = openRec; $('recPrev').onclick = () => { month--; drawRec(); }; $('recNext').onclick = () => { month++; drawRec(); };
+
+  /* ===== 螢幕不熄 ===== */
+  let lock = null, asking = false;
+  const awake = async () => { const want = T.run && cfg.awake !== false && document.visibilityState === 'visible'; if (!want) { lock?.release().catch(() => { }); lock = null; return; } if (lock || asking || !navigator.wakeLock) return; asking = true; try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => lock = null); } catch { } asking = false; };
+  setInterval(awake, 3000); document.addEventListener('visibilitychange', awake);
+
+  /* ===== 偶爾發生的小事 ===== */
+  S.nextEv = 150 + Math.random() * 200;
+  const EV = {
+    fox: () => { S.ev = { k: 'fox', t: 0 }; say('窗外有隻狐狸走過去了。'); }, deer: () => { S.ev = { k: 'deer', t: 0 }; say('噓…外面有一隻鹿。'); }, rabbit: () => { S.ev = { k: 'rabbit', t: 0 }; say('有隻兔子跳過去了！'); },
+    star: () => { S.ev = { k: 'star', t: 0 }; say('流星！快許願。'); }, parcel: () => { if (S.doorTo) return EV.fox(); S.parcel = 1; Sound.fx('knock'); say('叩叩叩…門口好像有東西。', 7); }
+  };
+  Scene.onFrame(dt => { if ((S.nextEv -= dt) > 0) return; S.nextEv = 240 + Math.random() * 300; const k = Object.keys(EV).filter(k => k !== 'star' || (!S.dayTo && S.weather !== 1)).filter(k => k !== 'parcel' || !S.parcel); EV[S.forceEv || pick(k)](); S.forceEv = null; });
 
   // 時間：夜晚／白天／自動（照裝置時鐘，6 點到 18 點算白天）
   let when = load('when', 'night'); const WHEN = { night: '夜晚', day: '白天', auto: '自動' };
-  const drawWeather = () => { $('weather').textContent = '天氣：' + ['小雪', '風雪', S.dayTo ? '放晴' : '極光'][S.weather]; };
-  $('weather').onclick = () => { S.weather = (S.weather + 1) % 3; save('weather', S.weather); drawWeather(); say(['雪慢慢地下。', '風雪變大了，還好在屋裡。', S.dayTo ? '雪停了，太陽出來了！' : '雪停了，是極光！'][S.weather]); };
+  const wxText = a => a[S.weather < 2 ? S.weather : S.dayTo ? 2 : 3];
+  const drawWeather = () => { $('weather').textContent = '天氣：' + wxText(Scene.theme().wx); };
+  $('weather').onclick = () => { S.weather = (S.weather + 1) % 3; save('weather', S.weather); drawWeather(); say(wxText(Scene.theme().wsay)); };
   // 窄螢幕：上方按鈕收進「選單」，點外面或按 Esc 收起
   const menu = open => { $('corner').classList.toggle('open', open); $('menuBtn').setAttribute('aria-expanded', open); $('menuBtn').textContent = open ? '收起選單' : '選單'; };
   menu(false); $('menuBtn').onclick = () => menu(!$('corner').classList.contains('open'));
@@ -241,8 +284,12 @@
   $('when').onclick = () => { setWhen({ night: 'day', day: 'auto', auto: 'night' }[when]); say(when === 'auto' ? '照現在的時間，' + (S.dayTo ? '是白天。' : '是晚上。') : S.dayTo ? '天亮了，早安。' : '天黑了，把火生旺一點。'); };
 
   S.weather = load('weather', 0); S.lamp = load('lamp', true); S.tree = load('tree', true);
-  if (T.run && remain() <= 0) { const m = T.mode; if (m === 'focus' && today()) { stat.n++; stat.m += Math.round(T.total / 60); save('stat', stat); T.round++; } setMode(m === 'focus' ? 'short' : 'focus'); }
+  if (T.run && remain() <= 0) { const m = T.mode; if (m === 'focus') { record(Math.round(T.total / 60)); T.round++; } setMode(m === 'focus' ? 'short' : 'focus'); }
   if (T.run && T.mode === 'focus') { home = act; const p = S.p; p.pose = act; if (act === 'read') p.x = 312; }
   drawMusic(); drawNotes(); draw(); setInterval(() => { if (T.run && remain() <= 0) finish(false); else draw(); }, 250);
-  Scene.start(); say('外面好冷，先烤一下火。\n點房間裡的東西試試看。', 8);
+  // 主題預覽：網址帶 ?theme= 才會出現切換選單
+  const applyTheme = k => { Scene.setTheme(k); $('spot-tree').firstElementChild.textContent = Scene.theme().slotName; $('spot-fire').firstElementChild.textContent = Scene.theme().fireName ? `壁爐：${Scene.theme().fireName}` : '壁爐：添柴'; drawWeather(); };
+  const q = new URLSearchParams(location.search).get('theme');
+  if (q !== null) { const e = $('themeSel'); e.append(new Option('冬天（現在的樣子）', ''), ...Scene.themes().map(([k, n]) => new Option(n, k))); e.value = q; if (e.selectedIndex < 0) e.selectedIndex = 0; $('themeBar').hidden = false; const go = () => { applyTheme(e.value); history.replaceState(null, '', '?theme=' + e.value); say(Scene.theme().hello || '外面好冷，先烤一下火。'); }; e.onchange = go; for (const [id, d] of [['themePrev', -1], ['themeNext', 1]]) $(id).onclick = () => { e.selectedIndex = (e.selectedIndex + d + e.length) % e.length; go(); }; applyTheme(e.value); }
+  Scene.start(); say((Scene.theme().hello || '外面好冷，先烤一下火。') + '\n點房間裡的東西試試看。', 8);
 }

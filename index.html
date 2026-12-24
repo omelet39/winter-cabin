@@ -14,12 +14,14 @@
       <div id="bubble" role="status" aria-live="polite" hidden></div>
     </div>
     <h1 id="title" class="sr">冬夜小木屋</h1>
+    <div id="themeBar" hidden><button id="themePrev" aria-label="上一個主題">◀</button><select id="themeSel" aria-label="主題預覽"></select><button id="themeNext" aria-label="下一個主題">▶</button></div>
     <button id="mini" hidden></button>
     <div id="corner"><claude-people></claude-people><claude-comment></claude-comment><claude-share></claude-share>
       <button id="menuBtn" aria-expanded="false" aria-controls="tools">選單</button>
       <div id="tools"><button id="when"></button>
       <button id="weather"></button>
-      <button id="look"></button>
+      <button id="look">換裝</button>
+      <button id="recBtn">紀錄</button>
       <button id="dockBtn" aria-expanded="true" aria-controls="dock">收起面板</button></div></div>
   </section>
   <section id="tv" aria-label="YouTube 播放器" hidden><div class="tvbar"><button id="tvGrip" aria-label="調整播放器大小，可拖曳或用方向鍵" title="拖曳調整大小"></button><span id="tvName"></span><div id="tvCtl"><button id="tvPrev" aria-label="上一首">◀◀</button><button id="tvPlay">暫停</button><button id="tvNext" aria-label="下一首">▶▶</button></div><button id="tvMin" aria-expanded="true" aria-controls="tvFrame">縮小</button><button id="tvSide">換邊</button><button id="tvClose">關閉</button></div><div id="tvFrame"><div id="tvBox"></div></div></section>
@@ -51,16 +53,27 @@
   <label for="s-long">長休息（分鐘）<input id="s-long" type="number" min="1" max="90"></label>
   <label for="s-every">幾顆番茄後長休息<input id="s-every" type="number" min="2" max="10"></label>
   <label for="s-auto" class="chk"><input id="s-auto" type="checkbox">時間到自動接下一段</label>
+  <label for="s-awake" class="chk"><input id="s-awake" type="checkbox">計時的時候螢幕不要關</label>
   <div class="row"><button class="main">完成</button></div></form></dialog>
 <dialog id="door" aria-labelledby="doorT"><form method="dialog"><h2 id="doorT">門牌</h2>
   <label class="sr" for="doorName">小木屋的名字</label><input id="doorName" maxlength="12" placeholder="冬夜小木屋" autocomplete="off">
   <p class="tip">最多 12 個字。留空就用原本的名字。</p>
   <div class="row"><button class="main">掛上</button><button type="button" id="doorNo">取消</button></div></form></dialog>
+<dialog id="wear" aria-labelledby="wearT"><form method="dialog"><h2 id="wearT">換裝</h2>
+  <div class="seg two" role="group" aria-label="角色"><button type="button" data-look="boy">男生</button><button type="button" data-look="girl">女生</button></div>
+  <p>帽子和圍巾</p><div id="w-hat" class="sws" role="group" aria-label="帽子和圍巾的顏色"></div>
+  <p>毛衣</p><div id="w-sw" class="sws" role="group" aria-label="毛衣的顏色"></div>
+  <p class="tip">再點一次已選的顏色，就換回原本的。</p>
+  <div class="row"><button class="main">完成</button></div></form></dialog>
+<dialog id="rec" aria-labelledby="recT"><form method="dialog"><h2 id="recT">專注紀錄</h2>
+  <div class="recTop"><button type="button" id="recPrev" aria-label="上個月">◀</button><span id="recM" aria-live="polite"></span><button type="button" id="recNext" aria-label="下個月">▶</button></div>
+  <div id="recGrid"></div><p id="recSum"></p>
+  <div class="row"><button class="main">關閉</button></div></form></dialog>
 <dialog id="yt" aria-labelledby="ytT"><h2 id="ytT">YT Music 捷徑</h2>
   <form id="ytFind"><label class="sr" for="ytQ">搜尋 YT Music</label><input id="ytQ" placeholder="搜尋歌曲、歌手、歌單" autocomplete="off"><a id="ytGo" class="btn main" target="_blank" rel="noopener" href="https://music.youtube.com/">開啟</a></form>
   <ul id="ytList"></ul>
   <form id="ytAdd"><p>把常聽的歌單存成捷徑</p><label class="sr" for="ytName">名稱</label><input id="ytName" maxlength="40" placeholder="名稱，例如：讀書歌單" autocomplete="off"><label class="sr" for="ytUrl">連結</label><input id="ytUrl" placeholder="貼上 YT Music 或 YouTube 連結" autocomplete="off"><p id="ytErr" role="alert" hidden>這不是 YT Music 或 YouTube 的連結。</p><button class="main">存成捷徑</button></form>
   <p class="tip" id="ytTip">音樂會在新分頁播放，暫停和切歌請在那邊操作。木屋的爐火和風雪聲會繼續。</p>
   <button id="ytClose">關閉</button></dialog>
-<script src="scene.js"></script><script src="audio.js"></script><script src="tube.js"></script><script src="app.js"></script>
+<script src="themes.js"></script><script src="scene.js"></script><script src="audio.js"></script><script src="tube.js"></script><script src="app.js"></script>
 </body></html>

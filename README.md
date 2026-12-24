@@ -9,6 +9,7 @@ python3 -m http.server 8000
 ```
 
 - `scene.js`：像素場景與角色
+- `themes.js`：季節與節日主題（網址加 `?theme=` 可以預覽、切換）
 - `audio.js`：即時合成的音樂與音效
 - `tube.js`：YouTube IFrame API 播放器
 - `app.js`：互動、番茄鐘、備忘錄、歌單捷徑
