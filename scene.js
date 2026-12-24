@@ -481,17 +481,34 @@ const Scene = (() => {
       else { const d = Math.hypot(dx, dy), m = dt * 42; cat.f += dt * 9; if (d <= m) { cat.x = n[0]; cat.y = n[1]; cat.path.shift(); } else { cat.x += dx / d * m; cat.y += dy / d * m; } }
     } else if (!still && (cat.rest -= dt) <= 0) catDecide();
   }
+  // 貓的毛色：a 身體、d 花紋與尾巴、w 肚子、z 嘴邊、ears 耳朵、marks 花紋（空的就沒有）、eye 眼睛、sock 腳掌、mask 臉上的深色
+  const COATS = {
+    orange: { name: '橘貓', a: '#ee9a4d', d: '#c96f35', w: '#fbeed8' },
+    tabby: { name: '灰虎斑', a: '#a3a8ae', d: '#626a75', w: '#eceeea', eye: '#8fd06a' },
+    calico: { name: '三花', a: '#fbf3e4', d: '#4a3c44', w: '#fffaf0', ears: ['#e98a3f', '#4a3c44'], marks: ['#e98a3f', '#4a3c44', '#e98a3f'], brow: null, patch: 1 },
+    black: { name: '黑貓', a: '#4b4557', d: '#393444', w: '#4b4557', z: '#5a5367', marks: [], brow: null, eye: '#ffd24a' },
+    tuxedo: { name: '賓士貓', a: '#4b4557', d: '#393444', w: '#fbf6ec', marks: [], brow: null, eye: '#9fe08a', sock: '#fbf6ec' },
+    white: { name: '白貓', a: '#f8f3e8', d: '#e2d6c6', w: '#ffffff', marks: [], brow: null, ears: ['#f3c9c0', '#f3c9c0'], eye: '#62b4ea' },
+    siamese: { name: '暹羅貓', a: '#f1e3ca', d: '#6e4c40', w: '#f8efdc', z: '#6e4c40', mask: '#8d6856', ears: ['#6e4c40', '#6e4c40'], marks: [], brow: null, sock: '#6e4c40', eye: '#7fd0ff' },
+    blue: { name: '藍貓', a: '#8795aa', d: '#6d7a90', w: '#96a4b8', marks: [], brow: null, eye: '#ffb545' }
+  };
+  let coat = COATS.orange, neck = null;
+  const setCat = (k, nk) => { coat = COATS[k] || COATS.orange; neck = nk || null; };
+  function catArt(c, pose, K, nk, o) {
+    const t = S.t, happy = pose === 'happy', { a, d, w } = K, z = K.z || w, [e1, e2] = K.ears || [a, a], m = K.brow === null ? null : d, k = K.eye || '#2b1420', k0 = K.eye && K.a < '#5' ? '#1c1622' : '#2b1420';
+    const mark = (x, y, w2, h, i) => { const q = K.marks ? K.marks[i] : d; if (q && w2) R(c, x, y, w2, h, q); };
+    const band = (x, y, n) => { if (nk) { R(c, x, y, n, 2, nk[0]); R(c, x, y + 1, n, 1, nk[1]); R(c, x + n - 4, y + 2, 2, 2, '#ffd36a'); } }; // 項圈加鈴鐺
+      const head = (hx, hy, eye = 'open') => { R(c, hx, hy, 11, 9, a); R(c, hx, hy - 3, 3, 3, e1); R(c, hx + 8, hy - 3, 3, 3, e2); if (K.patch) { R(c, hx, hy, 4, 4, e1); R(c, hx + 8, hy, 3, 3, e2); } if (m) R(c, hx + 4, hy, 2, 3, m); if (K.mask) R(c, hx + 2, hy + 3, 9, 3, K.mask); R(c, hx + 3, hy + 6, 8, 3, z); if (eye === 'open') { R(c, hx + 3, hy + 3, 2, 2, k); R(c, hx + 8, hy + 3, 2, 2, k); if (K.eye) { R(c, hx + 4, hy + 3, 1, 2, '#2b1420'); R(c, hx + 9, hy + 3, 1, 2, '#2b1420'); } } else { R(c, hx + 2, hy + 4, 2, 1, k0); R(c, hx + 8, hy + 4, 2, 1, k0); } R(c, hx + 6, hy + 5, 2, 1, '#e56f6a'); o.hat?.(c, hx, hy); };
+      if (pose === 'sleep') { const h = still ? 0 : (Math.sin(t * 1.6) > 0 ? 1 : 0); R(c, -11, -9 - h, 20, 9 + h, a); R(c, -9, -11 - h, 14, 2, a); [-7, -3, 1].forEach((q, i) => mark(q, -11 - h, 2, 4, i)); if (nk) { R(c, 1, -8, 2, 7, nk[0]); R(c, 1, -8, 1, 7, nk[1]); } R(c, 3, -10, 11, 9, a); R(c, 3, -13, 3, 3, e1); R(c, 11, -13, 3, 3, e2); if (K.patch) { R(c, 3, -10, 4, 3, e1); R(c, 11, -10, 3, 3, e2); } if (K.mask) R(c, 5, -7, 8, 2, K.mask); R(c, 6, -5, 7, 3, z); R(c, 5, -6, 2, 1, k0); R(c, 10, -6, 2, 1, k0); R(c, -12, -3, 14, 3, d); R(c, 0, -3, 3, 3, w); o.hat?.(c, 3, -10); }
+      else if (pose === 'walk') { const air = o.jump, f = Math.floor(o.f) % 4, s1 = air ? 3 : [2, 0, -2, 0][f], b1 = air ? 0 : f % 2; R(c, -8 - s1, -5, 3, 5, d); R(c, 3 - s1, -5, 3, 5, d); R(c, -9, -12 - b1, 16, 8, a); [-6, -2, 2].forEach((q, i) => mark(q, -12 - b1, 2, 3, i)); R(c, -6, -5 - b1, 11, 1, w); R(c, -8 + s1, -5, 3, 5, a); R(c, 3 + s1, -5, 3, 5, a); R(c, -11, -15, 3, 6, d); R(c, -12, -20, 3, 6, d); if (K.sock) for (const q of [-8 - s1, 3 - s1, -8 + s1, 3 + s1]) R(c, q, -2, 3, 2, K.sock); head(4, -19 - b1); band(4, -10 - b1, 6); }
+      else if (pose === 'scratch') { const u = still ? 0 : Math.floor(t * 8) % 2; R(c, -5, -5, 5, 5, a); R(c, -6, -19, 9, 15, a); R(c, 0, -17, 3, 12, w); [-16, -12, -8].forEach((q, i) => mark(-6, q, 3, 2, i)); R(c, 2, -22 + u * 3, 6, 3, a); R(c, 2, -18 - u * 3, 6, 3, a); if (K.sock) { R(c, 6, -22 + u * 3, 2, 3, K.sock); R(c, 6, -18 - u * 3, 2, 3, K.sock); } R(c, -11, -3, 7, 3, d); head(-5, -28); band(-4, -19, 8); }
+      else { const lick = pose === 'lick' && !still && Math.sin(t * 6) > 0, sw = still ? 0 : Math.round(Math.sin(t * (happy ? 4 : 1.8)) * 2); R(c, -7, -12, 13, 12, a); R(c, 1, -10, 5, 10, w); R(c, -9, -8, 4, 8, a); mark(-7, K.patch ? -11 : -11, K.patch ? 5 : 3, K.patch ? 4 : 1, 0); mark(-7, -8, K.patch ? 0 : 3, 1, 1); R(c, -14, -3 + Math.min(0, sw), 7, 3, d); R(c, -15, -8 + sw, 3, 6, d);
+        head(-2, -22 + (lick ? 2 : 0), happy || pose === 'lick' || t % 5 < .2 ? 'shut' : 'open'); band(-1, -13, 8); if (pose === 'lick') R(c, 5, -15 + (lick ? 1 : 0), 4, 6, K.sock || a); if (pose === 'play') { const u = Math.sin(t * 7) > 0; R(c, 5, u ? -16 : -9, 7, 3, a); R(c, 11, u ? -17 : -9, 3, 4, w); } }
+  }
   function drawCat() {
     const t = S.t, { x, y } = cat, happy = cat.awake > 0, pose = happy ? 'happy' : cat.pose;
     if (cat.at === 'floor' && !cat.jump) R(g, x - 13, y - 1, 26, 3, 'rgba(30,12,20,.4)');
-    sprite(x, y, cat.dir, c => { const a = '#ee9a4d', d = '#c96f35', w = '#fbeed8', k0 = '#2b1420';
-      const head = (hx, hy, eye = 'open') => { R(c, hx, hy, 11, 9, a); R(c, hx, hy - 3, 3, 3, a); R(c, hx + 8, hy - 3, 3, 3, a); R(c, hx + 4, hy, 2, 3, d); R(c, hx + 3, hy + 6, 8, 3, w); if (eye === 'open') { R(c, hx + 3, hy + 3, 2, 2, k0); R(c, hx + 8, hy + 3, 2, 2, k0); } else { R(c, hx + 2, hy + 4, 2, 1, k0); R(c, hx + 8, hy + 4, 2, 1, k0); } R(c, hx + 6, hy + 5, 2, 1, '#e56f6a'); TH.catHat?.(c, hx, hy); };
-      if (pose === 'sleep') { const h = still ? 0 : (Math.sin(t * 1.6) > 0 ? 1 : 0); R(c, -11, -9 - h, 20, 9 + h, a); R(c, -9, -11 - h, 14, 2, a); for (const q of [-7, -3, 1]) R(c, q, -11 - h, 2, 4, d); R(c, 3, -10, 11, 9, a); R(c, 3, -13, 3, 3, a); R(c, 11, -13, 3, 3, a); R(c, 6, -5, 7, 3, w); R(c, 5, -6, 2, 1, k0); R(c, 10, -6, 2, 1, k0); R(c, -12, -3, 14, 3, d); R(c, 0, -3, 3, 3, w); TH.catHat?.(c, 3, -10); }
-      else if (pose === 'walk') { const air = !!cat.jump, f = Math.floor(cat.f) % 4, s1 = air ? 3 : [2, 0, -2, 0][f], b1 = air ? 0 : f % 2; R(c, -8 - s1, -5, 3, 5, d); R(c, 3 - s1, -5, 3, 5, d); R(c, -9, -12 - b1, 16, 8, a); for (const q of [-6, -2, 2]) R(c, q, -12 - b1, 2, 3, d); R(c, -6, -5 - b1, 11, 1, w); R(c, -8 + s1, -5, 3, 5, a); R(c, 3 + s1, -5, 3, 5, a); R(c, -11, -15, 3, 6, d); R(c, -12, -20, 3, 6, d); head(4, -19 - b1); }
-      else if (pose === 'scratch') { const u = still ? 0 : Math.floor(t * 8) % 2; R(c, -5, -5, 5, 5, a); R(c, -6, -19, 9, 15, a); R(c, 0, -17, 3, 12, w); for (const q of [-16, -12, -8]) R(c, -6, q, 3, 2, d); R(c, 2, -22 + u * 3, 6, 3, a); R(c, 2, -18 - u * 3, 6, 3, a); R(c, -11, -3, 7, 3, d); head(-5, -28); }
-      else { const lick = pose === 'lick' && !still && Math.sin(t * 6) > 0, sw = still ? 0 : Math.round(Math.sin(t * (happy ? 4 : 1.8)) * 2); R(c, -7, -12, 13, 12, a); R(c, 1, -10, 5, 10, w); R(c, -9, -8, 4, 8, a); R(c, -5, -11, 3, 1, d); R(c, -6, -8, 3, 1, d); R(c, -14, -3 + Math.min(0, sw), 7, 3, d); R(c, -15, -8 + sw, 3, 6, d);
-        head(-2, -22 + (lick ? 2 : 0), happy || pose === 'lick' || t % 5 < .2 ? 'shut' : 'open'); if (pose === 'lick') R(c, 5, -15 + (lick ? 1 : 0), 4, 6, a); if (pose === 'play') { const u = Math.sin(t * 7) > 0; R(c, 5, u ? -16 : -9, 7, 3, a); R(c, 11, u ? -17 : -9, 3, 4, w); } }
-    });
+    sprite(x, y, cat.dir, c => catArt(c, pose, coat, neck, { jump: !!cat.jump, f: cat.f, hat: TH.catHat }));
     if (happy) for (let i = 0; i < 3; i++) { const q = (t * .5 + i / 3) % 1; g.globalAlpha = 1 - q; const X = x - 8 + i * 7, Y = y - 28 - q * 16; R(g, X, Y, 2, 2, '#ff6f6a'); R(g, X + 3, Y, 2, 2, '#ff6f6a'); R(g, X, Y + 1, 5, 2, '#ff6f6a'); R(g, X + 1, Y + 3, 3, 1, '#ff6f6a'); R(g, X + 2, Y + 4, 1, 1, '#ff6f6a'); g.globalAlpha = 1; }
   }
 
@@ -561,5 +578,7 @@ const Scene = (() => {
   const anchor = () => { const p = S.p; return ({ sleep: [540, 126], work: [44, 132], read: [282, 182], warm: [p.x, p.y - 66] })[p.pose] || [p.x, p.y - 72]; };
   let last = 0; const hooks = [];
   function frame(now) { requestAnimationFrame(frame); if (now - last < 48) return; const dt = Math.min(.2, (now - last) / 1000); last = now; step(dt); render(); hooks.forEach(f => f(dt)); }
-  return { S, setLook, setTheme, theme: () => TH, themes: () => Object.entries(TK.T).map(([k, t]) => [k, t.name]), catGo, catHold, catPose, PAD, TOP, XR, CW, H, LANE, go, anchor, onFrame: f => hooks.push(f), tick: step, start: () => requestAnimationFrame(frame) };
+  // 換裝視窗裡的貓：畫在傳進來的小畫布上
+  const paintCat = (cv2, k, nk) => { const [t1, c1] = mk(34, 34), [t2, c2] = mk(34, 34), c = cv2.getContext('2d'); c1.translate(17, 31); const t = S.t; S.t = 1; catArt(c1, 'sit', COATS[k], nk, { f: 0 }); S.t = t; c2.drawImage(t1, 0, 0); c2.globalCompositeOperation = 'source-in'; c2.fillStyle = '#2b1420'; c2.fillRect(0, 0, 34, 34); c.clearRect(0, 0, 34, 34); for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) c.drawImage(t2, x, y); c.drawImage(t1, 0, 0); };
+  return { S, setLook, setCat, paintCat, coats: () => Object.entries(COATS).map(([k, v]) => [k, v.name]), setTheme, theme: () => TH, themes: () => Object.entries(TK.T).map(([k, t]) => [k, t.name]), catGo, catHold, catPose, PAD, TOP, XR, CW, H, LANE, go, anchor, onFrame: f => hooks.push(f), tick: step, start: () => requestAnimationFrame(frame) };
 })();

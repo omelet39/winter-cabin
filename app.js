@@ -239,6 +239,12 @@
   const setLook = () => { Scene.setLook(look, { hat: HATS[wear.hat]?.slice(1), sw: TOPS[wear.sw]?.slice(1) }); document.querySelectorAll('[data-look]').forEach(b => b.setAttribute('aria-pressed', b.dataset.look === look)); document.querySelectorAll('.sw').forEach(b => b.setAttribute('aria-pressed', wear[b.dataset.k] === +b.dataset.i)); save('look', look); save('wear', wear); };
   for (const [k, list] of [['hat', HATS], ['sw', TOPS]]) $('w-' + k).append(...list.map(([name, c, d], i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sw'; b.dataset.k = k; b.dataset.i = i; b.title = name; b.setAttribute('aria-label', name); b.style.background = `linear-gradient(90deg,${c} 65%,${d} 65%)`; b.onclick = () => { if (wear[k] === i) delete wear[k]; else wear[k] = i; setLook(); }; return b; }));
   document.querySelectorAll('[data-look]').forEach(b => b.onclick = () => { look = b.dataset.look; setLook(); }); setLook();
+  // 貓咪：毛色八種，項圈沒選就不戴
+  const kitty = load('kitty', { coat: 'orange' }), nk = () => HATS[kitty.neck]?.slice(1, 3);
+  const setKitty = () => { Scene.setCat(kitty.coat, nk()); document.querySelectorAll('.coat').forEach(b => { b.setAttribute('aria-pressed', b.dataset.c === kitty.coat); Scene.paintCat(b.firstChild, b.dataset.c, nk()); }); document.querySelectorAll('#w-neck .nk').forEach(b => b.setAttribute('aria-pressed', kitty.neck === +b.dataset.i)); save('kitty', kitty); };
+  $('w-coat').append(...Scene.coats().map(([k, name]) => { const b = document.createElement('button'), c = document.createElement('canvas'); c.width = c.height = 34; b.type = 'button'; b.className = 'coat'; b.dataset.c = k; b.append(c, name); b.onclick = () => { kitty.coat = k; setKitty(); Sound.fx('cat'); }; return b; }));
+  $('w-neck').append(...HATS.map(([name, c, d], i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'nk'; b.dataset.i = i; b.title = name; b.setAttribute('aria-label', name); b.style.background = `linear-gradient(90deg,${c} 65%,${d} 65%)`; b.onclick = () => { if (kitty.neck === i) delete kitty.neck; else kitty.neck = i; setKitty(); }; return b; }));
+  setKitty();
   $('look').onclick = () => $('wear').showModal(); for (const d of ['wear', 'rec']) $(d).addEventListener('click', e => { if (e.target === $(d)) $(d).close(); });
 
   /* ===== 專注紀錄 ===== */
@@ -290,7 +296,7 @@
   /* ===== 主題：照今天的日期換；網址帶 ?theme= 時改成手動預覽 ===== */
   const WINTER_HI = '外面好冷，先烤一下火。'; let themeKey = '';
   const label = (id, t) => $('spot-' + id).firstElementChild.textContent = t;
-  const applyTheme = k => { Scene.setTheme(themeKey = k); const t = Scene.theme(); label('tree', t.slotName); label('fire', t.fireName ? '壁爐：' + t.fireName : '壁爐：添柴'); label('pot', t.tea?.[0] || '茶壺：倒熱可可'); label('rug', t.fire ? '地毯：烤火' : '地毯：吹風'); document.querySelector('label[for=v-wind]').textContent = t.out && t.fx !== 'snow' ? '風聲' : '風雪'; $('scene').setAttribute('aria-label', `小木屋裡，一隻橘貓在地毯上。目前佈置：${t.name}`); drawWeather(); };
+  const applyTheme = k => { Scene.setTheme(themeKey = k); const t = Scene.theme(); label('tree', t.slotName); label('fire', t.fireName ? '壁爐：' + t.fireName : '壁爐：添柴'); label('pot', t.tea?.[0] || '茶壺：倒熱可可'); label('rug', t.fire ? '地毯：烤火' : '地毯：吹風'); document.querySelector('label[for=v-wind]').textContent = t.out && t.fx !== 'snow' ? '風聲' : '風雪'; $('scene').setAttribute('aria-label', `小木屋裡，一個人和一隻貓。目前佈置：${t.name}`); drawWeather(); };
   const q = new URLSearchParams(location.search).get('theme');
   if (q !== null) {
     const e = $('themeSel'), go = () => { applyTheme(e.value); history.replaceState(null, '', '?theme=' + e.value); say(Scene.theme().hello || WINTER_HI); };
