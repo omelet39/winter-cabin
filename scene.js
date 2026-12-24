@@ -10,7 +10,7 @@ const Scene = (() => {
   const S = {
     t: 0, fire: 1, lamp: true, tree: true, weather: 0, music: false, logs: 0, papers: 2,
     p: { x: 268, y: 226, dir: 1, pose: 'warm', path: [], cb: null, f: 0, cozy: false, swap: 0 },
-    cat: { awake: 0 }, glow: 1, day: 0, dayTo: 0
+    cat: { awake: 0 }, glow: 1, day: 0, dayTo: 0, door: 0, doorTo: 0
   };
   const R = (c, x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
   const line = (c, x0, y0, x1, y1, col, th = 1) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1); for (let i = 0; i <= n; i++) R(c, x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, th, th, col); };
@@ -129,9 +129,7 @@ const Scene = (() => {
   function bakeSides() {
     // 左：木門、花圈、壁燈、外套
     R(b, -114, 54, 62, 114, '#4a2824'); R(b, -112, 56, 58, 112, '#c58a59'); R(b, -107, 61, 48, 107, '#4a2824');
-    for (let i = 0; i < 4; i++) { R(b, -106 + i * 12, 62, 11, 105, ['#8f4a3a', '#9c5340'][i % 2]); R(b, -106 + i * 12, 62, 1, 105, '#b96a4e'); }
-    R(b, -106, 72, 46, 4, '#5e3428'); R(b, -106, 150, 46, 4, '#5e3428'); R(b, -66, 118, 4, 4, '#ffd36a'); R(b, -66, 122, 4, 1, '#8a5a2a');
-    for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; R(b, -85 + Math.cos(a) * 11, 97 + Math.sin(a) * 11, 5, 4, ['#3f7a58', '#2d5a4a', '#56976a'][i % 3]); } for (const [x, y] of [[-93, 91], [-74, 95], [-90, 106], [-77, 105]]) R(b, x, y, 3, 3, '#d2483f'); R(b, -87, 106, 9, 3, '#d2483f'); R(b, -88, 109, 3, 5, '#a83339'); R(b, -80, 109, 3, 5, '#a83339');
+    R(b, -107, 61, 48, 24, '#7a4632'); R(b, -107, 84, 48, 2, '#4a2824');
     // 門牌（文字由網頁疊上去，見 app.js 的 #plate）
     line(b, -98, 65, -84, 57, '#2b1420'); line(b, -70, 65, -84, 57, '#2b1420'); R(b, -85, 56, 3, 3, '#ffd36a');
     R(b, -113, 64, 59, 20, '#2b1420'); R(b, -112, 65, 57, 18, '#f0cf96'); R(b, -112, 65, 57, 2, '#fff0cc'); R(b, -112, 81, 57, 2, '#b98458'); for (const [x, y] of [[-111, 67], [-57, 67], [-111, 79], [-57, 79]]) R(b, x, y, 1, 1, '#6a3b2b');
@@ -151,31 +149,69 @@ const Scene = (() => {
   bakeRoom(); bakeSides(); bakeWindow(); bakeBed(); bakeShelf(); bakeFire(); bakeRight(); bakeRug(); bakeDesk();
 
   /* ---------- 窗外 ---------- */
-  const mkFar = day => { // 日夜共用地形，只換配色
-    const [cv2, c] = mk(WIN.w, WIN.h), w = WIN.w;
-    const [m, cap, snow, pine, land, top, wall, roof, pane] = day ? ['#9dbbd6', '#ffffff', '#f4fafc', '#4f7f78', '#e6f1f8', '#ffffff', '#9a6650', '#ffffff', '#6b4a44'] : ['#4b6b98', '#a9c4de', '#c5d9ea', '#23405e', '#c3d6ea', '#eef6fb', '#3c3346', '#e4eef6', '#ffd27a'];
+  // 日夜共用地形，只換配色；窗戶和門外用同一套，所以天色、天氣永遠同步
+  const PAL = day => day ? { m: '#9dbbd6', cap: '#ffffff', snow: '#f4fafc', pine: '#4f7f78', land: '#e6f1f8', top: '#ffffff', wall: '#9a6650', roof: '#ffffff', pane: '#6b4a44', shade: '#c9dceb' } : { m: '#4b6b98', cap: '#a9c4de', snow: '#c5d9ea', pine: '#23405e', land: '#c3d6ea', top: '#eef6fb', wall: '#3c3346', roof: '#e4eef6', pane: '#ffd27a', shade: '#93afd0' };
+  const pineTree = (c, P, x, base, h, k = 1) => { for (let i = 0; i < h; i++) { const ww = 1 + ((i % 7) * .7 + i / 5) * k; R(c, x - ww / 2, base - h + i, ww, 1, (i % 7) < 2 ? P.snow : P.pine); } };
+  const mkFar = day => {
+    const [cv2, c] = mk(WIN.w, WIN.h), w = WIN.w, P = PAL(day);
     if (day) { disc(c, 50, 14, 9, 9, 'rgba(255,248,205,.45)'); disc(c, 50, 14, 6, 6, '#fff6c4'); } else { disc(c, 50, 14, 6, 6, '#fdf3d3'); disc(c, 48, 12, 1, 1, '#e8d9ae'); disc(c, 52, 16, 1, 1, '#e8d9ae'); }
-    for (let x = 0; x < w; x++) { const h = 20 + Math.sin(x / 9) * 6 + Math.sin(x / 4) * 2; R(c, x, 60 - h, 1, h, m); R(c, x, 60 - h, 1, 3 + (x % 3), cap); }
-    for (const [x, h] of [[4, 26], [14, 18], [27, 15], [57, 30], [45, 17]]) for (let i = 0; i < h; i++) { const ww = 1 + (i % 7) * .7 + i / 5; R(c, x - ww / 2, 58 - h + i, ww, 1, (i % 7) < 2 ? snow : pine); }
-    for (let x = 0; x < w; x++) { const h = 9 + Math.sin(x / 11) * 2; R(c, x, 66 - h, 1, h, land); R(c, x, 66 - h, 1, 1, top); }
-    R(c, 31, 49, 11, 8, wall); for (let i = 0; i < 5; i++) R(c, 30 + i, 48 - i, 13 - i * 2, 1, roof); R(c, 35, 51, 3, 3, pane);
+    for (let x = 0; x < w; x++) { const h = 20 + Math.sin(x / 9) * 6 + Math.sin(x / 4) * 2; R(c, x, 60 - h, 1, h, P.m); R(c, x, 60 - h, 1, 3 + (x % 3), P.cap); }
+    for (const [x, h] of [[4, 26], [14, 18], [27, 15], [57, 30], [45, 17]]) pineTree(c, P, x, 58, h);
+    for (let x = 0; x < w; x++) { const h = 9 + Math.sin(x / 11) * 2; R(c, x, 66 - h, 1, h, P.land); R(c, x, 66 - h, 1, 1, P.top); }
+    R(c, 31, 49, 11, 8, P.wall); for (let i = 0; i < 5; i++) R(c, 30 + i, 48 - i, 13 - i * 2, 1, P.roof); R(c, 35, 51, 3, 3, P.pane);
     return cv2;
   };
-  const far = mkFar(false), farDay = mkFar(true);
+  const DOOR = { x: -107, y: 86, w: 48, h: 82 };
+  const mkYard = day => { // 門外的院子：遠山、松樹、踩出腳印的小徑、郵筒與路燈
+    const { w, h } = DOOR, [cv2, c] = mk(w, h), P = PAL(day);
+    for (let x = 0; x < w; x++) { const k = 17 + Math.sin(x / 8 + 2) * 6 + Math.sin(x / 3.5) * 2; R(c, x, 46 - k, 1, k, P.m); R(c, x, 46 - k, 1, 3 + (x % 3), P.cap); }
+    for (const [x, k] of [[21, 13], [28, 16], [35, 12]]) pineTree(c, P, x, 47, k);
+    for (let x = 0; x < w; x++) { const k = 37 + Math.sin(x / 9) * 1.5; R(c, x, h - k, 1, k, P.land); R(c, x, h - k, 1, 1, P.top); }
+    pineTree(c, P, 5, 57, 38, 1.25); pineTree(c, P, 45, 55, 32, 1.2);
+    for (let y = 48; y < h; y++) { const k = (y - 48) / 34, cx = 25 + Math.sin(k * 3) * 5, pw = 2 + k * 10; R(c, cx - pw, y, pw * 2, 1, P.shade); R(c, cx - pw, y, 1, 1, P.top); }
+    for (let i = 0; i < 6; i++) { const k = i / 6; R(c, 25 + Math.sin(k * 3) * 5 + (i % 2 ? 1 + k * 3 : -3 - k * 3), 51 + i * 5, 2 + k * 2, 1 + k * 1.5, P.m); }
+    R(c, 38, 40, 2, 27, '#4a3a3c'); R(c, 35, 33, 8, 2, '#4a3a3c'); R(c, 36, 35, 6, 6, day ? '#dfe8ea' : '#ffd27a'); R(c, 35, 32, 8, 1, P.top); if (!day) { c.globalAlpha = .22; disc(c, 39, 38, 9, 9, '#ffd27a'); c.globalAlpha = 1; } R(c, 34, 66, 10, 2, P.top);
+    R(c, 16, 58, 2, 11, '#5e3428'); R(c, 13, 52, 9, 7, '#b8453f'); R(c, 13, 51, 9, 2, P.top); R(c, 15, 55, 4, 1, '#3a1f1f');
+    return cv2;
+  };
+  const far = mkFar(false), farDay = mkFar(true), yard = mkYard(false), yardDay = mkYard(true);
   const stars = Array.from({ length: 22 }, () => [rnd() * 66, rnd() * 28, rnd() * 6]);
   const flakes = Array.from({ length: 90 }, () => [rnd() * 66, rnd() * 66, .25 + rnd() * .6, rnd() * 6]);
-  function drawWindow() {
-    const { x, y, w, h } = WIN, t = S.t; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
-    ['#15224a', '#1b2d59', '#243b69', '#2f4c7a', '#40638d', '#567ba0'].forEach((c, i) => R(g, x, y + i * 9, w, 12, c));
-    const dy = S.day; if (dy > 0) { g.globalAlpha = dy; ['#6fb3df', '#86c2e6', '#9dd0ea', '#b6deef', '#cfe9f3', '#e4f2f5'].forEach((c, i) => R(g, x, y + i * 9, w, 12, c)); if (S.weather !== 2) { g.globalAlpha = dy * (S.weather ? .75 : .3); R(g, x, y, w, h, '#b9c8d4'); } g.globalAlpha = 1; }
-    if (dy < .5) for (const s of stars) if (Math.sin(t * 1.4 + s[2]) > -.6) R(g, x + s[0], y + s[1], 1, 1, '#e6effa');
-    if (S.weather === 2 && dy < .5) for (let i = 0; i < w; i++) { const a = Math.sin(i / 8 + t * .5) * 5 + Math.sin(i / 3.3 - t * .3) * 2; g.globalAlpha = .55; R(g, x + i, y + 10 + a, 1, 9, '#5fe0b0'); g.globalAlpha = .3; R(g, x + i, y + 4 + a, 1, 6, '#8d8ff0'); R(g, x + i, y + 19 + a, 1, 6, '#5fe0b0'); g.globalAlpha = 1; }
-    g.drawImage(far, x, y); if (dy > 0) { g.globalAlpha = dy; if (dy >= 1) ['#6fb3df', '#86c2e6', '#9dd0ea', '#b6deef', '#cfe9f3', '#e4f2f5'].forEach((c, i) => R(g, x, y + i * 9, w, 12, c)); if (dy >= 1 && S.weather !== 2) { g.globalAlpha = S.weather ? .75 : .3; R(g, x, y, w, h, '#b9c8d4'); g.globalAlpha = 1; } g.drawImage(farDay, x, y); g.globalAlpha = 1; }
+  function outside(x, y, w, h, night, dayImg) {
+    const t = S.t, dy = S.day, st = Math.round(h * .14);
+    const sky = cs => cs.forEach((c, i) => R(g, x, y + i * st, w, st + 3, c));
+    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+    if (dy < 1) {
+      sky(['#15224a', '#1b2d59', '#243b69', '#2f4c7a', '#40638d', '#567ba0']);
+      for (const s of stars) if (s[0] < w && Math.sin(t * 1.4 + s[2]) > -.6) R(g, x + s[0], y + s[1], 1, 1, '#e6effa');
+      if (S.weather === 2) for (let i = 0; i < w; i++) { const a = Math.sin(i / 8 + t * .5) * 5 + Math.sin(i / 3.3 - t * .3) * 2; g.globalAlpha = .55; R(g, x + i, y + 10 + a, 1, 9, '#5fe0b0'); g.globalAlpha = .3; R(g, x + i, y + 4 + a, 1, 6, '#8d8ff0'); R(g, x + i, y + 19 + a, 1, 6, '#5fe0b0'); g.globalAlpha = 1; }
+      g.drawImage(night, x, y);
+    }
+    if (dy > 0) { g.globalAlpha = dy; sky(['#6fb3df', '#86c2e6', '#9dd0ea', '#b6deef', '#cfe9f3', '#e4f2f5']); if (S.weather !== 2) { g.globalAlpha = dy * (S.weather ? .75 : .3); R(g, x, y, w, h, '#b9c8d4'); g.globalAlpha = dy; } g.drawImage(dayImg, x, y); g.globalAlpha = 1; }
     const n = [40, 90, 0][S.weather], v = S.weather === 1 ? 2.1 : 1;
-    for (let i = 0; i < n; i++) { const f = flakes[i], fy = (f[1] + t * 22 * f[2] * v) % 70 - 2, fx = (f[0] + Math.sin(t + f[3]) * 3 + (S.weather === 1 ? t * 16 : 0)) % 66; R(g, x + fx, y + fy, f[2] > .6 ? 2 : 1, f[2] > .6 ? 2 : 1, '#fff'); }
+    for (let i = 0; i < n; i++) { const f = flakes[i], fy = (f[1] * h / 66 + t * 22 * f[2] * v) % (h + 4) - 2, fx = ((f[0] + Math.sin(t + f[3]) * 3 + (S.weather === 1 ? t * 16 : 0)) % w + w) % w; R(g, x + fx, y + fy, f[2] > .6 ? 2 : 1, f[2] > .6 ? 2 : 1, '#fff'); }
     g.restore();
+  }
+  function drawWindow() {
+    const { x, y, w, h } = WIN; outside(x, y, w, h, far, farDay);
     R(g, x + 32, y, 2, h, '#b57a4e'); R(g, x, y + 31, w, 2, '#b57a4e'); R(g, x + 34, y, 1, h, '#5e3428'); R(g, x, y + 33, w, 1, '#5e3428');
     for (const [a, c] of [[0, 9], [34, 7]]) { R(g, x + a, y + h - 3, 16, 3, '#eef6fb'); R(g, x + a, y + h - 5, c, 2, '#eef6fb'); R(g, x + a, y + 28, c + 3, 3, '#eef6fb'); }
+  }
+  const [leaf, lf] = mk(DOOR.w, DOOR.h);
+  (() => { // 門扇：木板、橫條、花圈、門把
+    const c = lf, { w, h } = DOOR; for (let i = 0; i < 4; i++) { R(c, i * 12, 0, 12, h, ['#8f4a3a', '#9c5340'][i % 2]); R(c, i * 12, 0, 1, h, '#b96a4e'); R(c, i * 12 + 11, 0, 1, h, '#5e3428'); }
+    R(c, 0, 4, w, 4, '#5e3428'); R(c, 0, h - 16, w, 4, '#5e3428'); R(c, 0, h - 1, w, 1, '#4a2824');
+    for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; R(c, 22 + Math.cos(a) * 11, 23 + Math.sin(a) * 11, 5, 4, ['#3f7a58', '#2d5a4a', '#56976a'][i % 3]); } for (const [x, y] of [[14, 17], [33, 21], [17, 32], [30, 31]]) R(c, x, y, 3, 3, '#d2483f'); R(c, 20, 32, 9, 3, '#d2483f'); R(c, 19, 35, 3, 5, '#a83339'); R(c, 27, 35, 3, 5, '#a83339');
+    R(c, 41, 42, 4, 4, '#ffd36a'); R(c, 41, 46, 4, 1, '#8a5a2a');
+  })();
+  const leafW = () => Math.max(9, Math.round(DOOR.w * Math.cos(S.door * 1.38))); // 往屋內開，越開看起來越窄
+  function drawDoor() {
+    const { x, y, w, h } = DOOR, o = S.door; if (o > 0) outside(x, y, w, h, yard, yardDay); if (o > 0) { R(g, x, y + h - 2, w, 2, S.day > .5 ? '#ffffff' : '#d5e4f2'); R(g, x + w - 1, y, 1, h, '#5e3428'); }
+    const lw = leafW(); for (let i = 0; i < lw; i++) { const u = i / lw, dn = Math.round(o * 7 * u); g.drawImage(leaf, Math.floor(u * w), 0, 1, h, x + i, y, 1, h + dn); }
+    if (o > .02) { g.fillStyle = `rgba(40,16,24,${.3 * o})`; g.fillRect(x, y, lw, h); R(g, x + lw, y, 2, h + Math.round(o * 7), '#5e3428'); R(g, x + lw, y, 1, h + Math.round(o * 7), '#c58a59'); }
+  }
+  function drawDraft() { // 開門時飄進屋裡的雪
+    if (S.door < .3 || S.weather === 2) return; const n = S.weather ? 26 : 9; for (let i = 0; i < n; i++) { const p = (S.t * (.22 + (i % 5) * .04) * (S.weather ? 1.6 : 1) + i * .137) % 1; g.globalAlpha = (1 - p) * S.door; R(g, DOOR.x + 14 + (i * 7) % 30 + p * (S.weather ? 70 : 26) + Math.sin(S.t * 2 + i) * 3, 100 + (i * 13) % 60 + p * 46, i % 3 ? 1 : 2, i % 3 ? 1 : 2, '#fff'); } g.globalAlpha = 1;
   }
 
   /* ---------- 動態物件 ---------- */
@@ -370,6 +406,9 @@ const Scene = (() => {
     if (S.tree) { glow(432, 140, 78, '#e89a78', .5, 1.1); glow(432, 76, 24, '#ffd890', .6); }
     glow(66, 128, 84, '#e0a070', .5); glow(-46, 74, 80, '#e8a468', .6); glow(-84, 74, 40, '#ffd9a0', .7, .7); glow(521, 80, 70, '#e8a468', .45); glow(244, 98, 30, '#ffc070', .4); glow(305, 98, 24, '#ffc070', .35);
     l.fillStyle = mix([111, 143, 192], [255, 240, 205], S.day); l.globalAlpha = .28 + S.day * (S.weather === 2 ? .3 : .08); l.beginPath(); l.moveTo(104, 114); l.lineTo(170, 114); l.lineTo(200, 262); l.lineTo(96, 262); l.fill(); l.globalAlpha = 1;
+    if (S.door > 0) { // 門外的光斜照進地板
+      const lw = leafW() + 2; l.fillStyle = mix([120, 150, 200], [255, 240, 205], S.day); l.globalAlpha = S.door * (.38 + S.day * .1); l.beginPath(); l.moveTo(DOOR.x + lw, 168); l.lineTo(-59, 168); l.lineTo(-22, 256); l.lineTo(-116 + lw, 256); l.fill(); l.globalAlpha = 1; l.fillStyle = '#fff'; l.fillRect(DOOR.x + lw, DOOR.y, DOOR.w - lw, DOOR.h);
+    }
     l.fillStyle = '#fff'; l.fillRect(WIN.x, WIN.y, WIN.w, WIN.h); l.fillRect(FP.ox + 2, FP.oy + 8, FP.ow - 4, FP.oh - 6);
     g.globalCompositeOperation = 'multiply'; g.drawImage(lc, -PAD, 0); g.globalCompositeOperation = 'source-over';
   }
@@ -381,12 +420,12 @@ const Scene = (() => {
   }
 
   function render() {
-    g.drawImage(bg, -PAD, 0); drawWindow(); drawFlame(); wires(); drawClock(); drawBoard(); drawGram(); drawWood();
+    g.drawImage(bg, -PAD, 0); drawWindow(); drawDoor(); drawFlame(); wires(); drawClock(); drawBoard(); drawGram(); drawWood();
     const p = S.p, q = [];
     if (p.pose === 'sleep') drawPerson();
     q.push([200, drawSeat], [213, drawTree], [248, drawCatTree], [cat.at !== 'floor' || cat.jump ? 249 : cat.y, drawCat], [239, drawTable], [240, () => { drawChairBack(); if (p.pose === 'read') drawPerson(); drawChairFront(); }]);
     if (p.pose === 'work') q.push([201, drawPerson]); else if (p.pose !== 'sleep' && p.pose !== 'read') q.push([p.y, drawPerson]);
-    q.sort((a, c) => a[0] - c[0]).forEach(e => e[1]()); light(); emissive();
+    q.sort((a, c) => a[0] - c[0]).forEach(e => e[1]()); light(); emissive(); drawDraft();
   }
 
   /* ---------- 走動 ---------- */
@@ -396,7 +435,7 @@ const Scene = (() => {
     p.path = []; if (Math.abs(p.x - x) > 3) { if (Math.abs(p.y - LANE) > 2) p.path.push([p.x, LANE]); p.path.push([x, LANE]); } p.path.push([x, y]); p.cb = cb || null; p.pose = 'walk';
   }
   function step(dt) {
-    const p = S.p; S.t += dt; S.fire = Math.max(.3, S.fire - dt / 900); catStep(dt); if (S.day !== S.dayTo) S.day = S.day < S.dayTo ? Math.min(S.dayTo, S.day + dt * .7) : Math.max(S.dayTo, S.day - dt * .7);
+    const p = S.p; S.t += dt; S.fire = Math.max(.3, S.fire - dt / 900); catStep(dt); if (S.door !== S.doorTo) S.door = still ? S.doorTo : S.door < S.doorTo ? Math.min(1, S.door + dt * 1.3) : Math.max(0, S.door - dt * 1.6); if (S.day !== S.dayTo) S.day = S.day < S.dayTo ? Math.min(S.dayTo, S.day + dt * .7) : Math.max(S.dayTo, S.day - dt * .7);
     if (p.pose === 'read' && (p.swap -= dt) <= 0) { p.cozy = Math.random() < .5; p.swap = 45 + Math.random() * 75; } // 讀書時偶爾蓋上或拿開被子
     if (p.pose !== 'walk') return; let left = dt * 74; p.f += dt * 8;
     while (left > 0 && p.path.length) { const [x, y] = p.path[0], dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy); if (Math.abs(dx) > 1) p.dir = Math.sign(dx); if (d <= left) { p.x = x; p.y = y; p.path.shift(); left -= d; } else { p.x += dx / d * left; p.y += dy / d * left; left = 0; } }

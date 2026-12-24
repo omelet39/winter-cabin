@@ -1,7 +1,7 @@
 // 所有內建音樂與環境音都即時合成（Web Audio），沒有外部音檔。
 const Sound = (() => {
   let ac, bus = {}, verb, trackGain, timer = 0, next = 0, bar = 0, cur = null, el, noise;
-  const vol = { music: .6, fire: .5, wind: .25 }; let ambience = false;
+  const vol = { music: .6, fire: .5, wind: .25 }; let ambience = false, draft = 0;
   const f = m => 440 * 2 ** ((m - 69) / 12), pick = a => a[Math.floor(Math.random() * a.length)];
   function init() {
     if (ac) { ac.resume(); return; }
@@ -24,7 +24,7 @@ const Sound = (() => {
     loop(noise).connect(wf); wf.connect(wg); wg.connect(bus.wind); applyVol();
   }
   const loop = b => { const s = ac.createBufferSource(); s.buffer = b; s.loop = true; s.start(); return s; };
-  function applyVol() { if (!ac) return; const t = ac.currentTime; bus.music.gain.setTargetAtTime(vol.music, t, .05); bus.fire.gain.setTargetAtTime(ambience ? vol.fire * 1.3 : 0, t, .2); bus.wind.gain.setTargetAtTime(ambience ? vol.wind : 0, t, .2); }
+  function applyVol() { if (!ac) return; const t = ac.currentTime; bus.music.gain.setTargetAtTime(vol.music, t, .05); bus.fire.gain.setTargetAtTime(ambience ? vol.fire * 1.3 : 0, t, .2); bus.wind.gain.setTargetAtTime(ambience ? vol.wind * (1 + draft * 1.4) : 0, t, .2); }
 
   /* 樂器 */
   function tone(type, freq, t, dur, v, { a = .005, wet = .3, lp = 0, to = trackGain, det = 0 } = {}) {
@@ -76,8 +76,9 @@ const Sound = (() => {
     if (!ac) return; const t = ac.currentTime, tg = bus.fx, n = (at, d, v, hz, ty) => { const s = ac.createBufferSource(), q = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; q.type = ty || 'bandpass'; q.frequency.value = hz; g.gain.setValueAtTime(v, at); g.gain.exponentialRampToValueAtTime(.001, at + d); s.connect(q); q.connect(g); g.connect(tg); s.start(at); s.stop(at + d); };
     if (k === 'log') { n(t, .2, .9, 300); for (let i = 0; i < 9; i++) n(t + .15 + Math.random() * .8, .04, .6, 2600); }
     if (k === 'cat') for (let i = 0; i < 44; i++) n(t + i * .045, .035, .35 * (.6 + .4 * Math.sin(i / 5)), 110);
+    if (k === 'door') { for (let i = 0; i < 7; i++) tone('sawtooth', 150 + Math.sin(i * 1.7) * 40 + i * 9, t + i * .075, .07, .035, { to: tg, wet: 0, lp: 900 }); n(t + .6, .16, .5, 170); }
     if (k === 'page') n(t, .22, .25, 3800, 'highpass'); if (k === 'pour') for (let i = 0; i < 12; i++) tone('sine', 420 + i * 28 + Math.random() * 90, t + i * .07, .08, .08, { to: tg, wet: 0 });
     if (k === 'click') tone('square', 880, t, .04, .04, { to: tg, wet: 0 });
   }
-  return { init, play, pause, bell, fx, vol, applyVol, list, own, get idx() { return idx; }, set idx(v) { idx = v; }, get playing() { return playing; }, get cur() { return list()[idx]; }, get ambience() { return ambience; }, set ambience(v) { if (v) init(); ambience = v; applyVol(); }, get repeat() { return repeat; }, set repeat(v) { repeat = v; if (el) el.loop = v; }, onchange: h => cb = h, removeOwn(i) { const o = own[i - tracks.length]; if (!o) return; if (idx === i) { pause(); idx = 0; } else if (idx > i) idx--; own.splice(i - tracks.length, 1); URL.revokeObjectURL(o.url); cb(); }, builtin: tracks.length };
+  return { init, play, pause, bell, fx, vol, applyVol, list, own, get idx() { return idx; }, set idx(v) { idx = v; }, get playing() { return playing; }, get cur() { return list()[idx]; }, get ambience() { return ambience; }, set ambience(v) { if (v) init(); ambience = v; applyVol(); }, set draft(v) { draft = v; applyVol(); }, get repeat() { return repeat; }, set repeat(v) { repeat = v; if (el) el.loop = v; }, onchange: h => cb = h, removeOwn(i) { const o = own[i - tracks.length]; if (!o) return; if (idx === i) { pause(); idx = 0; } else if (idx > i) idx--; own.splice(i - tracks.length, 1); URL.revokeObjectURL(o.url); cb(); }, builtin: tracks.length };
 })();

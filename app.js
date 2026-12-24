@@ -30,7 +30,12 @@
     e.firstElementChild.textContent = lines.join('\n'); $('title').textContent = cabin;
   }
   const items = [
-    ['door', '門：改門牌', -112, 60, 58, 108, () => { visit(-84, 204, 'reach', () => say(`「${cabin}」，歡迎回家。`)); $('doorName').value = cabin; $('door').showModal(); $('doorName').select(); }], // id, 名稱, 熱區 x y w h, 動作
+    ['plate', '門牌：改名字', -113, 64, 59, 20, () => { $('doorName').value = cabin; $('door').showModal(); $('doorName').select(); }],
+    ['gate', '門：打開', -112, 86, 58, 84, () => visit(-72, 204, 'reach', () => {
+      S.doorTo = S.doorTo ? 0 : 1; Sound.fx('door'); Sound.draft = S.doorTo; $('spot-gate').firstElementChild.textContent = S.doorTo ? '門：關上' : '門：打開';
+      if (S.doorTo && S.cat.awake <= 0 && Math.random() < .5) Scene.catGo([-44, 212], Scene.catPose('sit', 10, -1)); // 貓有時會好奇跑來看
+      say(!S.doorTo ? '門關好了，暖和多了。' : (S.dayTo ? ['外面一片白茫茫。', '風雪灌進來了，快關上！', '陽光好亮，雪都在發光。'] : ['雪落在門口，好安靜。', '風雪灌進來了，快關上！', '哇，極光就在門外！'])[S.weather]);
+    }, 7)], // id, 名稱, 熱區 x y w h, 動作
     ['bed', '床：小睡', 6, 122, 90, 84, () => Scene.go(60, Scene.LANE, () => { S.p.pose = 'sleep'; idle = 1e9; say('躺一下就好…'); })],
     ['window', '窗：換天氣', 98, 42, 78, 78, () => visit(140, 205, 'reach', () => { S.weather = (S.weather + 1) % 3; save('weather', S.weather); say(['雪慢慢地下。', '風雪變大了，還好在屋裡。', S.dayTo ? '雪停了，太陽出來了！' : '雪停了，是極光！'][S.weather]); })],
     ['lamp', '檯燈：開關', 98, 121, 20, 28, () => visit(112, 204, 'reach', () => { S.lamp = !S.lamp; save('lamp', S.lamp); Sound.fx('click'); say(S.lamp ? '亮一點比較好讀。' : '只留爐火的光。'); })],
@@ -78,7 +83,7 @@
     const tx = Math.max(0, Math.min(Scene.CW - vw, base + pan)); if (!drag.on) pan = tx - base;
     cam = cam === null ? tx : cam + (tx - cam) * (drag.on ? 1 : Math.min(1, dt * 5)); const cy = my * .5;
     world.style.transform = `translate3d(${-Math.round(cam * sc)}px,${-Math.round(cy * sc)}px,0)`;
-    const bub = $('bubble'); if (!bub.hidden) { const half = bub.offsetWidth / 2 / sc + 4, warm = S.p.pose === 'warm' && ax - 22 - half * 2 >= cam; bub.style.left = Math.max(cam + half, Math.min(cam + vw - half, warm ? ax - 22 - half : ax)) * sc + 'px'; bub.style.top = Math.max(cy + bub.offsetHeight / sc + 6, warm ? ay + 24 : ay) * sc + 'px'; }
+    const bub = $('bubble'); if (!bub.hidden) { const byDoor = S.p.pose === 'reach' && px < -50, half = bub.offsetWidth / 2 / sc + 4, warm = S.p.pose === 'warm' && ax - 22 - half * 2 >= cam; bub.style.left = Math.max(cam + half, Math.min(cam + vw - half, warm ? ax - 22 - half : byDoor ? ax + 16 + half : ax)) * sc + 'px'; bub.style.top = Math.max(cy + bub.offsetHeight / sc + 6, warm ? ay + 24 : byDoor ? ay + 34 : ay) * sc + 'px'; }
   });
 
   /* ===== 番茄鐘 ===== */
@@ -214,7 +219,7 @@
   })();
 
   /* ===== 門牌 ===== */
-  $('door').querySelector('form').onsubmit = () => { cabin = $('doorName').value.trim() || '冬夜小木屋'; save('name', cabin); drawPlate(); draw(); };
+  $('door').querySelector('form').onsubmit = () => { cabin = $('doorName').value.trim() || '冬夜小木屋'; save('name', cabin); drawPlate(); draw(); say(`「${cabin}」，歡迎回家。`); };
   $('doorNo').onclick = () => $('door').close(); $('door').addEventListener('click', e => { if (e.target === $('door')) $('door').close(); });
 
   /* ===== 面板 ===== */
