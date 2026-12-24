@@ -100,7 +100,7 @@
   let ytOn = false; // 使用者剛從捷徑開了 YT Music；只影響唱機動畫，無法得知那邊的播放狀態
   const toggleMusic = () => { if (Tube.cur) Tube.toggle(); else if (ytOn && !Sound.playing) { ytOn = false; drawMusic(); } else if (Sound.playing) Sound.pause(); else Sound.play(); };
   function drawMusic(err) {
-    if (Sound.playing) { ytOn = false; if (Tube.cur) return Tube.close(); } if (!ytOn && !Tube.cur) document.querySelector('#ytBar [aria-current]')?.removeAttribute('aria-current'); S.music = Sound.playing || ytOn || Tube.playing; const tv = Tube.cur; $('play').textContent = Sound.playing || Tube.playing ? '暫停' : '播放'; const sel = $('track'); sel.replaceChildren(...Sound.list().map((t, i) => new Option(t.note ? `${t.name}（${t.note}）` : t.name, i))); if (tv) { const o = new Option('YouTube：' + (Tube.title || tv.name), 'yt'); sel.prepend(o); sel.value = 'yt'; $('tvName').textContent = Tube.title || tv.name; } else sel.value = Sound.idx; $('del').hidden = !!tv || Sound.idx < Sound.builtin;
+    if (Sound.playing) { ytOn = false; if (Tube.cur) return Tube.close(); } if (!ytOn && !Tube.cur) document.querySelector('#ytBar [aria-current]')?.removeAttribute('aria-current'); S.music = Sound.playing || ytOn || Tube.playing; const tv = Tube.cur; $('play').textContent = Sound.playing || Tube.playing ? '暫停' : '播放'; const sel = $('track'); sel.replaceChildren(...Sound.list().map((t, i) => new Option(t.note ? `${t.name}（${t.note}）` : t.name, i))); if (tv) { const o = new Option('YouTube：' + (Tube.title || tv.name), 'yt'); sel.prepend(o); sel.value = 'yt'; $('tvName').textContent = Tube.title || tv.name; $('tvPlay').textContent = Tube.playing ? '暫停' : '播放'; } else sel.value = Sound.idx; $('del').hidden = !!tv || Sound.idx < Sound.builtin;
     $('rep').setAttribute('aria-pressed', tv ? Tube.repeat : Sound.repeat); $('amb').setAttribute('aria-pressed', Sound.ambience); $('amb').textContent = '環境音：' + (Sound.ambience ? '開' : '關'); save('track', Sound.idx); if (err === 'error') say('這個檔案放不出來，換一首試試。');
   }
   Sound.onchange(drawMusic);
@@ -125,6 +125,19 @@
   };
   Tube.onchange(why => { drawMusic(); drawYt(); if (why === 'skip') say('這首不開放嵌入，跳下一首。'); if (why === 'error') say('這個歌單沒辦法在這裡播。\n可能是私人歌單，或不開放嵌入。', 8); if (why === 'offline') say('連不上 YouTube，等一下再試。', 6); });
   $('tvClose').onclick = () => Tube.close(); $('tvSide').onclick = () => save('tvLeft', $('tv').classList.toggle('left')); $('tv').classList.toggle('left', load('tvLeft', false));
+  // 播放器大小：拖角落調整；「縮小」只留播放列，影片仍在載入中所以聲音不斷
+  let tvW = load('tvW', 300);
+  const sizeTv = () => { const max = Math.max(208, Math.min(stage.clientWidth - 32, (stage.clientHeight - 120) * 16 / 9)), w = Math.round(Math.max(208, Math.min(max, tvW))); $('tv').style.setProperty('--tvw', w + 'px'); $('tv').style.setProperty('--tvh', Math.max(200, Math.round((w - 8) * 9 / 16)) + 'px'); return w; };
+  const setTvW = w => { tvW = w; tvW = sizeTv(); };
+  const tvo = new ResizeObserver(() => sizeTv()); tvo.observe(stage);
+  const minTv = m => { $('tv').classList.toggle('mini', m); $('tvFrame').inert = m; $('tvMin').textContent = m ? '展開' : '縮小'; $('tvMin').setAttribute('aria-expanded', !m); save('tvMin', m); }; minTv(load('tvMin', false));
+  $('tvMin').onclick = () => minTv(!$('tv').classList.contains('mini'));
+  let grip = null; const gripEnd = () => { if (grip) { grip = null; $('tv').classList.remove('sizing'); save('tvW', tvW); } };
+  $('tvGrip').onpointerdown = e => { grip = { x: e.clientX, y: e.clientY, w: sizeTv() }; $('tvGrip').setPointerCapture(e.pointerId); $('tv').classList.add('sizing'); e.preventDefault(); };
+  $('tvGrip').onpointermove = e => { if (!grip) return; const dx = (e.clientX - grip.x) * ($('tv').classList.contains('left') ? 1 : -1), dy = (grip.y - e.clientY) * 16 / 9; setTvW(grip.w + (Math.abs(dx) > Math.abs(dy) ? dx : dy)); };
+  $('tvGrip').onpointerup = $('tvGrip').onpointercancel = gripEnd;
+  $('tvGrip').onkeydown = e => { const d = { ArrowUp: 24, ArrowLeft: 24, ArrowDown: -24, ArrowRight: -24 }[e.key]; if (d) { e.preventDefault(); setTvW(tvW + d); save('tvW', tvW); } };
+  $('tvPlay').onclick = () => Tube.toggle(); $('tvPrev').onclick = () => Tube.prev(); $('tvNext').onclick = () => Tube.next();
   if (Tube.on) $('ytTip').textContent = '存好的歌單會在木屋裡播放，歌單要設為公開或不公開（有連結可看）。搜尋會開新分頁，找到後把連結貼回來。';
   const ytHold = () => { save('yt', yts); save('ytGone', ytGone); };
   let ytCur = null;
