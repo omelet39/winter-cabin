@@ -36,22 +36,21 @@
       if (S.doorTo && S.cat.awake <= 0 && Math.random() < .5) Scene.catGo([-82, 214], Scene.catPose('sit', 10, -1)); // 貓有時會好奇跑來看
       say(!S.doorTo ? '門關好了，暖和多了。' : (S.dayTo ? ['外面一片白茫茫。', '風雪灌進來了，快關上！', '陽光好亮，雪都在發光。'] : ['雪落在門口，好安靜。', '風雪灌進來了，快關上！', '哇，極光就在門外！'])[S.weather]);
     }, 7)], // id, 名稱, 熱區 x y w h, 動作
-    ['bed', '床：小睡', 606, 124, 68, 110, () => Scene.go(596, 216, () => { S.p.pose = 'sleep'; idle = 1e9; say('躺一下就好…'); })],
-    ['window', '窗：換天氣', 124, 42, 78, 78, () => visit(206, 206, 'reach', () => { S.weather = (S.weather + 1) % 3; save('weather', S.weather); say(['雪慢慢地下。', '風雪變大了，還好在屋裡。', S.dayTo ? '雪停了，太陽出來了！' : '雪停了，是極光！'][S.weather]); })],
+    ['bed', '床：小睡', 506, 124, 68, 110, () => Scene.go(492, 216, () => { S.p.pose = 'sleep'; idle = 1e9; say('躺一下就好…'); })],
     ['lamp', '檯燈：開關', 12, 134, 20, 26, () => visit(26, 204, 'reach', () => { S.lamp = !S.lamp; save('lamp', S.lamp); Sound.fx('click'); say(S.lamp ? '亮一點比較好讀。' : '只留爐火的光。'); })],
     ['desk', '書桌：工作', 33, 138, 58, 64, () => { setAct('work'); say(T.run ? '繼續工作。' : '坐好了，按「開始」就專心。'); }],
-    ['shelf', '書櫃：抽一本書', 234, 60, 38, 130, () => visit(252, 204, 'reach', () => { Sound.fx('page'); say(pick(POEMS), 9); }, 9)],
+    ['shelf', '書櫃：抽一本書', 262, 60, 38, 130, () => visit(284, 204, 'reach', () => { Sound.fx('page'); say(pick(POEMS), 9); }, 9)],
     ['fire', '壁爐：添柴', 330, 122, 50, 68, () => visit(355, 204, 'reach', () => { S.fire = 1; S.glow = 1.18; Sound.fx('log'); say('添了柴，火又旺起來了。'); })],
     ['chair', '扶手椅：讀書', 254, 186, 54, 70, () => { setAct('read'); say(T.run ? '翻到剛剛那一頁。' : '書翻開了，按「開始」就專心。'); }],
     ['pot', '茶壺：倒熱可可', 324, 218, 30, 38, () => { const sip = () => { Sound.fx('pour'); say(pick(['熱可可，加兩顆棉花糖。', '好燙，慢慢喝。', '手也暖起來了。'])); }; if (S.p.pose === 'read') { S.p.sip = 6; sip(); } else visit(376, 250, 'drink', () => { S.p.dir = -1; sip(); }, 7); }],
     ['rug', '地毯：烤火', 360, 226, 40, 38, () => { setAct('rest'); say('把手伸近一點，好暖。'); }],
-    ['cattree', '貓跳台：叫貓來玩', 138, 132, 52, 84, () => { const top = Math.random() < .5; Scene.catGo(top ? 'top' : [128, 216], Scene.catPose(top ? 'sit' : 'play', 12, top ? -1 : 1)); visit(212, 216, 'stand', () => { S.p.dir = -1; say(top ? '喵喵，跳上去！' : '看，紅色的球球！', 4); }, 8); }],
-    ['cat', '貓：摸摸', 296, 212, 34, 28, () => { const [x, y, at] = Scene.catHold(20), up = at !== 'floor', left = !up && x > 200; visit(up ? 212 : x + (left ? -31 : 31), up ? 216 : Math.max(206, Math.min(272, y - 2)), 'stand', () => { S.p.dir = up || !left ? -1 : 1; S.cat.dir = -S.p.dir; S.cat.awake = 6; Sound.fx('cat'); say(pick(up ? ['牠在上面當國王。', '伸手才摸得到，呼嚕呼嚕…'] : ['呼嚕呼嚕…', '牠把頭靠過來蹭了蹭。', '貓說：喵。']), 4); }); }],
+    ['cattree', '貓跳台：叫貓來玩', 138, 132, 52, 84, () => { const top = Math.random() < .5; Scene.catGo(top ? 'top' : [128, 216], Scene.catPose(top ? 'sit' : 'play', 12, top ? -1 : 1)); visit(100, 218, 'stand', () => { S.p.dir = 1; say(top ? '喵喵，跳上去！' : '看，紅色的球球！', 4); }, 8); }],
+    ['cat', '貓：摸摸', 296, 212, 34, 28, () => { const [x, y, at] = Scene.catHold(20), up = at !== 'floor', left = !up && x > 200; visit(up ? 100 : x + (left ? -31 : 31), up ? 218 : Math.max(206, Math.min(272, y - 2)), 'stand', () => { S.p.dir = up || left ? 1 : -1; S.cat.dir = -S.p.dir; S.cat.awake = 6; Sound.fx('cat'); say(pick(up ? ['牠在上面當國王。', '伸手才摸得到，呼嚕呼嚕…'] : ['呼嚕呼嚕…', '牠把頭靠過來蹭了蹭。', '貓說：喵。']), 4); }); }],
     ['gram', '唱機：播放音樂', 436, 106, 50, 84, () => visit(460, 204, 'reach', () => { if (Tube.cur) { const was = Tube.playing; toggleMusic(); say(was ? '唱針抬起來了。' : '繼續放。'); return; } const y = ytOn; toggleMusic(); say(y && !Sound.playing ? '唱針抬起來了。YT Music 要到它的分頁暫停。' : Sound.playing ? `正在放〈${Sound.cur.name}〉` : '唱針抬起來了。'); })],
     ['board', '備忘板：寫便條', 436, 58, 52, 44, () => { openDock(); $('draft').focus({ preventScroll: innerWidth > 899 }); visit(462, 204, 'reach', () => { const n = notes.filter(x => !x.done).length; say(n ? `板子上還有 ${n} 張便條。` : '板子是空的，真清爽。'); }); }],
-    ['tree', '聖誕樹：燈飾', 508, 66, 64, 146, () => visit(496, 214, 'stand', () => { S.p.dir = 1; S.tree = !S.tree; save('tree', S.tree); Sound.fx('click'); say(S.tree ? S.dayTo ? '白天點燈也很漂亮。' : '燈亮了，冬夜快樂。' : '先讓樹休息一下。'); })]
+    ['tree', '聖誕樹：燈飾', 196, 66, 64, 146, () => visit(192, 226, 'stand', () => { S.p.dir = 1; S.tree = !S.tree; save('tree', S.tree); Sound.fx('click'); say(S.tree ? S.dayTo ? '白天點燈也很漂亮。' : '燈亮了，冬夜快樂。' : '先讓樹休息一下。'); })]
   ];
-  for (const [id, name, x, y, w, h, fn] of items) { const b = document.createElement('button'), s = document.createElement('span'); b.id = 'spot-' + id; s.textContent = name; b.append(s); b.style.cssText = `left:${(x + Scene.PAD) / Scene.CW * 100}%;top:${(y + Scene.TOP) / Scene.H * 100}%;width:${w / Scene.CW * 100}%;height:${h / Scene.H * 100}%`; if (x > 580) s.style.cssText = 'left:auto;right:0;transform:none'; if (id === 'tree') s.style.bottom = '80%'; b.onclick = e => { e.stopPropagation(); if (!drag.moved) { pan = 0; b.classList.add('hit'); fn(); } }; b.onpointerleave = b.onblur = () => b.classList.remove('hit'); $('spots').append(b); }
+  for (const [id, name, x, y, w, h, fn] of items) { const b = document.createElement('button'), s = document.createElement('span'); b.id = 'spot-' + id; s.textContent = name; b.append(s); b.style.cssText = `left:${(x + Scene.PAD) / Scene.CW * 100}%;top:${(y + Scene.TOP) / Scene.H * 100}%;width:${w / Scene.CW * 100}%;height:${h / Scene.H * 100}%`; if (id === 'tree') s.style.bottom = '80%'; b.onclick = e => { e.stopPropagation(); if (!drag.moved) { pan = 0; b.classList.add('hit'); fn(); } }; b.onpointerleave = b.onblur = () => b.classList.remove('hit'); $('spots').append(b); }
 
   /* ===== 鏡頭 ===== */
   let sc = 1, cam = null, pan = 0, drag = { on: false, moved: false };
@@ -61,7 +60,7 @@
   stage.addEventListener('pointerdown', e => { drag = { on: true, moved: false, x: e.clientX, p: pan }; });
   addEventListener('pointermove', e => { if (!drag.on) return; const d = e.clientX - drag.x; if (Math.abs(d) > 8) drag.moved = true; if (drag.moved) { pan = drag.p - d / sc; } });
   addEventListener('pointerup', () => { drag.on = false; }); addEventListener('pointercancel', () => { drag.on = false; });
-  world.addEventListener('click', e => { if (drag.moved) return; const r = world.getBoundingClientRect(), x = (e.clientX - r.left) / sc - Scene.PAD, y = (e.clientY - r.top) / sc - Scene.TOP; if (y > 168) { pan = 0; Scene.go(Math.max(-115, Math.min(Scene.XR - 25, x)), Scene.LANE, () => idle = 40); } });
+  world.addEventListener('click', e => { if (drag.moved) return; const r = world.getBoundingClientRect(), x = (e.clientX - r.left) / sc - Scene.PAD, y = (e.clientY - r.top) / sc - Scene.TOP; if (y > 168) { pan = 0; Scene.go(Math.max(-160, Math.min(Scene.XR - 25, x)), Scene.LANE, () => idle = 40); } });
   const keys = {};
   const typing = e => /INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName) || e.target.isContentEditable || $('set').open || $('yt').open || $('door').open;
   addEventListener('keydown', e => { if (typing(e)) return; if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { keys[e.key] = 1; e.preventDefault(); } if (e.key === ' ') { e.preventDefault(); $('go').click(); } });
@@ -69,15 +68,15 @@
   const catSpot = $('spot-cat').style;
   Scene.onFrame(dt => {
     catSpot.left = (S.cat.x - 17 + Scene.PAD) / Scene.CW * 100 + '%'; catSpot.top = (S.cat.y - 26 + Scene.TOP) / Scene.H * 100 + '%'; // 熱區跟著貓走
-    if (keys.ArrowLeft || keys.ArrowRight) { const d = keys.ArrowLeft ? -1 : 1, x = Math.max(-115, Math.min(Scene.XR - 25, S.p.x + d * 10)); pan = 0; Scene.go(x, Scene.LANE, () => idle = 40); }
+    if (keys.ArrowLeft || keys.ArrowRight) { const d = keys.ArrowLeft ? -1 : 1, x = Math.max(-160, Math.min(Scene.XR - 25, S.p.x + d * 10)); pan = 0; Scene.go(x, Scene.LANE, () => idle = 40); }
     if (S.glow > 1) S.glow = Math.max(1, S.glow - dt * .05);
     if (['stand', 'reach', 'drink'].includes(S.p.pose)) { idle -= dt; if (idle <= 0) seat[home](); }
     if (bubT > 0 && (bubT -= dt) <= 0) $('bubble').hidden = true;
     // 鏡頭用畫布座標（含左右延伸）。寬螢幕整個房間置中；窄螢幕跟著角色走
     const [px, py] = Scene.anchor(), P = Scene.PAD, ay = py + Scene.TOP, ax = px + P, vw = stage.clientWidth / sc, vh = stage.clientHeight / sc;
     const my = Math.max(0, Scene.H - vh), wide = vw >= 480;
-    // 夠寬時房間置中，放不下就優先讓木門入鏡，但角色走到邊邊時一定要跟過去
-    const mid = Math.max(ax + 60 - vw, Math.min(ax - 60, (Scene.CW - vw) / 2, 18));
+    // 夠寬時房間置中，但角色走到邊邊時一定要跟過去
+    const mid = Math.max(ax + 60 - vw, Math.min(ax - 60, (Scene.CW - vw) / 2));
     const base = Math.max(0, Math.min(Scene.CW - vw, wide ? mid : ax - vw / 2));
     const tx = Math.max(0, Math.min(Scene.CW - vw, base + pan)); if (!drag.on) pan = tx - base;
     cam = cam === null ? tx : cam + (tx - cam) * (drag.on ? 1 : Math.min(1, dt * 5)); const cy = my * .5;
@@ -230,7 +229,13 @@
 
   // 時間：夜晚／白天／自動（照裝置時鐘，6 點到 18 點算白天）
   let when = load('when', 'night'); const WHEN = { night: '夜晚', day: '白天', auto: '自動' };
-  const sky = snap => { const h = new Date().getHours(); S.dayTo = when === 'day' || (when === 'auto' && h >= 6 && h < 18) ? 1 : 0; if (snap) S.day = S.dayTo; };
+  const drawWeather = () => { $('weather').textContent = '天氣：' + ['小雪', '風雪', S.dayTo ? '放晴' : '極光'][S.weather]; };
+  $('weather').onclick = () => { S.weather = (S.weather + 1) % 3; save('weather', S.weather); drawWeather(); say(['雪慢慢地下。', '風雪變大了，還好在屋裡。', S.dayTo ? '雪停了，太陽出來了！' : '雪停了，是極光！'][S.weather]); };
+  // 窄螢幕：上方按鈕收進「選單」，點外面或按 Esc 收起
+  const menu = open => { $('corner').classList.toggle('open', open); $('menuBtn').setAttribute('aria-expanded', open); $('menuBtn').textContent = open ? '收起選單' : '選單'; };
+  menu(false); $('menuBtn').onclick = () => menu(!$('corner').classList.contains('open'));
+  addEventListener('pointerdown', e => { if (!$('corner').contains(e.target)) menu(false); }); addEventListener('keydown', e => { if (e.key === 'Escape' && $('corner').classList.contains('open')) { menu(false); $('menuBtn').focus(); } });
+  const sky = snap => { const h = new Date().getHours(); S.dayTo = when === 'day' || (when === 'auto' && h >= 6 && h < 18) ? 1 : 0; if (snap) S.day = S.dayTo; drawWeather(); };
   const setWhen = (w, snap) => { when = w; save('when', w); $('when').textContent = '時間：' + WHEN[w]; sky(snap); };
   setWhen(WHEN[when] ? when : 'night', true); setInterval(sky, 60000, false);
   $('when').onclick = () => { setWhen({ night: 'day', day: 'auto', auto: 'night' }[when]); say(when === 'auto' ? '照現在的時間，' + (S.dayTo ? '是白天。' : '是晚上。') : S.dayTo ? '天亮了，早安。' : '天黑了，把火生旺一點。'); };

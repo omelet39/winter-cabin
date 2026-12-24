@@ -73,7 +73,9 @@ dialog input[type=number]{width:90px;min-height:44px;background:var(--deep);bord
  #stage{flex:none;aspect-ratio:4/3;max-height:62vh;width:100%}.closed #stage{flex:1;aspect-ratio:auto;max-height:none}
  #dock{height:auto;grid-template-columns:minmax(0,1fr) minmax(0,1fr);flex:1}.pane{padding:16px}#notes{grid-column:1/-1;border-left:0;border-top:4px solid var(--deep);min-height:240px}
  button,.btn,select,#draft{min-height:44px}#timer button{min-height:44px}.mix{grid-template-columns:auto minmax(0,1fr)}#today{display:block}}
-@media(max-width:560px){#stage{aspect-ratio:1/1}#dock{display:block}.pane{border-left:0;border-top:4px solid var(--deep)}.pane:first-child{border-top:0}#corner{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 24px)}#corner button{order:-1;padding-inline:10px}
+@media(max-width:560px){#stage{aspect-ratio:1/1}#dock{display:block}.pane{border-left:0;border-top:4px solid var(--deep)}.pane:first-child{border-top:0}
  #list li button{min-height:44px}#list input{margin-top:12px}#list .txt{padding-block:10px}}
+#tools{display:flex;gap:8px}#menuBtn{display:none}
+@media(max-width:640px){#corner{z-index:4;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 24px)}#menuBtn{display:inline-flex}#tools{display:none}.open #tools{display:flex;flex-direction:column;flex-basis:100%;align-items:flex-end;gap:6px}#tools button{width:152px}}
 @media(max-height:640px) and (min-width:900px){#dock{height:200px}}
 #spots #spot-cattree{z-index:1}#spots #spot-cat{z-index:2}#spots button:hover,#spots button:focus-visible{z-index:3}#spots #spot-cat:hover{z-index:4}

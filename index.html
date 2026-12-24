@@ -16,9 +16,11 @@
     <h1 id="title" class="sr">冬夜小木屋</h1>
     <button id="mini" hidden></button>
     <div id="corner"><claude-people></claude-people><claude-comment></claude-comment><claude-share></claude-share>
-      <button id="when"></button>
+      <button id="menuBtn" aria-expanded="false" aria-controls="tools">選單</button>
+      <div id="tools"><button id="when"></button>
+      <button id="weather"></button>
       <button id="look"></button>
-      <button id="dockBtn" aria-expanded="true" aria-controls="dock">收起面板</button></div>
+      <button id="dockBtn" aria-expanded="true" aria-controls="dock">收起面板</button></div></div>
   </section>
   <section id="tv" aria-label="YouTube 播放器" hidden><div class="tvbar"><button id="tvGrip" aria-label="調整播放器大小，可拖曳或用方向鍵" title="拖曳調整大小"></button><span id="tvName"></span><div id="tvCtl"><button id="tvPrev" aria-label="上一首">◀◀</button><button id="tvPlay">暫停</button><button id="tvNext" aria-label="下一首">▶▶</button></div><button id="tvMin" aria-expanded="true" aria-controls="tvFrame">縮小</button><button id="tvSide">換邊</button><button id="tvClose">關閉</button></div><div id="tvFrame"><div id="tvBox"></div></div></section>
   <section id="dock">
