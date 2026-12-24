@@ -1,15 +1,18 @@
-// 小木屋場景：480x270 的像素畫布。座標都是世界像素。
+// 小木屋場景：940x334 的像素畫布。座標都是世界像素，x 從 -PAD 到 XR，y 從 -TOP 到 BOT，牆腳在 y=168。
 const Scene = (() => {
-  const W = 480, H = 270, LANE = 208, PAD = 140, CW = W + PAD * 2; // 房間主體 480 寬，左右各延伸 PAD 給寬螢幕
+  const CW = 940, H = 334, PAD = 140, TOP = 26, XR = CW - PAD, BOT = H - TOP, LANE = 208;
+  // 各組家具相對原始繪製座標的位移：要搬家具改這裡，app.js 的熱區也要跟著改
+  const AT = { desk: [-86, 0], win: [26, 0], cattree: [-234, -34], shelf: [52, 0], fire: [80, 0], chair: [54, 14], table: [156, 14], gram: [92, 0], tree: [108, 0], bed: [588, 0], jars: [117, 0], box: [246, 0], ski: [134, 0] };
+  const at = (c, k, fn) => { c.save(); c.translate(...AT[k]); fn(); c.restore(); };
   const cv = document.getElementById('scene'), g = cv.getContext('2d');
-  cv.width = CW; cv.height = H; g.imageSmoothingEnabled = false; g.translate(PAD, 0);
+  cv.width = CW; cv.height = H; g.imageSmoothingEnabled = false; g.translate(PAD, TOP);
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; return [c, x]; };
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const S = {
     t: 0, fire: 1, lamp: true, tree: true, weather: 0, music: false, logs: 0, papers: 2,
-    p: { x: 274, y: 247, dir: 1, pose: 'warm', path: [], cb: null, f: 0, cozy: false, swap: 0 },
+    p: { x: 380, y: 261, dir: 1, pose: 'warm', path: [], cb: null, f: 0, cozy: false, swap: 0, sip: 0, thirst: 40 },
     cat: { awake: 0 }, glow: 1, day: 0, dayTo: 0, door: 0, doorTo: 0
   };
   const PK = 1.55; // 角色比例：站姿約 65 格高，是房間所有家具的尺寸基準
@@ -19,30 +22,30 @@ const Scene = (() => {
   const disc = (c, cx, cy, rx, ry, col) => { for (let y = -ry; y <= ry; y++) { const w = Math.round(rx * Math.sqrt(1 - (y * y) / ((ry + .5) ** 2))); R(c, cx - w, cy + y, w * 2 + 1, 1, col); } };
 
   /* ---------- 靜態背景 ---------- */
-  const [bg, b] = mk(CW, H); b.translate(PAD, 0);
-  const WIN = { x: 104, y: 48, w: 66, h: 66 };
+  const [bg, b] = mk(CW, H); b.translate(PAD, TOP);
+  const WIN = { x: 130, y: 48, w: 66, h: 66 };
   function bakeRoom() {
     // 原木牆
-    for (let y = 0, i = 0; y < 168; y += 14, i++) {
+    for (let y = -28, i = 0; y < 168; y += 14, i++) {
       R(b, -PAD, y, CW, 14, '#8a5338'); R(b, -PAD, y, CW, 2, '#a86a45'); R(b, -PAD, y + 2, CW, 2, '#98603f');
       R(b, -PAD, y + 10, CW, 2, '#74432f'); R(b, -PAD, y + 12, CW, 2, '#4a2824');
-      for (let k = 0; k < 14; k++) { const x = rnd() * CW - PAD; R(b, x, y + 4 + rnd() * 5, 8 + rnd() * 26, 1, rnd() > .5 ? '#7d4a33' : '#98603f'); }
+      for (let k = 0; k < 17; k++) { const x = rnd() * CW - PAD; R(b, x, y + 4 + rnd() * 5, 8 + rnd() * 26, 1, rnd() > .5 ? '#7d4a33' : '#98603f'); }
       for (let k = 0; k < 2; k++) { const x = rnd() * CW - PAD; R(b, x, y + 5, 5, 3, '#6a3b2b'); R(b, x + 1, y + 6, 3, 1, '#4a2824'); }
       const jx = (i * 137) % CW - PAD; R(b, jx, y + 1, 1, 11, '#4a2824');
     }
     // 地板
-    R(b, -PAD, 168, CW, 102, '#7a4632');
-    let y = 168; for (let i = 0; y < H; i++) {
+    R(b, -PAD, 168, CW, BOT - 168, '#7a4632');
+    let y = 168; for (let i = 0; y < BOT; i++) {
       const h = 7 + i * 2;
       R(b, -PAD, y, CW, h, ['#80492f', '#754230', '#7c4731'][i % 3]); R(b, -PAD, y, CW, 1, '#93593b'); R(b, -PAD, y + h - 1, CW, 1, '#54302a');
-      for (let k = 0; k < 9; k++) { const x = (k * 97 + i * 53) % CW - PAD; R(b, x, y, 1, h, '#54302a'); R(b, x + 3, y + 2, 1, 1, '#4a2824'); }
+      for (let k = 0; k < 10; k++) { const x = (k * 97 + i * 53) % CW - PAD; R(b, x, y, 1, h, '#54302a'); R(b, x + 3, y + 2, 1, 1, '#4a2824'); }
       for (let k = 0; k < 16; k++) R(b, rnd() * CW - PAD, y + 2 + rnd() * (h - 4), 6 + rnd() * 22, 1, '#8b5239');
       y += h;
     }
     R(b, -PAD, 162, CW, 6, '#5e3428'); R(b, -PAD, 162, CW, 1, '#93593b'); R(b, -PAD, 168, CW, 3, '#4a2a26');
     // 屋樑
-    R(b, -PAD, 0, CW, 20, '#4f2c25'); R(b, -PAD, 16, CW, 2, '#6e4030'); R(b, -PAD, 20, CW, 3, '#3a1f1f');
-    for (const x of [-128, -4, 96, 222, 334, 470, 604]) { R(b, x - 5, 0, 10, 168, '#63382a'); R(b, x - 5, 0, 2, 168, '#85503a'); R(b, x + 3, 0, 2, 168, '#442521'); R(b, x - 8, 20, 16, 6, '#63382a'); R(b, x - 8, 25, 16, 1, '#3a1f1f'); }
+    R(b, -PAD, -TOP, CW, 20, '#4f2c25'); R(b, -PAD, 16 - TOP, CW, 2, '#6e4030'); R(b, -PAD, 20 - TOP, CW, 3, '#3a1f1f');
+    for (const x of [-128, -2, 102, 288, 424, 588, 690, 794]) { R(b, x - 5, -TOP, 10, 168 + TOP, '#63382a'); R(b, x - 5, -TOP, 2, 168 + TOP, '#85503a'); R(b, x + 3, -TOP, 2, 168 + TOP, '#442521'); R(b, x - 8, 20 - TOP, 16, 6, '#63382a'); R(b, x - 8, 25 - TOP, 16, 1, '#3a1f1f'); }
   }
   function bakeWindow() {
     const { x, y, w, h } = WIN;
@@ -64,7 +67,8 @@ const Scene = (() => {
     for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) { const c = q[(i * 2 + j * 5) % 6], X = 40 + i * 8, Y = 155 + j * 8; R(b, X, Y, 8, 8, c); R(b, X + 3, Y + 3, 2, 2, q[(i + j + 3) % 6]); R(b, X, Y + 7, 8, 1, 'rgba(40,16,24,.3)'); R(b, X + 7, Y, 1, 8, 'rgba(40,16,24,.22)'); }
     R(b, 40, 153, 48, 2, '#f7ecd8'); R(b, 40, 187, 48, 2, '#7d2b32'); b.restore();
     R(b, 6, 202, 7, 4, '#3a1f1f'); R(b, 88, 202, 6, 4, '#3a1f1f'); R(b, 10, 204, 86, 3, 'rgba(30,12,20,.4)');
-    // 牆上小層板
+  }
+  function bakeNook() { // 書桌上方的小層板
     R(b, 48, 96, 36, 3, '#c58a59'); R(b, 48, 99, 36, 1, '#4a2824'); R(b, 52, 99, 2, 4, '#4a2824'); R(b, 78, 99, 2, 4, '#4a2824');
     R(b, 52, 88, 7, 8, '#c9694a'); R(b, 51, 87, 9, 2, '#e08a63'); for (const [x, y] of [[51, 82], [54, 79], [58, 81], [55, 84], [60, 84]]) R(b, x, y, 3, 4, '#5f9358');
     R(b, 62, 104, 1, 6, '#2b1420'); R(b, 58, 110, 9, 2, '#3a1f1f'); R(b, 59, 112, 7, 9, '#e9a34f'); R(b, 58, 121, 9, 2, '#3a1f1f'); R(b, 66, 86, 14, 10, '#e9c27c'); R(b, 68, 88, 10, 6, '#4d7f94'); R(b, 70, 91, 6, 3, '#f7ecd8');
@@ -93,8 +97,8 @@ const Scene = (() => {
   function bakeFire() {
     const { x, w, ox, oy, ow, oh } = FP;
     const stones = (X, Y, WW, HH) => { R(b, X, Y, WW, HH, '#4d4350'); let row = 0; for (let y = Y; y < Y + HH; y += 9, row++) { let sx = X - (row % 2 ? 6 : 0); while (sx < X + WW) { const sw = 10 + Math.floor(rnd() * 9), x0 = Math.max(X, sx + 1), x1 = Math.min(X + WW, sx + sw), hh = Math.min(8, Y + HH - y); if (x1 - x0 > 1) { const c = ['#8b7f8a', '#7c707e', '#978a90', '#847680', '#8f7c7c'][Math.floor(rnd() * 5)]; R(b, x0, y, x1 - x0, hh, c); R(b, x0 + 1, y, x1 - x0 - 2, 1, '#b3a5a8'); R(b, x0, y + hh - 1, x1 - x0, 1, '#625665'); } sx += sw; } } };
-    stones(x + 10, 0, w - 20, 108); stones(x, 114, w, 72);
-    R(b, x + 9, 0, 1, 108, '#3a1f1f'); R(b, x + w - 10, 0, 1, 108, '#3a1f1f');
+    stones(x + 10, -TOP, w - 20, 108 + TOP); stones(x, 114, w, 72);
+    R(b, x + 9, -TOP, 1, 108 + TOP, '#3a1f1f'); R(b, x + w - 10, -TOP, 1, 108 + TOP, '#3a1f1f');
     // 壁爐架
     R(b, x - 6, 106, w + 12, 9, '#a86a45'); R(b, x - 6, 106, w + 12, 2, '#d29a66'); R(b, x - 6, 113, w + 12, 2, '#4a2824');
     // 爐口
@@ -118,14 +122,10 @@ const Scene = (() => {
     R(b, 346, 154, 46, 36, '#7a4632'); R(b, 344, 151, 50, 4, '#c58a59'); R(b, 344, 151, 50, 1, '#e8b880'); R(b, 349, 158, 40, 28, '#4a2824');
     for (let i = 0; i < 17; i++) R(b, 351 + i * 2, 162, 1, 22, ['#b8453f', '#e9c27c', '#58939a', '#f0dcc0', '#d9763f'][(i * 3) % 5]);
     R(b, 346, 190, 46, 3, 'rgba(30,12,20,.4)'); R(b, 353, 143, 30, 8, '#96603f'); R(b, 353, 143, 30, 1, '#d29a66'); R(b, 353, 148, 30, 1, '#5e3428');
-    // 門邊的窗外掛鉤：外套與圍巾
-    R(b, 404, 64, 58, 4, '#c58a59'); R(b, 404, 68, 58, 1, '#4a2824');
-    // 樹下影子
-    disc(b, 432, 211, 34, 5, 'rgba(30,12,20,.38)');
   }
   function bakeRug() {
-    disc(b, 276, 232, 66, 17, '#5b1f2b'); disc(b, 276, 231, 65, 16, '#a63d3d'); disc(b, 276, 231, 58, 13, '#ecd3a8'); disc(b, 276, 231, 55, 12, '#35616b'); disc(b, 276, 231, 42, 9, '#ecd3a8'); disc(b, 276, 231, 39, 8, '#a63d3d'); disc(b, 276, 231, 20, 4, '#e09a55');
-    for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283; R(b, 275 + Math.cos(a) * 48, 230 + Math.sin(a) * 10.5, 3, 2, '#f0dcc0'); }
+    const x = 350, y = 247; disc(b, x, y + 1, 92, 21, '#5b1f2b'); for (const [a, c, q] of [[91, 20, '#a63d3d'], [82, 17, '#ecd3a8'], [79, 16, '#35616b'], [63, 12, '#ecd3a8'], [60, 11, '#a63d3d'], [32, 5, '#e09a55']]) disc(b, x, y, a, c, q);
+    for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283; R(b, x - 1 + Math.cos(a) * 71, y - 1 + Math.sin(a) * 14, 3, 2, '#f0dcc0'); }
   }
   function bakeSides() {
     // 左：木門、花圈、壁燈、外套
@@ -139,15 +139,21 @@ const Scene = (() => {
     R(b, -42, 90, 15, 5, '#4d7f94'); R(b, -44, 94, 19, 34, '#3f6f77'); R(b, -44, 94, 2, 34, '#58939a'); R(b, -35, 94, 1, 34, '#2c5a63'); for (const y of [100, 108, 116]) R(b, -33, y, 2, 2, '#e9c27c');
     R(b, -21, 90, 6, 30, '#b8453f'); for (const y of [96, 104, 112]) R(b, -21, y, 6, 3, '#f0dcc0');
     for (const x of [-42, -30]) { R(b, x, 160, 6, 12, '#6a3b2b'); R(b, x, 169, 10, 4, '#4a2824'); R(b, x, 158, 6, 3, '#f0dcc0'); }
-    // 右：罐子層架、木柴箱、滑雪板
+  }
+  function bakeJars() {
     R(b, 490, 92, 62, 4, '#c58a59'); R(b, 490, 96, 62, 1, '#4a2824'); R(b, 496, 97, 3, 5, '#4a2824'); R(b, 543, 97, 3, 5, '#4a2824');
     [['#d9763f', 14], ['#e9c27c', 11], ['#b8453f', 15], ['#5f9358', 12]].forEach(([c, h], i) => { const x = 495 + i * 14; R(b, x, 92 - h, 10, h, c); R(b, x + 1, 92 - h, 2, h, 'rgba(255,245,220,.4)'); R(b, x - 1, 90 - h, 12, 3, '#f0dcc0'); });
+  }
+  function bakeBox() {
     R(b, 492, 154, 58, 36, '#4a2824'); for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) { const x = 496 + i * 8 + (r % 2) * 3, y = 146 + r * 7; R(b, x, y, 8, 8, '#5e3428'); R(b, x + 1, y, 6, 7, '#d29a66'); R(b, x + 3, y + 2, 2, 2, '#a86a45'); }
     for (const y of [166, 178]) { R(b, 491, y, 60, 10, '#96603f'); R(b, 491, y, 60, 1, '#c58a59'); } R(b, 491, 164, 4, 27, '#7a4632'); R(b, 547, 164, 4, 27, '#7a4632'); R(b, 490, 191, 62, 3, 'rgba(30,12,20,.4)');
+  }
+  function bakeSki() {
     for (const [x, c, d] of [[566, '#c8443f', '#f0dcc0'], [577, '#c8443f', '#f0dcc0']]) { R(b, x, 108, 6, 80, c); R(b, x + 1, 104, 4, 4, c); R(b, x, 108, 1, 80, '#e4705f'); R(b, x, 120, 6, 4, d); R(b, x, 127, 6, 2, d); R(b, x + 1, 150, 4, 8, '#39445c'); }
     line(b, 588, 128, 594, 188, '#a9b4c4', 1); disc(b, 594, 182, 4, 1, '#39445c'); R(b, 586, 122, 3, 9, '#39445c'); R(b, 562, 188, 36, 3, 'rgba(30,12,20,.4)');
   }
-  bakeRoom(); bakeSides(); bakeWindow(); bakeBed(); bakeShelf(); bakeFire(); bakeRight(); bakeRug(); bakeDesk();
+  bakeRoom(); bakeSides(); bakeWindow(); bakeNook(); bakeRug();
+  for (const [k, f] of [['bed', bakeBed], ['shelf', bakeShelf], ['fire', bakeFire], ['gram', bakeRight], ['desk', bakeDesk], ['jars', bakeJars], ['box', bakeBox], ['ski', bakeSki]]) at(b, k, f);
 
   /* ---------- 窗外 ---------- */
   // 日夜共用地形，只換配色；窗戶和門外用同一套，所以天色、天氣永遠同步
@@ -247,11 +253,13 @@ const Scene = (() => {
     for (const [x, y, q] of [[30, 48, '#d2483f'], [46, 66, '#e9c27c'], [24, 78, '#7ab8ba'], [44, 98, '#d2483f'], [18, 112, '#e9c27c'], [56, 118, '#d2483f'], [34, 120, '#7ab8ba']]) { R(c, x, y, 5, 5, q); R(c, x + 1, y + 1, 1, 1, '#fff'); R(c, x + 2, y - 1, 1, 1, '#f0dcc0'); }
     R(c, 36, 4, 5, 11, '#ffd36a'); R(c, 32, 8, 13, 3, '#ffd36a'); R(c, 34, 6, 9, 7, '#ffd36a'); R(c, 37, 7, 3, 3, '#fff6cf');
   })();
-  function drawTree() { g.drawImage(treeC, 394, 66);
+  function drawTree() { disc(g, 432, 211, 34, 5, 'rgba(30,12,20,.38)'); g.drawImage(treeC, 394, 66);
     for (const [x, y, w, h, c, r] of [[398, 197, 17, 14, '#b8453f', '#f0dcc0'], [446, 194, 20, 17, '#35616b', '#ffd36a'], [417, 203, 12, 9, '#e9c27c', '#b8453f']]) { R(g, x, y, w, h, c); R(g, x, y, w, 2, 'rgba(255,240,210,.3)'); R(g, x + w / 2 - 1, y, 3, h, r); R(g, x, y + h / 2 - 1, w, 2, r); R(g, x + w / 2 - 3, y - 2, 3, 2, r); R(g, x + w / 2 + 1, y - 2, 3, 2, r); R(g, x, y + h - 1, w, 1, '#3a1f1f'); } }
   function drawBulbs() { const cs = ['#ff6a55', '#ffd36a', '#7fe0ff', '#9df08a']; if (!S.tree) return; bulbs.forEach(([x, y, c], i) => { if (still || Math.sin(S.t * 2.2 + i * 1.7) > -.55) R(g, 394 + x, 66 + y, 2, 2, cs[c]); });
-    for (let i = -12; i < 51; i++) { const x = 6 + i * 12, y = 25 + Math.sin(((i + 20) % 10) / 10 * 3.14) * 9; if (x > 236 && x < 312) continue; R(g, x, y, 2, 3, Math.sin(S.t * 1.6 + i * 2.1) > -.6 || still ? cs[(i + 20) % 4] : '#6a4a3a'); } }
-  function wires() { for (let x = -PAD; x < W + PAD; x++) { if (x > 238 && x < 312) continue; const y = 23 + Math.sin(((x + 1194) / 120 % 1) * 3.14) * 9; R(g, x, y, 1, 1, '#2a1a1c'); } }
+  }
+  const wireY = x => 1 + Math.sin(((x + 1194) / 120 % 1) * 3.14) * 9, hidden = x => x > 318 && x < 392; // 煙囪前不掛
+  function drawString() { const cs = ['#ff6a55', '#ffd36a', '#7fe0ff', '#9df08a']; if (!S.tree) return; for (let x = 6 - 12 * 12, i = 0; x < XR; x += 12, i++) { if (hidden(x)) continue; R(g, x, wireY(x) + 1, 2, 3, Math.sin(S.t * 1.6 + i * 2.1) > -.6 || still ? cs[i % 4] : '#6a4a3a'); } }
+  function wires() { for (let x = -PAD; x < XR; x++) if (!hidden(x)) R(g, x, wireY(x), 1, 1, '#2a1a1c'); }
   const box = (x, y, w, h, c, hi) => { R(g, x + 1, y - 1, w - 2, h + 2, '#2b1420'); R(g, x - 1, y + 1, w + 2, h - 2, '#2b1420'); R(g, x, y, w, h, '#2b1420'); R(g, x + 1, y, w - 2, h, c); R(g, x, y + 1, w, h - 2, c); R(g, x + 1, y, w - 2, 2, hi); };
   function drawChairBack() { const x = 202, y = 240; // 扶手椅（面向爐火），後半
     R(g, x - 4, y - 2, 58, 4, 'rgba(30,12,20,.4)'); R(g, x + 2, y - 5, 4, 6, '#4a2824'); R(g, x + 43, y - 5, 4, 6, '#4a2824');
@@ -273,6 +281,7 @@ const Scene = (() => {
     R(g, x - 1, y - 69, 12, 24, '#ecd3a8'); R(g, x - 1, y - 69, 12, 2, '#fff0d0'); for (const k of [6, 16]) R(g, x - 1, y - 69 + k, 12, 3, '#b8453f'); R(g, x - 1, y - 58, 12, 2, '#e09a55'); for (let i = 0; i < 6; i++) R(g, x - 1 + i * 2, y - 45, 1, 3, '#ecd3a8'); }
   function drawTable() { const x = 172, y = 240; R(g, x - 2, y - 1, 28, 3, 'rgba(30,12,20,.4)'); R(g, x + 2, y - 20, 3, 21, '#8f5a3c'); R(g, x + 19, y - 20, 3, 21, '#6a3b2b'); R(g, x - 2, y - 24, 28, 4, '#c58a59'); R(g, x - 2, y - 24, 28, 1, '#e8b880'); R(g, x - 2, y - 20, 28, 1, '#4a2824');
     R(g, x + 3, y - 32, 9, 8, '#35616b'); R(g, x + 4, y - 34, 7, 2, '#4d8791'); R(g, x + 7, y - 35, 1, 1, '#e9c27c'); R(g, x + 12, y - 30, 2, 2, '#35616b'); R(g, x + 13, y - 32, 2, 2, '#35616b'); R(g, x + 1, y - 31, 2, 5, '#35616b'); R(g, x + 4, y - 31, 1, 5, '#7ab8ba');
+    if (S.p.pose === 'drink' || S.p.pose === 'read' && S.p.sip > 0) return;
     R(g, x + 18, y - 29, 6, 5, '#f7ecd8'); R(g, x + 24, y - 28, 1, 3, '#f7ecd8'); steam(x + 20, y - 32); }
   function steam(x, y) { for (let i = 0; i < 4; i++) { const p = (S.t * .5 + i / 4) % 1; g.globalAlpha = .6 * (1 - p); R(g, x + Math.sin(S.t * 2 + i * 2) * 2, y - p * 12, 2, 2, '#fff'); } g.globalAlpha = 1; }
 
@@ -310,7 +319,8 @@ const Scene = (() => {
     } else if (p.pose === 'work') {
       figure(130, 202, 1, c => { torso(c, -12, 14); const k = still ? 0 : Math.floor(t * 7) % 2; R(c, -10, -25, 4, 9, C.sw); R(c, 6, -25, 4, 9, C.swD); R(c, -9 + k, -28, 3, 3, C.skin); R(c, 6 - k, -28, 3, 3, C.skin); head(c, -26 + br, true, false); R(c, -7, -26 + br, 14, 3, C.hat); if (girl) R(c, -6, -23 + br, 12, 7, C.hair); });
     } else if (p.pose === 'read') {
-      figure(227, 243, 1, c => { R(c, -4, -18, 26, 5, C.pant); R(c, 17, -15, 5, 12, C.pantD); R(c, 17, -4, 8, 3, C.boot); torso(c, -14, 13); head(c, -26 + br, false, blink, 1); scarf(c, -27 + br); R(c, 0, -23, 8, 4, C.swD); R(c, 7, -29, 3, 11, C.book); R(c, 10, -28, 6, 9, C.cream); R(c, 10, -28, 6, 1, '#fff'); R(c, 16, -29, 1, 11, C.book); if (t % 9 < .5) R(c, 8, -30, 6, 9, '#fff'); R(c, 7, -22, 3, 3, C.skin); });
+      figure(227, 243, 1, c => { R(c, -4, -18, 26, 5, C.pant); R(c, 17, -15, 5, 12, C.pantD); R(c, 17, -4, 8, 3, C.boot); torso(c, -14, 13); head(c, -26 + br, false, blink, 1); scarf(c, -27 + br); if (p.sip > 0) { R(c, 0, -24, 9, 4, C.swD); R(c, 7, -27 + br, 6, 6, C.cream); R(c, 13, -25 + br, 1, 2, C.cream); R(c, 7, -24 + br, 2, 3, C.skin); R(c, 2, -19, 12, 2, C.book); R(c, 3, -20, 10, 1, C.cream); return; } R(c, 0, -23, 8, 4, C.swD); R(c, 7, -29, 3, 11, C.book); R(c, 10, -28, 6, 9, C.cream); R(c, 10, -28, 6, 1, '#fff'); R(c, 16, -29, 1, 11, C.book); if (t % 9 < .5) R(c, 8, -30, 6, 9, '#fff'); R(c, 7, -22, 3, 3, C.skin); });
+      if (p.sip > 0) steam(242, 199);
     } else if (p.pose === 'warm') {
       g.fillStyle = 'rgba(30,12,20,.4)'; g.fillRect(p.x - 20, p.y - 1, 41, 4);
       figure(p.x, p.y, 1, c => { R(c, -11, -7, 22, 6, C.pant); R(c, -11, -3, 22, 2, C.pantD); R(c, -12, -5, 5, 4, C.boot); R(c, 8, -5, 5, 4, C.boot); torso(c, -4, 14); R(c, -11, -17 + br, 5, 7, C.sw); R(c, 7, -17 + br, 5, 7, C.swD); R(c, -12, -20 + br, 4, 4, C.skin); R(c, 9, -20 + br, 4, 4, C.skin); head(c, -17 + br, true, false); R(c, -7, -17 + br, 14, 4, C.hat); if (girl) R(c, -6, -13 + br, 12, 7, C.hair); else R(c, 2, -13 + br, 4, 5, C.hat); });
@@ -337,7 +347,7 @@ const Scene = (() => {
     R(g, 118, 182, 24, 5, '#c58a59'); R(g, 118, 182, 24, 1, '#e8b880'); R(g, 119, 187, 3, 15, '#6a3b2b'); R(g, 138, 187, 3, 15, '#6a3b2b');
   }
   /* ---------- 貓跳台與貓 ---------- */
-  const CT = { floor: [372, 250], mid: [386, 217], top: [405, 173] }; // 貓在跳台上的落腳點
+  const CT = { floor: [138, 216], mid: [152, 183], top: [171, 139] }; // 貓在跳台上的落腳點
   function drawCatTree() {
     const pl = '#ecd9b4', hi = '#fff3d6', dk = '#b99a6c';
     R(g, 372, 248, 50, 4, 'rgba(30,12,20,.4)');
@@ -348,7 +358,7 @@ const Scene = (() => {
     box(396, 200, 24, 4, pl, hi);
     const sw = still ? 0 : Math.sin(S.t * (S.cat.pose === 'play' ? 7 : 1.3)) * (S.cat.pose === 'play' ? 4 : 1); line(g, 376, 222, 376 + sw, 233, '#5a3226'); R(g, 374 + sw, 233, 5, 5, '#d2483f'); R(g, 375 + sw, 234, 1, 1, '#ffb9a0');
   }
-  const cat = S.cat; Object.assign(cat, { x: 312, y: 236, dir: -1, pose: 'sleep', at: 'floor', path: [], cb: null, rest: 14, jump: null, f: 0 });
+  const cat = S.cat; Object.assign(cat, { x: 420, y: 252, dir: -1, pose: 'sleep', at: 'floor', path: [], cb: null, rest: 14, jump: null, f: 0 });
   const catPose = (p, sec, dir) => () => { cat.pose = p; cat.rest = sec; if (dir) cat.dir = dir; };
   // 規劃路線：先從跳台下來，沿最前排地板走，再到目的地（where 是 floor 座標或跳台層）
   function catGo(where, cb) {
@@ -359,7 +369,7 @@ const Scene = (() => {
     else {
       if (at === 'top') hop('mid'); if (at === 'mid') hop('floor');
       const [tx, ty] = onTree ? CT.floor : where;
-      if (Math.abs(tx - x) > 4) { if (Math.abs(y - 250) > 2) q.push([x, 250]); q.push([tx, 250]); } q.push([tx, ty]);
+      if (Math.abs(tx - x) > 4) { if (Math.abs(y - 278) > 2) q.push([x, 278]); q.push([tx, 278]); } q.push([tx, ty]);
       if (onTree) { q.push([...CT.mid, 'mid']); if (onTree === 'top') q.push([...CT.top, 'top']); }
     }
     cat.path = q; cat.cb = cb; cat.awake = 0; cat.pose = 'walk';
@@ -368,10 +378,10 @@ const Scene = (() => {
   function catDecide() {
     const n = Math.random(), old = cat.last;
     const acts = {
-      nap: () => catGo([312, 236], catPose('sleep', rr(22, 40), -1)), fire: () => catGo([338, 212], catPose('sit', rr(7, 14), -1)),
-      stroll: () => catGo([rr(20, 160), rr(226, 246)], catPose('sit', rr(4, 8))), door: () => catGo([-40, 206], catPose('sit', rr(5, 9), -1)), window: () => catGo([84, 222], catPose('lick', rr(5, 8), 1)),
+      nap: () => catGo([420, 252], catPose('sleep', rr(22, 40), -1)), fire: () => catGo([412, 212], catPose('sit', rr(7, 14), -1)),
+      stroll: () => catGo([Math.random() < .6 ? rr(10, 225) : rr(450, 690), rr(236, 272)], catPose('sit', rr(4, 8))), door: () => catGo([-40, 206], catPose('sit', rr(5, 9), -1)), window: () => catGo([206, 214], catPose('lick', rr(5, 8), -1)),
       top: () => catGo('top', catPose(Math.random() < .6 ? 'sleep' : 'sit', rr(16, 30), -1)), mid: () => catGo('mid', catPose('lick', rr(5, 9), -1)),
-      scratch: () => catGo([376, 250], catPose('scratch', rr(4, 6), 1)), play: () => catGo([362, 250], catPose('play', rr(6, 10), 1))
+      scratch: () => catGo([142, 216], catPose('scratch', rr(4, 6), 1)), play: () => catGo([128, 216], catPose('play', rr(6, 10), 1))
     };
     const w = [['nap', .16], ['fire', .1], ['stroll', .18], ['door', .06], ['window', .08], ['top', .16], ['mid', .08], ['scratch', .08], ['play', .1]].filter(e => e[0] !== old);
     let k = n * w.reduce((a, e) => a + e[1], 0); const e = w.find(e => (k -= e[1]) <= 0) || w[0]; cat.last = e[0]; acts[e[0]]();
@@ -404,55 +414,57 @@ const Scene = (() => {
   }
 
   /* ---------- 光 ---------- */
-  const [lc, l] = mk(CW, H); l.translate(PAD, 0);
+  const [lc, l] = mk(CW, H); l.translate(PAD, TOP);
   function glow(x, y, rad, col, a, sq = 1) { l.fillStyle = col; const n = 20; for (let i = 0; i < n; i++) { l.globalAlpha = a * (1 - S.day * .6) / n * 1.5; l.beginPath(); const r = rad * (1 - i / n) ** 1.1; l.ellipse(x, y, r, r * sq, 0, 0, 7); l.fill(); } l.globalAlpha = 1; }
   const mix = (a, b, k) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * k))})`;
   function light() {
     const t = S.t, fl = still ? 1 : 1 + Math.sin(t * 11) * .02 + Math.sin(t * 6.3) * .03; const f = (.5 + S.fire * .5) * S.glow;
-    l.globalCompositeOperation = 'source-over'; l.fillStyle = mix([107, 98, 144], [228, 214, 202], S.day); l.fillRect(-PAD, 0, CW, H); l.globalCompositeOperation = 'lighter';
-    glow(275, 172, 215 * fl * (.75 + f * .25), '#ff9a4a', .62 * f, .8); glow(275, 168, 95 * fl, '#ffb868', .75 * f, .85);
-    if (S.lamp) { glow(108, 148, 66, '#ffc878', .8); glow(142, 150, 32, '#a8c8e0', .4); }
-    if (S.tree) { glow(432, 140, 78, '#e89a78', .5, 1.1); glow(432, 76, 24, '#ffd890', .6); }
-    glow(66, 128, 84, '#e0a070', .5); glow(-46, 74, 80, '#e8a468', .6); glow(-84, 74, 40, '#ffd9a0', .7, .7); glow(521, 80, 70, '#e8a468', .45); glow(244, 98, 30, '#ffc070', .4); glow(305, 98, 24, '#ffc070', .35);
-    l.fillStyle = mix([111, 143, 192], [255, 240, 205], S.day); l.globalAlpha = .28 + S.day * (S.weather === 2 ? .3 : .08); l.beginPath(); l.moveTo(104, 114); l.lineTo(170, 114); l.lineTo(200, 262); l.lineTo(96, 262); l.fill(); l.globalAlpha = 1;
+    l.globalCompositeOperation = 'source-over'; l.fillStyle = mix([107, 98, 144], [228, 214, 202], S.day); l.fillRect(-PAD, -TOP, CW, H); l.globalCompositeOperation = 'lighter';
+    glow(355, 178, 250 * fl * (.75 + f * .25), '#ff9a4a', .62 * f, .8); glow(355, 170, 105 * fl, '#ffb868', .75 * f, .85);
+    if (S.lamp) { glow(22, 148, 66, '#ffc878', .8); glow(56, 150, 32, '#a8c8e0', .4); }
+    if (S.tree) { glow(540, 140, 82, '#e89a78', .5, 1.1); glow(540, 76, 24, '#ffd890', .6); }
+    glow(66, 128, 84, '#e0a070', .5); glow(-46, 74, 80, '#e8a468', .6); glow(-84, 74, 40, '#ffd9a0', .7, .7); glow(638, 84, 92, '#e8a468', .62); glow(324, 98, 30, '#ffc070', .4); glow(385, 98, 24, '#ffc070', .35);
+    l.fillStyle = mix([111, 143, 192], [255, 240, 205], S.day); l.globalAlpha = .28 + S.day * (S.weather === 2 ? .3 : .08); l.beginPath(); l.moveTo(130, 114); l.lineTo(196, 114); l.lineTo(232, 290); l.lineTo(120, 290); l.fill(); l.globalAlpha = 1;
     if (S.door > 0) { // 門外的光斜照進地板
       const lw = leafW() + 2; l.fillStyle = mix([120, 150, 200], [255, 240, 205], S.day); l.globalAlpha = S.door * (.38 + S.day * .1); l.beginPath(); l.moveTo(DOOR.x + lw, 168); l.lineTo(-59, 168); l.lineTo(-22, 256); l.lineTo(-116 + lw, 256); l.fill(); l.globalAlpha = 1; l.fillStyle = '#fff'; l.fillRect(DOOR.x + lw, DOOR.y, DOOR.w - lw, DOOR.h);
     }
-    l.fillStyle = '#fff'; l.fillRect(WIN.x, WIN.y, WIN.w, WIN.h); l.fillRect(FP.ox + 2, FP.oy + 8, FP.ow - 4, FP.oh - 6);
-    g.globalCompositeOperation = 'multiply'; g.drawImage(lc, -PAD, 0); g.globalCompositeOperation = 'source-over';
+    l.fillStyle = '#fff'; l.fillRect(WIN.x, WIN.y, WIN.w, WIN.h); l.fillRect(FP.ox + 82, FP.oy + 8, FP.ow - 4, FP.oh - 6);
+    g.globalCompositeOperation = 'multiply'; g.drawImage(lc, -PAD, -TOP); g.globalCompositeOperation = 'source-over';
   }
   function emissive() {
-    const t = S.t; for (const [cx, i] of [[242, 0], [250, 1], [304, 2]]) { const k = still ? 0 : Math.round(Math.sin(t * 7 + i * 2)); const y = 93 + ((cx - 1) % 3); R(g, cx, y, 2, 4, '#ffb545'); R(g, cx, y + 1 - (k > 0 ? 2 : 0), 1, 3, '#fff0b0'); }
-    if (S.lamp) { R(g, 103, 143, 11, 1, '#fff0b0'); }
-    for (const x of [-49, 519]) { R(g, x - 2, 58, 9, 2, '#3a1f1f'); R(g, x - 1, 60, 7, 9, '#e9a34f'); R(g, x + 1, 62, 3, 5, '#fff3c4'); R(g, x - 2, 69, 9, 2, '#3a1f1f'); }
-    R(g, 60, 113, 5, 7, '#ffc266'); R(g, 61, 115 + (still || Math.sin(t * 5) > 0 ? 0 : 1), 3, 4, '#fff3c4'); drawBulbs(); if (S.tree) { R(g, 430, 70, 5, 11, '#ffe08a'); R(g, 426, 74, 13, 3, '#ffe08a'); R(g, 431, 73, 3, 3, '#fff'); }
+    const t = S.t; for (const [cx, i] of [[322, 0], [330, 1], [384, 2]]) { const k = still ? 0 : Math.round(Math.sin(t * 7 + i * 2)); const y = 93 + ((cx - 81) % 3); R(g, cx, y, 2, 4, '#ffb545'); R(g, cx, y + 1 - (k > 0 ? 2 : 0), 1, 3, '#fff0b0'); }
+    if (S.lamp) { R(g, 17, 143, 11, 1, '#fff0b0'); }
+    for (const x of [-49, 636]) { R(g, x - 2, 58, 9, 2, '#3a1f1f'); R(g, x - 1, 60, 7, 9, '#e9a34f'); R(g, x + 1, 62, 3, 5, '#fff3c4'); R(g, x - 2, 69, 9, 2, '#3a1f1f'); }
+    R(g, 60, 113, 5, 7, '#ffc266'); R(g, 61, 115 + (still || Math.sin(t * 5) > 0 ? 0 : 1), 3, 4, '#fff3c4'); drawString(); at(g, 'tree', () => { drawBulbs(); if (S.tree) { R(g, 430, 70, 5, 11, '#ffe08a'); R(g, 426, 74, 13, 3, '#ffe08a'); R(g, 431, 73, 3, 3, '#fff'); } });
   }
 
   function render() {
-    g.drawImage(bg, -PAD, 0); drawWindow(); drawDoor(); drawFlame(); wires(); drawClock(); drawBoard(); drawGram(); drawWood();
+    g.drawImage(bg, -PAD, -TOP); drawWindow(); drawDoor(); wires(); drawClock(); at(g, 'fire', () => { drawFlame(); drawWood(); }); at(g, 'gram', () => { drawBoard(); drawGram(); });
     const p = S.p, q = [];
-    if (p.pose === 'sleep') drawPerson();
-    q.push([200, drawSeat], [213, drawTree], [248, drawCatTree], [cat.at !== 'floor' || cat.jump ? 249 : cat.y, drawCat], [239, drawTable], [240, () => { drawChairBack(); if (p.pose === 'read') drawPerson(); drawChairFront(); }]);
-    if (p.pose === 'work') q.push([201, drawPerson]); else if (p.pose !== 'sleep' && p.pose !== 'read') q.push([p.y, drawPerson]);
+    if (p.pose === 'sleep') at(g, 'bed', drawPerson);
+    q.push([200, () => at(g, 'desk', drawSeat)], [213, () => at(g, 'tree', drawTree)], [214, () => at(g, 'cattree', drawCatTree)], [cat.at !== 'floor' || cat.jump ? 215 : Math.max(cat.y, 214.5), drawCat], [255, () => at(g, 'table', drawTable)], [254, () => at(g, 'chair', () => { drawChairBack(); if (p.pose === 'read') drawPerson(); drawChairFront(); })]);
+    if (p.pose === 'work') q.push([201, () => at(g, 'desk', drawPerson)]); else if (p.pose !== 'sleep' && p.pose !== 'read') q.push([p.y, drawPerson]);
     q.sort((a, c) => a[0] - c[0]).forEach(e => e[1]()); light(); emissive(); drawDraft();
   }
 
   /* ---------- 走動 ---------- */
   function go(x, y, cb) {
     const p = S.p;
-    if (p.pose === 'sleep') { p.x = 60; p.y = LANE; } else if (p.pose === 'work') { p.x = 130; p.y = LANE; } else if (p.pose === 'read') { p.x = 262; p.y = 232; }
+    if (p.pose === 'sleep') { p.x = 648; p.y = LANE; } else if (p.pose === 'work') { p.x = 44; p.y = LANE; } else if (p.pose === 'read') { p.x = 312; p.y = 238; }
     p.path = []; if (Math.abs(p.x - x) > 3) { if (Math.abs(p.y - LANE) > 2) p.path.push([p.x, LANE]); p.path.push([x, LANE]); } p.path.push([x, y]); p.cb = cb || null; p.pose = 'walk';
   }
   function step(dt) {
     const p = S.p; S.t += dt; S.fire = Math.max(.3, S.fire - dt / 900); catStep(dt); if (S.door !== S.doorTo) S.door = still ? S.doorTo : S.door < S.doorTo ? Math.min(1, S.door + dt * 1.3) : Math.max(0, S.door - dt * 1.6); if (S.day !== S.dayTo) S.day = S.day < S.dayTo ? Math.min(S.dayTo, S.day + dt * .7) : Math.max(S.dayTo, S.day - dt * .7);
-    if (p.pose === 'read' && (p.swap -= dt) <= 0) { p.cozy = Math.random() < .5; p.swap = 45 + Math.random() * 75; } // 讀書時偶爾蓋上或拿開被子
+    if (p.pose === 'read' && (p.swap -= dt) <= 0) { p.cozy = Math.random() < .5; p.swap = 45 + Math.random() * 75; }
+    if (p.pose !== 'read') p.sip = 0; else if (p.sip > 0) p.sip -= dt; else if ((p.thirst -= dt) <= 0) { p.sip = 4; p.thirst = 60 + Math.random() * 90; } // 伸手拿小桌上的可可喝一口
+    // 讀書時偶爾蓋上或拿開被子
     if (p.pose !== 'walk') return; let left = dt * 88; p.f += dt * 8;
     while (left > 0 && p.path.length) { const [x, y] = p.path[0], dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy); if (Math.abs(dx) > 1) p.dir = Math.sign(dx); if (d <= left) { p.x = x; p.y = y; p.path.shift(); left -= d; } else { p.x += dx / d * left; p.y += dy / d * left; left = 0; } }
     if (!p.path.length) { p.pose = 'stand'; const cb = p.cb; p.cb = null; if (cb) cb(); }
   }
   // 目前角色頭頂位置，給對話框與鏡頭用
-  const anchor = () => { const p = S.p; return ({ sleep: [40, 128], work: [130, 132], read: [228, 168], warm: [p.x, p.y - 66] })[p.pose] || [p.x, p.y - 72]; };
+  const anchor = () => { const p = S.p; return ({ sleep: [628, 128], work: [44, 132], read: [282, 182], warm: [p.x, p.y - 66] })[p.pose] || [p.x, p.y - 72]; };
   let last = 0; const hooks = [];
   function frame(now) { requestAnimationFrame(frame); if (now - last < 48) return; const dt = Math.min(.2, (now - last) / 1000); last = now; step(dt); render(); hooks.forEach(f => f(dt)); }
-  return { S, setLook, catGo, catHold, catPose, PAD, CW, W, H, LANE, go, anchor, onFrame: f => hooks.push(f), tick: step, start: () => requestAnimationFrame(frame) };
+  return { S, setLook, catGo, catHold, catPose, PAD, TOP, XR, CW, H, LANE, go, anchor, onFrame: f => hooks.push(f), tick: step, start: () => requestAnimationFrame(frame) };
 })();
