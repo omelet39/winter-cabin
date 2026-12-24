@@ -9,7 +9,7 @@ const Scene = (() => {
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const S = {
     t: 0, fire: 1, lamp: true, tree: true, weather: 0, music: false, logs: 0, papers: 2,
-    p: { x: 268, y: 226, dir: 1, pose: 'warm', path: [], cb: null, f: 0 },
+    p: { x: 268, y: 226, dir: 1, pose: 'warm', path: [], cb: null, f: 0, cozy: false, swap: 0 },
     cat: { awake: 0 }, glow: 1, day: 0, dayTo: 0
   };
   const R = (c, x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
@@ -218,8 +218,19 @@ const Scene = (() => {
     R(g, x - 4, y - 2, 52, 4, 'rgba(30,12,20,.4)'); R(g, x + 2, y - 5, 4, 6, '#4a2824'); R(g, x + 36, y - 5, 4, 6, '#4a2824');
     box(x, y - 58, 18, 52, '#3f7a80', '#6fb0b0'); R(g, x, y - 55, 3, 46, '#5a989b'); R(g, x + 13, y - 54, 5, 40, '#2c5a63'); for (let k = 0; k < 4; k++) { R(g, x + 6, y - 50 + k * 8, 2, 2, '#e9c27c'); R(g, x + 11, y - 46 + k * 8, 2, 2, '#234a54'); }
     box(x + 14, y - 23, 28, 10, '#4b8b8f', '#7dbcba'); }
+  // 蓋被子讀書：椅背的條紋毯改蓋在腿上，越過扶手垂下來，隨呼吸微微起伏
+  function drawLap() {
+    const br = still ? 0 : (Math.sin(S.t * 2) > 0 ? 0 : 1), col = ['#ecd3a8', '#ecd3a8', '#ecd3a8', '#b8453f', '#b8453f', '#ecd3a8', '#e09a55', '#ecd3a8'];
+    for (let x = 212; x < 250; x++) {
+      const k = x - 212, knee = 4 * Math.sin(Math.max(0, Math.min(1, (x - 230) / 16)) * 3.14), top = Math.round(212 + Math.min(4, k * .22) - knee + (x < 230 ? br : 0) + Math.max(0, x - 245)), bot = Math.round(230 + Math.sin(k * .55) * 1.6 + (x > 243 ? 3 : 0));
+      R(g, x, top - 1, 1, bot - top + 2, '#2b1420'); if (x === 212 || x === 249) continue;
+      for (let y = top; y < bot; y++) R(g, x, y, 1, 1, col[(y - top + (x > 243 ? 1 : 0)) % 8]);
+      R(g, x, top, 1, 1, '#fff0d0'); if (Math.sin(k * .55) < -.75) R(g, x, top + 5, 1, bot - top - 5, 'rgba(90,40,40,.22)'); if (k % 2) R(g, x, bot + 1, 1, 2, '#ecd3a8');
+    }
+  }
   function drawChairFront() { const x = 202, y = 240;
     box(x + 9, y - 19, 33, 15, '#356b73', '#4b8b8f'); box(x + 7, y - 26, 37, 7, '#4b8b8f', '#8accc6'); R(g, x + 38, y - 24, 5, 4, '#2c5a63'); R(g, x + 12, y - 8, 28, 1, '#234a54');
+    if (S.p.pose === 'read' && S.p.cozy) return drawLap();
     R(g, x - 1, y - 59, 12, 24, '#ecd3a8'); R(g, x - 1, y - 59, 12, 2, '#fff0d0'); for (const k of [6, 16]) R(g, x - 1, y - 59 + k, 12, 3, '#b8453f'); R(g, x - 1, y - 48, 12, 2, '#e09a55'); for (let i = 0; i < 6; i++) R(g, x - 1 + i * 2, y - 35, 1, 3, '#ecd3a8'); }
   function drawTable() { const x = 172, y = 240; R(g, x - 2, y - 1, 28, 3, 'rgba(30,12,20,.4)'); R(g, x + 2, y - 20, 3, 21, '#8f5a3c'); R(g, x + 19, y - 20, 3, 21, '#6a3b2b'); R(g, x - 2, y - 24, 28, 4, '#c58a59'); R(g, x - 2, y - 24, 28, 1, '#e8b880'); R(g, x - 2, y - 20, 28, 1, '#4a2824');
     R(g, x + 2, y - 35, 12, 11, '#35616b'); R(g, x + 3, y - 37, 10, 2, '#4d8791'); R(g, x + 7, y - 39, 2, 2, '#e9c27c'); R(g, x + 14, y - 33, 3, 2, '#35616b'); R(g, x + 16, y - 35, 2, 3, '#35616b'); R(g, x - 1, y - 33, 3, 6, '#35616b'); R(g, x + 3, y - 34, 2, 6, '#7ab8ba');
@@ -386,6 +397,7 @@ const Scene = (() => {
   }
   function step(dt) {
     const p = S.p; S.t += dt; S.fire = Math.max(.3, S.fire - dt / 900); catStep(dt); if (S.day !== S.dayTo) S.day = S.day < S.dayTo ? Math.min(S.dayTo, S.day + dt * .7) : Math.max(S.dayTo, S.day - dt * .7);
+    if (p.pose === 'read' && (p.swap -= dt) <= 0) { p.cozy = Math.random() < .5; p.swap = 45 + Math.random() * 75; } // 讀書時偶爾蓋上或拿開被子
     if (p.pose !== 'walk') return; let left = dt * 74; p.f += dt * 8;
     while (left > 0 && p.path.length) { const [x, y] = p.path[0], dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy); if (Math.abs(dx) > 1) p.dir = Math.sign(dx); if (d <= left) { p.x = x; p.y = y; p.path.shift(); left -= d; } else { p.x += dx / d * left; p.y += dy / d * left; left = 0; } }
     if (!p.path.length) { p.pose = 'stand'; const cb = p.cb; p.cb = null; if (cb) cb(); }

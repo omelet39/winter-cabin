@@ -10,7 +10,7 @@
   const say = (t, sec = 4.5) => { $('bubble').textContent = t; $('bubble').hidden = false; bubT = sec; };
   const seat = {
     work: () => Scene.go(136, 205, () => S.p.pose = 'work'),
-    read: () => Scene.go(246, 226, () => { S.p.pose = 'read'; Sound.fx('page'); }),
+    read: () => Scene.go(246, 226, () => { S.p.pose = 'read'; S.p.swap = 0; Sound.fx('page'); }),
     rest: () => Scene.go(268, 226, () => S.p.pose = 'warm')
   };
   let home = 'rest';
