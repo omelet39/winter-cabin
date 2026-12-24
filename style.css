@@ -17,7 +17,8 @@ button:hover,.btn:hover{background:#6e3b32}button:active{box-shadow:inset 0 3px 
 #stage{position:relative;flex:1;min-height:0;overflow:hidden;background:#1c0d14;touch-action:pan-y}
 #world{position:absolute;left:0;top:0;will-change:transform}
 #scene{width:100%;height:100%;display:block;image-rendering:pixelated}
-#stage h1{position:absolute;left:16px;top:12px;font-size:24px;font-weight:400;line-height:1.2;text-shadow:2px 2px 0 #28121a,-1px 0 0 #28121a,0 -1px 0 #28121a;pointer-events:none}
+#plate{position:absolute;display:flex;align-items:center;justify-content:center;pointer-events:none;color:#3b1d20;line-height:1.05;text-align:center;white-space:pre}
+#doorName{width:100%;min-height:48px;background:var(--paper);color:#3b1d20;border:0;padding:4px 14px;border-radius:0;font-size:20px}#doorName::placeholder{color:#8a6252}
 #corner{position:absolute;right:12px;top:10px;display:flex;gap:8px;align-items:center;--claude-color:#fbead0;--claude-background:#5a2f2a;--claude-radius:0px;--claude-height:40px}
 #mini{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);font-size:24px;min-height:52px;padding:4px 20px}
 #spots button{position:absolute;background:none;box-shadow:none;padding:0;min-height:0;display:block}
@@ -72,6 +73,6 @@ dialog input[type=number]{width:90px;min-height:44px;background:var(--deep);bord
  #stage{flex:none;aspect-ratio:4/3;max-height:62vh;width:100%}.closed #stage{flex:1;aspect-ratio:auto;max-height:none}
  #dock{height:auto;grid-template-columns:minmax(0,1fr) minmax(0,1fr);flex:1}.pane{padding:16px}#notes{grid-column:1/-1;border-left:0;border-top:4px solid var(--deep);min-height:240px}
  button,.btn,select,#draft{min-height:44px}#timer button{min-height:44px}.mix{grid-template-columns:auto minmax(0,1fr)}#today{display:block}}
-@media(max-width:560px){#stage{aspect-ratio:1/1}#dock{display:block}.pane{border-left:0;border-top:4px solid var(--deep)}.pane:first-child{border-top:0}#stage h1{font-size:20px;top:18px}#corner{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 136px)}#corner button{order:-1;padding-inline:10px}
+@media(max-width:560px){#stage{aspect-ratio:1/1}#dock{display:block}.pane{border-left:0;border-top:4px solid var(--deep)}.pane:first-child{border-top:0}#corner{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 24px)}#corner button{order:-1;padding-inline:10px}
  #list li button{min-height:44px}#list input{margin-top:12px}#list .txt{padding-block:10px}}
 @media(max-height:640px) and (min-width:900px){#dock{height:200px}}

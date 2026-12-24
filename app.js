@@ -17,7 +17,20 @@
   const settle = h => { home = h; idle = 0; seat[h](); };
   const visit = (x, y, pose, fn, stay = 5) => Scene.go(x, y, () => { S.p.pose = pose; idle = stay; fn(); });
   const POEMS = ['柴門聞犬吠，風雪夜歸人。\n劉長卿《逢雪宿芙蓉山主人》', '晚來天欲雪，能飲一杯無？\n白居易《問劉十九》', '夜深知雪重，時聞折竹聲。\n白居易《夜雪》', '寒夜客來茶當酒，竹爐湯沸火初紅。\n杜耒《寒夜》', '溪柴火軟蠻氈暖，我與狸奴不出門。\n陸游《十一月四日風雨大作》', '忽如一夜春風來，千樹萬樹梨花開。\n岑參《白雪歌送武判官歸京》', '孤舟蓑笠翁，獨釣寒江雪。\n柳宗元《江雪》', '梅須遜雪三分白，雪卻輸梅一段香。\n盧梅坡《雪梅》'];
-  const items = [ // id, 名稱, 熱區 x y w h, 動作
+  let cabin = load('name', '') || '冬夜小木屋';
+  const units = s => [...s].reduce((n, c) => n + (/[\x20-\x7e]/.test(c) ? .62 : 1), 0);
+  function drawPlate() { // 字數少一行，多就分兩行，字級自動縮到放得下
+    const e = $('plate'), w = 53 * sc, h = 15 * sc; let lines = [cabin];
+    if (units(cabin) > 6) { // 優先在最靠近中間的空格斷行，沒有空格就從中間切
+      const cs = [...cabin], mid = cs.length / 2, sp = cs.map((c, k) => c === ' ' ? k : -1).filter(k => k > 0).sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0], k = sp ?? Math.ceil(mid);
+      lines = [cs.slice(0, k).join(''), cs.slice(k).join('').trim()];
+    }
+    const f = Math.min(h * (lines.length > 1 ? .47 : .8), w * .95 / Math.max(...lines.map(units)));
+    e.style.cssText = `left:${(-110 + Scene.PAD) * sc}px;top:${66.5 * sc}px;width:${w}px;height:${h}px;font-size:${f}px`;
+    e.firstElementChild.textContent = lines.join('\n'); $('title').textContent = cabin;
+  }
+  const items = [
+    ['door', '門：改門牌', -112, 60, 58, 108, () => { visit(-84, 204, 'reach', () => say(`「${cabin}」，歡迎回家。`)); $('doorName').value = cabin; $('door').showModal(); $('doorName').select(); }], // id, 名稱, 熱區 x y w h, 動作
     ['bed', '床：小睡', 6, 122, 90, 84, () => Scene.go(60, Scene.LANE, () => { S.p.pose = 'sleep'; idle = 1e9; say('躺一下就好…'); })],
     ['window', '窗：換天氣', 98, 42, 78, 78, () => visit(140, 205, 'reach', () => { S.weather = (S.weather + 1) % 3; save('weather', S.weather); say(['雪慢慢地下。', '風雪變大了，還好在屋裡。', '雪停了，是極光！'][S.weather]); })],
     ['lamp', '檯燈：開關', 98, 121, 20, 28, () => visit(112, 204, 'reach', () => { S.lamp = !S.lamp; save('lamp', S.lamp); Sound.fx('click'); say(S.lamp ? '亮一點比較好讀。' : '只留爐火的光。'); })],
@@ -32,19 +45,19 @@
     ['board', '備忘板：寫便條', 344, 48, 52, 44, () => { openDock(); $('draft').focus({ preventScroll: innerWidth > 899 }); visit(370, 204, 'reach', () => { const n = notes.filter(x => !x.done).length; say(n ? `板子上還有 ${n} 張便條。` : '板子是空的，真清爽。'); }); }],
     ['tree', '聖誕樹：燈飾', 400, 66, 64, 146, () => visit(394, 216, 'stand', () => { S.p.dir = 1; S.tree = !S.tree; save('tree', S.tree); Sound.fx('click'); say(S.tree ? '燈亮了，冬夜快樂。' : '先讓樹休息一下。'); })]
   ];
-  for (const [id, name, x, y, w, h, fn] of items) { const b = document.createElement('button'), s = document.createElement('span'); b.id = 'spot-' + id; s.textContent = name; b.append(s); b.style.cssText = `left:${(x + Scene.PAD) / Scene.CW * 100}%;top:${y / 2.7}%;width:${w / Scene.CW * 100}%;height:${h / 2.7}%`; if (x > 390) s.style.cssText = 'left:auto;right:0;transform:none'; if (x < 20) s.style.cssText = 'left:0;transform:none'; if (id === 'tree') s.style.bottom = '80%'; b.onclick = e => { e.stopPropagation(); if (!drag.moved) { pan = 0; b.classList.add('hit'); fn(); } }; b.onpointerleave = b.onblur = () => b.classList.remove('hit'); $('spots').append(b); }
+  for (const [id, name, x, y, w, h, fn] of items) { const b = document.createElement('button'), s = document.createElement('span'); b.id = 'spot-' + id; s.textContent = name; b.append(s); b.style.cssText = `left:${(x + Scene.PAD) / Scene.CW * 100}%;top:${y / 2.7}%;width:${w / Scene.CW * 100}%;height:${h / 2.7}%`; if (x > 390) s.style.cssText = 'left:auto;right:0;transform:none'; if (x >= 0 && x < 20) s.style.cssText = 'left:0;transform:none'; if (id === 'tree') s.style.bottom = '80%'; b.onclick = e => { e.stopPropagation(); if (!drag.moved) { pan = 0; b.classList.add('hit'); fn(); } }; b.onpointerleave = b.onblur = () => b.classList.remove('hit'); $('spots').append(b); }
 
   /* ===== 鏡頭 ===== */
   let sc = 1, cam = null, pan = 0, drag = { on: false, moved: false };
   const stage = $('stage'), world = $('world');
-  const fit = () => { const w = stage.clientWidth, h = stage.clientHeight; sc = Math.max(w / Scene.CW, h / 270); world.style.width = Scene.CW * sc + 'px'; world.style.height = 270 * sc + 'px'; cam = null; };
+  const fit = () => { const w = stage.clientWidth, h = stage.clientHeight; sc = Math.max(w / Scene.CW, h / 270); world.style.width = Scene.CW * sc + 'px'; world.style.height = 270 * sc + 'px'; cam = null; drawPlate(); };
   const ro = new ResizeObserver(fit); ro.observe(stage);
   stage.addEventListener('pointerdown', e => { drag = { on: true, moved: false, x: e.clientX, p: pan }; });
   addEventListener('pointermove', e => { if (!drag.on) return; const d = e.clientX - drag.x; if (Math.abs(d) > 8) drag.moved = true; if (drag.moved) { pan = drag.p - d / sc; } });
   addEventListener('pointerup', () => { drag.on = false; }); addEventListener('pointercancel', () => { drag.on = false; });
   world.addEventListener('click', e => { if (drag.moved) return; const r = world.getBoundingClientRect(), x = (e.clientX - r.left) / sc - Scene.PAD, y = (e.clientY - r.top) / sc; if (y > 168) { pan = 0; Scene.go(Math.max(-115, Math.min(595, x)), Scene.LANE, () => idle = 40); } });
   const keys = {};
-  const typing = e => /INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName) || e.target.isContentEditable || $('set').open || $('yt').open;
+  const typing = e => /INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName) || e.target.isContentEditable || $('set').open || $('yt').open || $('door').open;
   addEventListener('keydown', e => { if (typing(e)) return; if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { keys[e.key] = 1; e.preventDefault(); } if (e.key === ' ') { e.preventDefault(); $('go').click(); } });
   addEventListener('keyup', e => { delete keys[e.key]; }); addEventListener('blur', () => { delete keys.ArrowLeft; delete keys.ArrowRight; });
   Scene.onFrame(dt => {
@@ -55,9 +68,11 @@
     // 鏡頭用畫布座標（含左右延伸）。寬螢幕整個房間置中；窄螢幕跟著角色走
     const [px, ay] = Scene.anchor(), P = Scene.PAD, ax = px + P, vw = stage.clientWidth / sc, vh = stage.clientHeight / sc;
     const my = Math.max(0, 270 - vh), wide = vw >= 480;
-    const lo = Math.max(0, wide ? P + 240 - vw / 2 : Math.min(P, ax - 60)), hi = Math.min(Scene.CW - vw, wide ? P + 240 - vw / 2 : Math.max(P + 480 - vw, ax + 60 - vw));
+    // 夠寬時往左挪讓木門入鏡，但角色走到邊邊時一定要跟過去
+    const mid = Math.max(ax + 60 - vw, Math.min(ax - 60, P + 240 - vw / 2, Math.max(P - 122, P + 480 - vw)));
+    const lo = Math.max(0, wide ? mid : Math.min(P, ax - 60)), hi = Math.min(Scene.CW - vw, wide ? mid : Math.max(P + 480 - vw, ax + 60 - vw));
     const focus = vw < 330 ? ax * .7 + (275 + P) * .3 : ax, base = Math.max(lo, Math.min(hi, focus - vw / 2));
-    const tx = Math.max(wide ? lo : 0, Math.min(wide ? hi : Scene.CW - vw, base + pan)); if (!drag.on) pan = tx - base;
+    const tx = Math.max(0, Math.min(Scene.CW - vw, base + pan)); if (!drag.on) pan = tx - base;
     cam = cam === null ? tx : cam + (tx - cam) * (drag.on ? 1 : Math.min(1, dt * 5)); const cy = my * .5;
     world.style.transform = `translate3d(${-Math.round(cam * sc)}px,${-Math.round(cy * sc)}px,0)`;
     const bub = $('bubble'); if (!bub.hidden) { const half = bub.offsetWidth / 2 / sc + 4, warm = S.p.pose === 'warm' && ax - 22 - half * 2 >= cam; bub.style.left = Math.max(cam + half, Math.min(cam + vw - half, warm ? ax - 22 - half : ax)) * sc + 'px'; bub.style.top = Math.max(cy + bub.offsetHeight / sc + 6, warm ? ay + 24 : ay) * sc + 'px'; }
@@ -86,7 +101,7 @@
     $('phase').textContent = `${NAME[T.mode]}，今天完成 ${s.n} 顆`; $('now').textContent = cur ? cur.text : s.m ? `累計專注 ${s.m} 分鐘` : '還沒選要做的便條'; $('now').title = $('now').textContent;
     $('today').textContent = `再 ${cfg.every - T.round % cfg.every} 顆番茄就能長休息`;
     const a = T.mode === 'focus' ? act : 'rest'; document.querySelectorAll('[data-act]').forEach(b => b.setAttribute('aria-pressed', b.dataset.act === a));
-    $('mini').textContent = `${NAME[T.mode]} ${t}　${T.run ? '暫停' : '開始'}`; document.title = T.run ? `${t} ${NAME[T.mode]}｜冬夜小木屋` : '冬夜小木屋'; S.logs = s.n;
+    $('mini').textContent = `${NAME[T.mode]} ${t}　${T.run ? '暫停' : '開始'}`; document.title = T.run ? `${t} ${NAME[T.mode]}｜${cabin}` : cabin; S.logs = s.n;
   }
   document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => setAct(b.dataset.act));
   $('go').onclick = $('mini').onclick = () => { if (T.run) { T.left = Math.max(1, remain()); T.run = false; } else { Sound.init(); T.end = Date.now() + T.left * 1000; T.run = true; settle(T.mode === 'focus' ? act : 'rest'); say(T.mode === 'focus' ? `專心 ${Math.ceil(T.left / 60)} 分鐘，開始。` : '放鬆一下，火正旺。'); } keep(); draw(); };
@@ -194,6 +209,10 @@
       col.onSnapshot(s => { if (s.metadata?.fromCache) return; const remote = s.docs.map(d => ({ done: false, t: 0, text: '', ...d.data(), id: d.id })).filter(n => !dirty[n.id]); notes = [...remote, ...notes.filter(n => dirty[n.id] === 'set')]; hold(); drawNotes(); draw(); flush(); }, () => { });
     } catch { }
   })();
+
+  /* ===== 門牌 ===== */
+  $('door').querySelector('form').onsubmit = () => { cabin = $('doorName').value.trim() || '冬夜小木屋'; save('name', cabin); drawPlate(); draw(); };
+  $('doorNo').onclick = () => $('door').close(); $('door').addEventListener('click', e => { if (e.target === $('door')) $('door').close(); });
 
   /* ===== 面板 ===== */
   const dock = open => { $('app').classList.toggle('closed', !open); $('dockBtn').textContent = open ? '收起面板' : '展開面板'; $('dockBtn').setAttribute('aria-expanded', open); $('mini').hidden = open; };

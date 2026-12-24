@@ -9,10 +9,11 @@
   <section id="stage" aria-label="小木屋">
     <div id="world">
       <canvas id="scene" role="img" aria-label="冬夜的小木屋裡，壁爐燒著柴火，窗外下雪，一隻橘貓睡在地毯上"></canvas>
+      <div id="plate" aria-hidden="true"><span></span></div>
       <div id="spots"></div>
       <div id="bubble" role="status" aria-live="polite" hidden></div>
     </div>
-    <h1>冬夜小木屋</h1>
+    <h1 id="title" class="sr">冬夜小木屋</h1>
     <button id="mini" hidden></button>
     <div id="corner"><claude-people></claude-people><claude-comment></claude-comment><claude-share></claude-share>
       <button id="look"></button>
@@ -48,6 +49,10 @@
   <label for="s-every">幾顆番茄後長休息<input id="s-every" type="number" min="2" max="10"></label>
   <label for="s-auto" class="chk"><input id="s-auto" type="checkbox">時間到自動接下一段</label>
   <div class="row"><button class="main">完成</button></div></form></dialog>
+<dialog id="door" aria-labelledby="doorT"><form method="dialog"><h2 id="doorT">門牌</h2>
+  <label class="sr" for="doorName">小木屋的名字</label><input id="doorName" maxlength="12" placeholder="冬夜小木屋" autocomplete="off">
+  <p class="tip">最多 12 個字。留空就用原本的名字。</p>
+  <div class="row"><button class="main">掛上</button><button type="button" id="doorNo">取消</button></div></form></dialog>
 <dialog id="yt" aria-labelledby="ytT"><h2 id="ytT">YT Music 捷徑</h2>
   <form id="ytFind"><label class="sr" for="ytQ">搜尋 YT Music</label><input id="ytQ" placeholder="搜尋歌曲、歌手、歌單" autocomplete="off"><a id="ytGo" class="btn main" target="_blank" rel="noopener" href="https://music.youtube.com/">開啟</a></form>
   <ul id="ytList"></ul>
