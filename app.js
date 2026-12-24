@@ -47,8 +47,8 @@
     ['chair', '扶手椅：讀書', 254, 186, 54, 70, () => { setAct('read'); say(T.run ? '翻到剛剛那一頁。' : '書翻開了，按「開始」就專心。'); }],
     ['pot', '茶壺：倒熱可可', 324, 218, 30, 38, () => { const sip = () => { Sound.fx('pour'); say(pick(Scene.theme().tea?.[1] || ['熱可可，加兩顆棉花糖。', '好燙，慢慢喝。', '手也暖起來了。'])); }; if (S.p.pose === 'read') { S.p.sip = 6; sip(); } else visit(376, 250, 'drink', () => { S.p.dir = -1; sip(); }, 7); }],
     ['rug', '地毯：烤火', 360, 226, 40, 38, () => { setAct('rest'); say(pick(Scene.theme().rest || ['把手伸近一點，好暖。'])); }],
-    ['cattree', '貓跳台：叫貓來玩', 138, 132, 52, 84, () => { const top = Math.random() < .5; Scene.catGo(top ? 'top' : [128, 216], Scene.catPose(top ? 'sit' : 'play', 12, top ? -1 : 1)); visit(100, 218, 'stand', () => { S.p.dir = 1; say(top ? '喵喵，跳上去！' : '看，紅色的球球！', 4); }, 8); }],
-    ['cat', '貓：摸摸', 296, 212, 34, 28, () => { const [x, y, at] = Scene.catHold(20), up = at !== 'floor', left = !up && x > 200; visit(up ? 100 : x + (left ? -31 : 31), up ? 218 : Math.max(206, Math.min(272, y - 2)), 'stand', () => { S.p.dir = up || left ? 1 : -1; S.cat.dir = -S.p.dir; S.cat.awake = 6; Sound.fx('cat'); say(pick(up ? ['牠在上面當國王。', '伸手才摸得到，呼嚕呼嚕…'] : ['呼嚕呼嚕…', '牠把頭靠過來蹭了蹭。', '貓說：喵。']), 4); }); }],
+    ['cattree', '貓跳台：叫貓來玩', 138, 132, 52, 84, () => { const top = Math.random() < .5; Scene.catGo(top ? 'top' : [128, 216], Scene.catPose(top ? 'sit' : 'play', 12, top ? -1 : 1)); visit(100, 218, 'stand', () => { S.p.dir = 1; say(top ? `${kitty.name || '喵喵'}，跳上去！` : '看，紅色的球球！', 4); }, 8); }],
+    ['cat', '貓：摸摸', 296, 212, 34, 28, () => { const [x, y, at] = Scene.catHold(20), up = at !== 'floor', left = !up && x > 200; visit(up ? 100 : x + (left ? -31 : 31), up ? 218 : Math.max(206, Math.min(272, y - 2)), 'stand', () => { S.p.dir = up || left ? 1 : -1; S.cat.dir = -S.p.dir; S.cat.awake = 6; Sound.fx('cat'); say(pick(up ? [kitty.name ? `${kitty.name}在上面當國王。` : '牠在上面當國王。', '伸手才摸得到，呼嚕呼嚕…'] : ['呼嚕呼嚕…', `${kitty.name || '牠'}把頭靠過來蹭了蹭。`, catName() + '說：喵。']), 4); }); }],
     ['gram', '唱機：播放音樂', 436, 106, 50, 84, () => visit(460, 204, 'reach', () => { if (Tube.cur) { const was = Tube.playing; toggleMusic(); say(was ? '唱針抬起來了。' : '繼續放。'); return; } const y = ytOn; toggleMusic(); say(y && !Sound.playing ? '唱針抬起來了。YT Music 要到它的分頁暫停。' : Sound.playing ? `正在放〈${Sound.cur.name}〉` : '唱針抬起來了。'); })],
     ['board', '備忘板：寫便條', 436, 58, 52, 44, () => { openDock(); $('draft').focus({ preventScroll: innerWidth > 899 }); visit(462, 204, 'reach', () => { const n = notes.filter(x => !x.done).length; say(n ? `板子上還有 ${n} 張便條。` : '板子是空的，真清爽。'); }); }],
     ['tree', '聖誕樹：燈飾', 196, 34, 64, 146, () => visit(207, 204, 'reach', () => { S.tree = !S.tree; save('tree', S.tree); Sound.fx('click'); say(S.tree ? '燈亮了，真漂亮。' : '燈關了，先休息一下。'); })]
@@ -245,6 +245,10 @@
   $('w-coat').append(...Scene.coats().map(([k, name]) => { const b = document.createElement('button'), c = document.createElement('canvas'); c.width = c.height = 34; b.type = 'button'; b.className = 'coat'; b.dataset.c = k; b.append(c, name); b.onclick = () => { kitty.coat = k; setKitty(); Sound.fx('cat'); }; return b; }));
   $('w-neck').append(...HATS.map(([name, c, d], i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'nk'; b.dataset.i = i; b.title = name; b.setAttribute('aria-label', name); b.style.background = `linear-gradient(90deg,${c} 65%,${d} 65%)`; b.onclick = () => { if (kitty.neck === i) delete kitty.neck; else kitty.neck = i; setKitty(); }; return b; }));
   setKitty();
+  const catName = () => kitty.name || '貓', nameCat = () => { $('spot-cat').firstElementChild.textContent = catName() + '：摸摸'; $('spot-cattree').firstElementChild.textContent = `貓跳台：叫${catName()}來玩`; };
+  $('catName').value = kitty.name || ''; nameCat();
+  $('catName').oninput = () => { kitty.name = $('catName').value.trim(); save('kitty', kitty); nameCat(); };
+  $('catName').onchange = () => { if (kitty.name) { Sound.fx('cat'); say(`${kitty.name}，這是你的新名字。`); } };
   $('look').onclick = () => $('wear').showModal(); for (const d of ['wear', 'rec']) $(d).addEventListener('click', e => { if (e.target === $(d)) $(d).close(); });
 
   /* ===== 專注紀錄 ===== */
