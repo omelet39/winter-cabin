@@ -36,7 +36,7 @@
       if (S.doorTo && S.cat.awake <= 0 && Math.random() < .5) Scene.catGo([-82, 214], Scene.catPose('sit', 10, -1)); // 貓有時會好奇跑來看
       say(!S.doorTo ? '門關好了，暖和多了。' : (S.dayTo ? ['外面一片白茫茫。', '風雪灌進來了，快關上！', '陽光好亮，雪都在發光。'] : ['雪落在門口，好安靜。', '風雪灌進來了，快關上！', '哇，極光就在門外！'])[S.weather]);
     }, 7)], // id, 名稱, 熱區 x y w h, 動作
-    ['bed', '床：小睡', 594, 134, 90, 72, () => Scene.go(648, Scene.LANE, () => { S.p.pose = 'sleep'; idle = 1e9; say('躺一下就好…'); })],
+    ['bed', '床：小睡', 606, 124, 68, 110, () => Scene.go(596, 216, () => { S.p.pose = 'sleep'; idle = 1e9; say('躺一下就好…'); })],
     ['window', '窗：換天氣', 124, 42, 78, 78, () => visit(206, 206, 'reach', () => { S.weather = (S.weather + 1) % 3; save('weather', S.weather); say(['雪慢慢地下。', '風雪變大了，還好在屋裡。', S.dayTo ? '雪停了，太陽出來了！' : '雪停了，是極光！'][S.weather]); })],
     ['lamp', '檯燈：開關', 12, 134, 20, 26, () => visit(26, 204, 'reach', () => { S.lamp = !S.lamp; save('lamp', S.lamp); Sound.fx('click'); say(S.lamp ? '亮一點比較好讀。' : '只留爐火的光。'); })],
     ['desk', '書桌：工作', 33, 138, 58, 64, () => { setAct('work'); say(T.run ? '繼續工作。' : '坐好了，按「開始」就專心。'); }],
