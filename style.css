@@ -76,3 +76,4 @@ dialog input[type=number]{width:90px;min-height:44px;background:var(--deep);bord
 @media(max-width:560px){#stage{aspect-ratio:1/1}#dock{display:block}.pane{border-left:0;border-top:4px solid var(--deep)}.pane:first-child{border-top:0}#corner{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 24px)}#corner button{order:-1;padding-inline:10px}
  #list li button{min-height:44px}#list input{margin-top:12px}#list .txt{padding-block:10px}}
 @media(max-height:640px) and (min-width:900px){#dock{height:200px}}
+#spots #spot-cattree{z-index:1}#spots #spot-cat{z-index:2}#spots button:hover,#spots button:focus-visible{z-index:3}#spots #spot-cat:hover{z-index:4}

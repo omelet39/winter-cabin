@@ -10,7 +10,7 @@ const Scene = (() => {
   const S = {
     t: 0, fire: 1, lamp: true, tree: true, weather: 0, music: false, logs: 0, papers: 2,
     p: { x: 268, y: 226, dir: 1, pose: 'warm', path: [], cb: null, f: 0 },
-    cat: { awake: 0 }, glow: 1
+    cat: { awake: 0 }, glow: 1, day: 0, dayTo: 0
   };
   const R = (c, x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
   const line = (c, x0, y0, x1, y1, col, th = 1) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1); for (let i = 0; i <= n; i++) R(c, x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, th, th, col); };
@@ -151,23 +151,26 @@ const Scene = (() => {
   bakeRoom(); bakeSides(); bakeWindow(); bakeBed(); bakeShelf(); bakeFire(); bakeRight(); bakeRug(); bakeDesk();
 
   /* ---------- 窗外 ---------- */
-  const [far, fc] = mk(WIN.w, WIN.h);
-  (() => {
-    const c = fc, w = WIN.w; disc(c, 50, 14, 6, 6, '#fdf3d3'); disc(c, 48, 12, 1, 1, '#e8d9ae'); disc(c, 52, 16, 1, 1, '#e8d9ae');
-    for (let x = 0; x < w; x++) { const h = 20 + Math.sin(x / 9) * 6 + Math.sin(x / 4) * 2; R(c, x, 60 - h, 1, h, '#4b6b98'); R(c, x, 60 - h, 1, 3 + (x % 3), '#a9c4de'); }
-    for (const [x, h] of [[4, 26], [14, 18], [27, 15], [57, 30], [45, 17]]) for (let i = 0; i < h; i++) { const ww = 1 + (i % 7) * .7 + i / 5; R(c, x - ww / 2, 58 - h + i, ww, 1, (i % 7) < 2 ? '#c5d9ea' : '#23405e'); }
-    for (let x = 0; x < w; x++) { const h = 9 + Math.sin(x / 11) * 2; R(c, x, 66 - h, 1, h, '#c3d6ea'); R(c, x, 66 - h, 1, 1, '#eef6fb'); }
-    // 遠方鄰家
-    R(c, 31, 49, 11, 8, '#3c3346'); for (let i = 0; i < 5; i++) R(c, 30 + i, 48 - i, 13 - i * 2, 1, '#e4eef6'); R(c, 35, 51, 3, 3, '#ffd27a');
-  })();
+  const mkFar = day => { // 日夜共用地形，只換配色
+    const [cv2, c] = mk(WIN.w, WIN.h), w = WIN.w;
+    const [m, cap, snow, pine, land, top, wall, roof, pane] = day ? ['#9dbbd6', '#ffffff', '#f4fafc', '#4f7f78', '#e6f1f8', '#ffffff', '#9a6650', '#ffffff', '#6b4a44'] : ['#4b6b98', '#a9c4de', '#c5d9ea', '#23405e', '#c3d6ea', '#eef6fb', '#3c3346', '#e4eef6', '#ffd27a'];
+    if (day) { disc(c, 50, 14, 9, 9, 'rgba(255,248,205,.45)'); disc(c, 50, 14, 6, 6, '#fff6c4'); } else { disc(c, 50, 14, 6, 6, '#fdf3d3'); disc(c, 48, 12, 1, 1, '#e8d9ae'); disc(c, 52, 16, 1, 1, '#e8d9ae'); }
+    for (let x = 0; x < w; x++) { const h = 20 + Math.sin(x / 9) * 6 + Math.sin(x / 4) * 2; R(c, x, 60 - h, 1, h, m); R(c, x, 60 - h, 1, 3 + (x % 3), cap); }
+    for (const [x, h] of [[4, 26], [14, 18], [27, 15], [57, 30], [45, 17]]) for (let i = 0; i < h; i++) { const ww = 1 + (i % 7) * .7 + i / 5; R(c, x - ww / 2, 58 - h + i, ww, 1, (i % 7) < 2 ? snow : pine); }
+    for (let x = 0; x < w; x++) { const h = 9 + Math.sin(x / 11) * 2; R(c, x, 66 - h, 1, h, land); R(c, x, 66 - h, 1, 1, top); }
+    R(c, 31, 49, 11, 8, wall); for (let i = 0; i < 5; i++) R(c, 30 + i, 48 - i, 13 - i * 2, 1, roof); R(c, 35, 51, 3, 3, pane);
+    return cv2;
+  };
+  const far = mkFar(false), farDay = mkFar(true);
   const stars = Array.from({ length: 22 }, () => [rnd() * 66, rnd() * 28, rnd() * 6]);
   const flakes = Array.from({ length: 90 }, () => [rnd() * 66, rnd() * 66, .25 + rnd() * .6, rnd() * 6]);
   function drawWindow() {
     const { x, y, w, h } = WIN, t = S.t; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
     ['#15224a', '#1b2d59', '#243b69', '#2f4c7a', '#40638d', '#567ba0'].forEach((c, i) => R(g, x, y + i * 9, w, 12, c));
-    for (const s of stars) if (Math.sin(t * 1.4 + s[2]) > -.6) R(g, x + s[0], y + s[1], 1, 1, '#e6effa');
-    if (S.weather === 2) for (let i = 0; i < w; i++) { const a = Math.sin(i / 8 + t * .5) * 5 + Math.sin(i / 3.3 - t * .3) * 2; g.globalAlpha = .55; R(g, x + i, y + 10 + a, 1, 9, '#5fe0b0'); g.globalAlpha = .3; R(g, x + i, y + 4 + a, 1, 6, '#8d8ff0'); R(g, x + i, y + 19 + a, 1, 6, '#5fe0b0'); g.globalAlpha = 1; }
-    g.drawImage(far, x, y);
+    const dy = S.day; if (dy > 0) { g.globalAlpha = dy; ['#6fb3df', '#86c2e6', '#9dd0ea', '#b6deef', '#cfe9f3', '#e4f2f5'].forEach((c, i) => R(g, x, y + i * 9, w, 12, c)); if (S.weather !== 2) { g.globalAlpha = dy * (S.weather ? .75 : .3); R(g, x, y, w, h, '#b9c8d4'); } g.globalAlpha = 1; }
+    if (dy < .5) for (const s of stars) if (Math.sin(t * 1.4 + s[2]) > -.6) R(g, x + s[0], y + s[1], 1, 1, '#e6effa');
+    if (S.weather === 2 && dy < .5) for (let i = 0; i < w; i++) { const a = Math.sin(i / 8 + t * .5) * 5 + Math.sin(i / 3.3 - t * .3) * 2; g.globalAlpha = .55; R(g, x + i, y + 10 + a, 1, 9, '#5fe0b0'); g.globalAlpha = .3; R(g, x + i, y + 4 + a, 1, 6, '#8d8ff0'); R(g, x + i, y + 19 + a, 1, 6, '#5fe0b0'); g.globalAlpha = 1; }
+    g.drawImage(far, x, y); if (dy > 0) { g.globalAlpha = dy; if (dy >= 1) ['#6fb3df', '#86c2e6', '#9dd0ea', '#b6deef', '#cfe9f3', '#e4f2f5'].forEach((c, i) => R(g, x, y + i * 9, w, 12, c)); if (dy >= 1 && S.weather !== 2) { g.globalAlpha = S.weather ? .75 : .3; R(g, x, y, w, h, '#b9c8d4'); g.globalAlpha = 1; } g.drawImage(farDay, x, y); g.globalAlpha = 1; }
     const n = [40, 90, 0][S.weather], v = S.weather === 1 ? 2.1 : 1;
     for (let i = 0; i < n; i++) { const f = flakes[i], fy = (f[1] + t * 22 * f[2] * v) % 70 - 2, fx = (f[0] + Math.sin(t + f[3]) * 3 + (S.weather === 1 ? t * 16 : 0)) % 66; R(g, x + fx, y + fy, f[2] > .6 ? 2 : 1, f[2] > .6 ? 2 : 1, '#fff'); }
     g.restore();
@@ -277,25 +280,85 @@ const Scene = (() => {
     }
   }
   function drawSeat() { R(g, 126, 184, 20, 4, '#c58a59'); R(g, 126, 184, 20, 1, '#e8b880'); R(g, 127, 188, 3, 14, '#6a3b2b'); R(g, 142, 188, 3, 14, '#6a3b2b'); R(g, 124, 201, 24, 2, 'rgba(30,12,20,.4)'); }
+  /* ---------- 貓跳台與貓 ---------- */
+  const CT = { floor: [372, 250], mid: [386, 217], top: [405, 173] }; // 貓在跳台上的落腳點
+  function drawCatTree() {
+    const pl = '#ecd9b4', hi = '#fff3d6', dk = '#b99a6c';
+    R(g, 372, 248, 50, 4, 'rgba(30,12,20,.4)');
+    for (const [x, y0] of [[383, 222], [405, 178]]) { R(g, x - 1, y0, 8, 244 - y0, '#2b1420'); R(g, x, y0, 6, 244 - y0, '#c9a066'); for (let y = y0; y < 244; y += 3) R(g, x, y, 6, 1, '#a67c46'); R(g, x, y0, 1, 244 - y0, '#e4c48c'); }
+    box(374, 242, 46, 6, pl, hi);
+    box(374, 217, 26, 5, pl, hi); R(g, 375, 221, 24, 1, dk);
+    box(391, 172, 32, 7, '#3f8a90', '#7cc0bd'); R(g, 393, 170, 28, 3, pl); R(g, 393, 170, 28, 1, hi); R(g, 392, 177, 30, 1, '#2c666f');
+    box(396, 200, 24, 4, pl, hi);
+    const sw = still ? 0 : Math.sin(S.t * (S.cat.pose === 'play' ? 7 : 1.3)) * (S.cat.pose === 'play' ? 4 : 1); line(g, 376, 222, 376 + sw, 233, '#5a3226'); R(g, 374 + sw, 233, 5, 5, '#d2483f'); R(g, 375 + sw, 234, 1, 1, '#ffb9a0');
+  }
+  const cat = S.cat; Object.assign(cat, { x: 312, y: 236, dir: -1, pose: 'sleep', at: 'floor', path: [], cb: null, rest: 14, jump: null, f: 0 });
+  const catPose = (p, sec, dir) => () => { cat.pose = p; cat.rest = sec; if (dir) cat.dir = dir; };
+  // 規劃路線：先從跳台下來，沿最前排地板走，再到目的地（where 是 floor 座標或跳台層）
+  function catGo(where, cb) {
+    const q = []; let { x, y } = cat, onTree = Array.isArray(where) ? null : where;
+    if (cat.jump) { const j = cat.jump; x = j.x1; y = j.y1; cat.at = j.at; }
+    let at = cat.at; const hop = a => { q.push([...CT[a], a]); [x, y] = CT[a]; at = a; };
+    if (onTree && at !== 'floor') { if (at !== onTree) hop(onTree); }
+    else {
+      if (at === 'top') hop('mid'); if (at === 'mid') hop('floor');
+      const [tx, ty] = onTree ? CT.floor : where;
+      if (Math.abs(tx - x) > 4) { if (Math.abs(y - 250) > 2) q.push([x, 250]); q.push([tx, 250]); } q.push([tx, ty]);
+      if (onTree) { q.push([...CT.mid, 'mid']); if (onTree === 'top') q.push([...CT.top, 'top']); }
+    }
+    cat.path = q; cat.cb = cb; cat.awake = 0; cat.pose = 'walk';
+  }
+  const rr = (a, b) => a + Math.random() * (b - a);
+  function catDecide() {
+    const n = Math.random(), old = cat.last;
+    const acts = {
+      nap: () => catGo([312, 236], catPose('sleep', rr(22, 40), -1)), fire: () => catGo([338, 212], catPose('sit', rr(7, 14), -1)),
+      stroll: () => catGo([rr(20, 160), rr(226, 246)], catPose('sit', rr(4, 8))), door: () => catGo([-40, 206], catPose('sit', rr(5, 9), -1)), window: () => catGo([84, 222], catPose('lick', rr(5, 8), 1)),
+      top: () => catGo('top', catPose(Math.random() < .6 ? 'sleep' : 'sit', rr(16, 30), -1)), mid: () => catGo('mid', catPose('lick', rr(5, 9), -1)),
+      scratch: () => catGo([376, 250], catPose('scratch', rr(4, 6), 1)), play: () => catGo([362, 250], catPose('play', rr(6, 10), 1))
+    };
+    const w = [['nap', .16], ['fire', .1], ['stroll', .18], ['door', .06], ['window', .08], ['top', .16], ['mid', .08], ['scratch', .08], ['play', .1]].filter(e => e[0] !== old);
+    let k = n * w.reduce((a, e) => a + e[1], 0); const e = w.find(e => (k -= e[1]) <= 0) || w[0]; cat.last = e[0]; acts[e[0]]();
+  }
+  // 被叫住：在半空中就先落地，然後乖乖坐好
+  function catHold(sec) { if (cat.jump) { cat.x = cat.jump.x1; cat.y = cat.jump.y1; cat.at = cat.jump.at; cat.jump = null; } cat.path = []; cat.cb = null; if (cat.pose !== 'sleep') cat.pose = 'sit'; cat.rest = sec; return [cat.x, cat.y, cat.at]; }
+  function catStep(dt) {
+    if (cat.awake > 0) { cat.awake -= dt; if (cat.awake <= 0) { cat.pose = 'sit'; cat.rest = 4; } return; }
+    if (cat.jump) { const j = cat.jump; j.k = Math.min(1, j.k + dt / .42); cat.x = j.x0 + (j.x1 - j.x0) * j.k; cat.y = j.y0 + (j.y1 - j.y0) * j.k - Math.sin(j.k * 3.14) * 13; if (j.k >= 1) { cat.x = j.x1; cat.y = j.y1; cat.at = j.at; cat.jump = null; } }
+    else if (cat.pose === 'walk') {
+      const n = cat.path[0];
+      if (!n) { cat.pose = 'sit'; cat.rest = 5; const cb = cat.cb; cat.cb = null; if (cb) cb(); return; }
+      const dx = n[0] - cat.x, dy = n[1] - cat.y; if (Math.abs(dx) > 1) cat.dir = Math.sign(dx);
+      if (n[2]) { cat.path.shift(); cat.jump = { x0: cat.x, y0: cat.y, x1: n[0], y1: n[1], at: n[2], k: 0 }; }
+      else { const d = Math.hypot(dx, dy), m = dt * 42; cat.f += dt * 9; if (d <= m) { cat.x = n[0]; cat.y = n[1]; cat.path.shift(); } else { cat.x += dx / d * m; cat.y += dy / d * m; } }
+    } else if (!still && (cat.rest -= dt) <= 0) catDecide();
+  }
   function drawCat() {
-    const t = S.t, x = 312, y = 236, up = S.cat.awake > 0; R(g, x - 14, y - 1, 28, 3, 'rgba(30,12,20,.4)');
-    sprite(x, y, -1, c => { const a = '#ee9a4d', d = '#c96f35', w = '#fbeed8';
-      if (up) { R(c, -7, -12, 13, 12, a); R(c, 1, -10, 5, 10, w); R(c, -9, -8, 4, 8, a); const k = Math.round(Math.sin(t * 4) * 2); R(c, -14, -3 + k, 7, 3, d); R(c, -15, -8 + k, 3, 7, d); R(c, -2, -22, 13, 11, a); R(c, -2, -25, 4, 4, a); R(c, 7, -25, 4, 4, a); R(c, 3, -22, 2, 3, d); R(c, 2, -15, 9, 4, w); R(c, 1, -18, 2, 1, '#2b1420'); R(c, 7, -18, 2, 1, '#2b1420'); R(c, 5, -16, 2, 1, '#e56f6a'); R(c, -5, -11, 3, 1, d); R(c, -6, -8, 3, 1, d); }
-      else { const h = still ? 0 : (Math.sin(t * 1.6) > 0 ? 1 : 0); R(c, -11, -9 - h, 20, 9 + h, a); R(c, -9, -11 - h, 14, 2, a); for (const q of [-7, -3, 1]) R(c, q, -11 - h, 2, 4, d); R(c, 3, -10, 11, 9, a); R(c, 3, -13, 3, 3, a); R(c, 11, -13, 3, 3, a); R(c, 6, -5, 7, 3, w); R(c, 5, -6, 2, 1, '#2b1420'); R(c, 10, -6, 2, 1, '#2b1420'); R(c, -12, -3, 14, 3, d); R(c, 0, -3, 3, 3, w); } });
-    if (up) for (let i = 0; i < 3; i++) { const q = (t * .5 + i / 3) % 1; g.globalAlpha = 1 - q; const X = x - 8 + i * 7, Y = y - 28 - q * 16; R(g, X, Y, 2, 2, '#ff6f6a'); R(g, X + 3, Y, 2, 2, '#ff6f6a'); R(g, X, Y + 1, 5, 2, '#ff6f6a'); R(g, X + 1, Y + 3, 3, 1, '#ff6f6a'); R(g, X + 2, Y + 4, 1, 1, '#ff6f6a'); g.globalAlpha = 1; }
+    const t = S.t, { x, y } = cat, happy = cat.awake > 0, pose = happy ? 'happy' : cat.pose;
+    if (cat.at === 'floor' && !cat.jump) R(g, x - 13, y - 1, 26, 3, 'rgba(30,12,20,.4)');
+    sprite(x, y, cat.dir, c => { const a = '#ee9a4d', d = '#c96f35', w = '#fbeed8', k0 = '#2b1420';
+      const head = (hx, hy, eye = 'open') => { R(c, hx, hy, 11, 9, a); R(c, hx, hy - 3, 3, 3, a); R(c, hx + 8, hy - 3, 3, 3, a); R(c, hx + 4, hy, 2, 3, d); R(c, hx + 3, hy + 6, 8, 3, w); if (eye === 'open') { R(c, hx + 3, hy + 3, 2, 2, k0); R(c, hx + 8, hy + 3, 2, 2, k0); } else { R(c, hx + 2, hy + 4, 2, 1, k0); R(c, hx + 8, hy + 4, 2, 1, k0); } R(c, hx + 6, hy + 5, 2, 1, '#e56f6a'); };
+      if (pose === 'sleep') { const h = still ? 0 : (Math.sin(t * 1.6) > 0 ? 1 : 0); R(c, -11, -9 - h, 20, 9 + h, a); R(c, -9, -11 - h, 14, 2, a); for (const q of [-7, -3, 1]) R(c, q, -11 - h, 2, 4, d); R(c, 3, -10, 11, 9, a); R(c, 3, -13, 3, 3, a); R(c, 11, -13, 3, 3, a); R(c, 6, -5, 7, 3, w); R(c, 5, -6, 2, 1, k0); R(c, 10, -6, 2, 1, k0); R(c, -12, -3, 14, 3, d); R(c, 0, -3, 3, 3, w); }
+      else if (pose === 'walk') { const air = !!cat.jump, f = Math.floor(cat.f) % 4, s1 = air ? 3 : [2, 0, -2, 0][f], b1 = air ? 0 : f % 2; R(c, -8 - s1, -5, 3, 5, d); R(c, 3 - s1, -5, 3, 5, d); R(c, -9, -12 - b1, 16, 8, a); for (const q of [-6, -2, 2]) R(c, q, -12 - b1, 2, 3, d); R(c, -6, -5 - b1, 11, 1, w); R(c, -8 + s1, -5, 3, 5, a); R(c, 3 + s1, -5, 3, 5, a); R(c, -11, -15, 3, 6, d); R(c, -12, -20, 3, 6, d); head(4, -19 - b1); }
+      else if (pose === 'scratch') { const u = still ? 0 : Math.floor(t * 8) % 2; R(c, -5, -5, 5, 5, a); R(c, -6, -19, 9, 15, a); R(c, 0, -17, 3, 12, w); for (const q of [-16, -12, -8]) R(c, -6, q, 3, 2, d); R(c, 2, -22 + u * 3, 6, 3, a); R(c, 2, -18 - u * 3, 6, 3, a); R(c, -11, -3, 7, 3, d); head(-5, -28); }
+      else { const lick = pose === 'lick' && !still && Math.sin(t * 6) > 0, sw = still ? 0 : Math.round(Math.sin(t * (happy ? 4 : 1.8)) * 2); R(c, -7, -12, 13, 12, a); R(c, 1, -10, 5, 10, w); R(c, -9, -8, 4, 8, a); R(c, -5, -11, 3, 1, d); R(c, -6, -8, 3, 1, d); R(c, -14, -3 + Math.min(0, sw), 7, 3, d); R(c, -15, -8 + sw, 3, 6, d);
+        head(-2, -22 + (lick ? 2 : 0), happy || pose === 'lick' || t % 5 < .2 ? 'shut' : 'open'); if (pose === 'lick') R(c, 5, -15 + (lick ? 1 : 0), 4, 6, a); if (pose === 'play') { const u = Math.sin(t * 7) > 0; R(c, 5, u ? -16 : -9, 7, 3, a); R(c, 11, u ? -17 : -9, 3, 4, w); } }
+    });
+    if (happy) for (let i = 0; i < 3; i++) { const q = (t * .5 + i / 3) % 1; g.globalAlpha = 1 - q; const X = x - 8 + i * 7, Y = y - 28 - q * 16; R(g, X, Y, 2, 2, '#ff6f6a'); R(g, X + 3, Y, 2, 2, '#ff6f6a'); R(g, X, Y + 1, 5, 2, '#ff6f6a'); R(g, X + 1, Y + 3, 3, 1, '#ff6f6a'); R(g, X + 2, Y + 4, 1, 1, '#ff6f6a'); g.globalAlpha = 1; }
   }
 
   /* ---------- 光 ---------- */
   const [lc, l] = mk(CW, H); l.translate(PAD, 0);
-  function glow(x, y, rad, col, a, sq = 1) { l.fillStyle = col; const n = 20; for (let i = 0; i < n; i++) { l.globalAlpha = a / n * 1.5; l.beginPath(); const r = rad * (1 - i / n) ** 1.1; l.ellipse(x, y, r, r * sq, 0, 0, 7); l.fill(); } l.globalAlpha = 1; }
+  function glow(x, y, rad, col, a, sq = 1) { l.fillStyle = col; const n = 20; for (let i = 0; i < n; i++) { l.globalAlpha = a * (1 - S.day * .6) / n * 1.5; l.beginPath(); const r = rad * (1 - i / n) ** 1.1; l.ellipse(x, y, r, r * sq, 0, 0, 7); l.fill(); } l.globalAlpha = 1; }
+  const mix = (a, b, k) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * k))})`;
   function light() {
     const t = S.t, fl = still ? 1 : 1 + Math.sin(t * 11) * .02 + Math.sin(t * 6.3) * .03; const f = (.5 + S.fire * .5) * S.glow;
-    l.globalCompositeOperation = 'source-over'; l.fillStyle = '#6b6290'; l.fillRect(-PAD, 0, CW, H); l.globalCompositeOperation = 'lighter';
+    l.globalCompositeOperation = 'source-over'; l.fillStyle = mix([107, 98, 144], [228, 214, 202], S.day); l.fillRect(-PAD, 0, CW, H); l.globalCompositeOperation = 'lighter';
     glow(275, 172, 215 * fl * (.75 + f * .25), '#ff9a4a', .62 * f, .8); glow(275, 168, 95 * fl, '#ffb868', .75 * f, .85);
     if (S.lamp) { glow(108, 136, 66, '#ffc878', .8); glow(136, 140, 30, '#a8c8e0', .4); }
     if (S.tree) { glow(432, 140, 78, '#e89a78', .5, 1.1); glow(432, 76, 24, '#ffd890', .6); }
     glow(66, 128, 84, '#e0a070', .5); glow(-46, 74, 80, '#e8a468', .6); glow(-84, 74, 40, '#ffd9a0', .7, .7); glow(521, 80, 70, '#e8a468', .45); glow(244, 98, 30, '#ffc070', .4); glow(305, 98, 24, '#ffc070', .35);
-    l.fillStyle = '#6f8fc0'; l.globalAlpha = .28; l.beginPath(); l.moveTo(104, 114); l.lineTo(170, 114); l.lineTo(200, 262); l.lineTo(96, 262); l.fill(); l.globalAlpha = 1;
+    l.fillStyle = mix([111, 143, 192], [255, 240, 205], S.day); l.globalAlpha = .28 + S.day * (S.weather === 2 ? .3 : .08); l.beginPath(); l.moveTo(104, 114); l.lineTo(170, 114); l.lineTo(200, 262); l.lineTo(96, 262); l.fill(); l.globalAlpha = 1;
     l.fillStyle = '#fff'; l.fillRect(WIN.x, WIN.y, WIN.w, WIN.h); l.fillRect(FP.ox + 2, FP.oy + 8, FP.ow - 4, FP.oh - 6);
     g.globalCompositeOperation = 'multiply'; g.drawImage(lc, -PAD, 0); g.globalCompositeOperation = 'source-over';
   }
@@ -310,7 +373,7 @@ const Scene = (() => {
     g.drawImage(bg, -PAD, 0); drawWindow(); drawFlame(); wires(); drawClock(); drawBoard(); drawGram(); drawWood();
     const p = S.p, q = [];
     if (p.pose === 'sleep') drawPerson();
-    q.push([200, drawSeat], [213, drawTree], [236, drawCat], [239, drawTable], [240, () => { drawChairBack(); if (p.pose === 'read') drawPerson(); drawChairFront(); }]);
+    q.push([200, drawSeat], [213, drawTree], [248, drawCatTree], [cat.at !== 'floor' || cat.jump ? 249 : cat.y, drawCat], [239, drawTable], [240, () => { drawChairBack(); if (p.pose === 'read') drawPerson(); drawChairFront(); }]);
     if (p.pose === 'work') q.push([201, drawPerson]); else if (p.pose !== 'sleep' && p.pose !== 'read') q.push([p.y, drawPerson]);
     q.sort((a, c) => a[0] - c[0]).forEach(e => e[1]()); light(); emissive();
   }
@@ -322,7 +385,7 @@ const Scene = (() => {
     p.path = []; if (Math.abs(p.x - x) > 3) { if (Math.abs(p.y - LANE) > 2) p.path.push([p.x, LANE]); p.path.push([x, LANE]); } p.path.push([x, y]); p.cb = cb || null; p.pose = 'walk';
   }
   function step(dt) {
-    const p = S.p; S.t += dt; S.fire = Math.max(.3, S.fire - dt / 900); if (S.cat.awake > 0) S.cat.awake -= dt;
+    const p = S.p; S.t += dt; S.fire = Math.max(.3, S.fire - dt / 900); catStep(dt); if (S.day !== S.dayTo) S.day = S.day < S.dayTo ? Math.min(S.dayTo, S.day + dt * .7) : Math.max(S.dayTo, S.day - dt * .7);
     if (p.pose !== 'walk') return; let left = dt * 74; p.f += dt * 8;
     while (left > 0 && p.path.length) { const [x, y] = p.path[0], dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy); if (Math.abs(dx) > 1) p.dir = Math.sign(dx); if (d <= left) { p.x = x; p.y = y; p.path.shift(); left -= d; } else { p.x += dx / d * left; p.y += dy / d * left; left = 0; } }
     if (!p.path.length) { p.pose = 'stand'; const cb = p.cb; p.cb = null; if (cb) cb(); }
@@ -331,5 +394,5 @@ const Scene = (() => {
   const anchor = () => { const p = S.p; return ({ sleep: [34, 126], work: [136, 150], read: [226, 182], warm: [p.x, p.y - 44] })[p.pose] || [p.x, p.y - 48]; };
   let last = 0; const hooks = [];
   function frame(now) { requestAnimationFrame(frame); if (now - last < 48) return; const dt = Math.min(.2, (now - last) / 1000); last = now; step(dt); render(); hooks.forEach(f => f(dt)); }
-  return { S, setLook, PAD, CW, W, H, LANE, go, anchor, onFrame: f => hooks.push(f), start: () => requestAnimationFrame(frame) };
+  return { S, setLook, catGo, catHold, catPose, PAD, CW, W, H, LANE, go, anchor, onFrame: f => hooks.push(f), tick: step, start: () => requestAnimationFrame(frame) };
 })();

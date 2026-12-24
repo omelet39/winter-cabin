@@ -32,7 +32,7 @@
   const items = [
     ['door', '門：改門牌', -112, 60, 58, 108, () => { visit(-84, 204, 'reach', () => say(`「${cabin}」，歡迎回家。`)); $('doorName').value = cabin; $('door').showModal(); $('doorName').select(); }], // id, 名稱, 熱區 x y w h, 動作
     ['bed', '床：小睡', 6, 122, 90, 84, () => Scene.go(60, Scene.LANE, () => { S.p.pose = 'sleep'; idle = 1e9; say('躺一下就好…'); })],
-    ['window', '窗：換天氣', 98, 42, 78, 78, () => visit(140, 205, 'reach', () => { S.weather = (S.weather + 1) % 3; save('weather', S.weather); say(['雪慢慢地下。', '風雪變大了，還好在屋裡。', '雪停了，是極光！'][S.weather]); })],
+    ['window', '窗：換天氣', 98, 42, 78, 78, () => visit(140, 205, 'reach', () => { S.weather = (S.weather + 1) % 3; save('weather', S.weather); say(['雪慢慢地下。', '風雪變大了，還好在屋裡。', S.dayTo ? '雪停了，太陽出來了！' : '雪停了，是極光！'][S.weather]); })],
     ['lamp', '檯燈：開關', 98, 121, 20, 28, () => visit(112, 204, 'reach', () => { S.lamp = !S.lamp; save('lamp', S.lamp); Sound.fx('click'); say(S.lamp ? '亮一點比較好讀。' : '只留爐火的光。'); })],
     ['desk', '書桌：工作', 119, 128, 58, 74, () => { setAct('work'); say(T.run ? '繼續工作。' : '坐好了，按「開始」就專心。'); }],
     ['shelf', '書櫃：抽一本書', 182, 60, 38, 130, () => visit(200, 204, 'reach', () => { Sound.fx('page'); say(pick(POEMS), 9); }, 9)],
@@ -40,10 +40,11 @@
     ['chair', '扶手椅：讀書', 200, 180, 46, 62, () => { setAct('read'); say(T.run ? '翻到剛剛那一頁。' : '書翻開了，按「開始」就專心。'); }],
     ['pot', '茶壺：倒熱可可', 168, 200, 30, 42, () => visit(162, 226, 'drink', () => { S.p.dir = 1; Sound.fx('pour'); say(pick(['熱可可，加兩顆棉花糖。', '好燙，慢慢喝。', '手也暖起來了。'])); }, 7)],
     ['rug', '地毯：烤火', 248, 206, 44, 38, () => { setAct('rest'); say('把手伸近一點，好暖。'); }],
-    ['cat', '貓：摸摸', 296, 212, 34, 28, () => visit(334, 232, 'stand', () => { S.p.dir = -1; S.cat.awake = 6; Sound.fx('cat'); say(pick(['呼嚕呼嚕…', '牠翻了個身，又睡著了。', '貓說：喵。']), 4); })],
+    ['cattree', '貓跳台：叫貓來玩', 372, 166, 52, 84, () => { const top = Math.random() < .5; Scene.catGo(top ? 'top' : [362, 250], Scene.catPose(top ? 'sit' : 'play', 12, top ? -1 : 1)); visit(434, 236, 'stand', () => { S.p.dir = -1; say(top ? '喵喵，跳上去！' : '看，紅色的球球！', 4); }, 8); }],
+    ['cat', '貓：摸摸', 296, 212, 34, 28, () => { const [x, y, at] = Scene.catHold(20), up = at !== 'floor', left = !up && x > 200; visit(up ? 430 : x + (left ? -24 : 24), up ? 238 : Math.max(206, Math.min(246, y - 2)), 'stand', () => { S.p.dir = up || !left ? -1 : 1; S.cat.dir = -S.p.dir; S.cat.awake = 6; Sound.fx('cat'); say(pick(up ? ['牠在上面當國王。', '伸手才摸得到，呼嚕呼嚕…'] : ['呼嚕呼嚕…', '牠把頭靠過來蹭了蹭。', '貓說：喵。']), 4); }); }],
     ['gram', '唱機：播放音樂', 344, 96, 50, 94, () => visit(368, 204, 'reach', () => { if (Tube.cur) { const was = Tube.playing; toggleMusic(); say(was ? '唱針抬起來了。' : '繼續放。'); return; } const y = ytOn; toggleMusic(); say(y && !Sound.playing ? '唱針抬起來了。YT Music 要到它的分頁暫停。' : Sound.playing ? `正在放〈${Sound.cur.name}〉` : '唱針抬起來了。'); })],
     ['board', '備忘板：寫便條', 344, 48, 52, 44, () => { openDock(); $('draft').focus({ preventScroll: innerWidth > 899 }); visit(370, 204, 'reach', () => { const n = notes.filter(x => !x.done).length; say(n ? `板子上還有 ${n} 張便條。` : '板子是空的，真清爽。'); }); }],
-    ['tree', '聖誕樹：燈飾', 400, 66, 64, 146, () => visit(394, 216, 'stand', () => { S.p.dir = 1; S.tree = !S.tree; save('tree', S.tree); Sound.fx('click'); say(S.tree ? '燈亮了，冬夜快樂。' : '先讓樹休息一下。'); })]
+    ['tree', '聖誕樹：燈飾', 400, 66, 64, 146, () => visit(474, 214, 'stand', () => { S.p.dir = -1; S.tree = !S.tree; save('tree', S.tree); Sound.fx('click'); say(S.tree ? S.dayTo ? '白天點燈也很漂亮。' : '燈亮了，冬夜快樂。' : '先讓樹休息一下。'); })]
   ];
   for (const [id, name, x, y, w, h, fn] of items) { const b = document.createElement('button'), s = document.createElement('span'); b.id = 'spot-' + id; s.textContent = name; b.append(s); b.style.cssText = `left:${(x + Scene.PAD) / Scene.CW * 100}%;top:${y / 2.7}%;width:${w / Scene.CW * 100}%;height:${h / 2.7}%`; if (x > 390) s.style.cssText = 'left:auto;right:0;transform:none'; if (x >= 0 && x < 20) s.style.cssText = 'left:0;transform:none'; if (id === 'tree') s.style.bottom = '80%'; b.onclick = e => { e.stopPropagation(); if (!drag.moved) { pan = 0; b.classList.add('hit'); fn(); } }; b.onpointerleave = b.onblur = () => b.classList.remove('hit'); $('spots').append(b); }
 
@@ -60,7 +61,9 @@
   const typing = e => /INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName) || e.target.isContentEditable || $('set').open || $('yt').open || $('door').open;
   addEventListener('keydown', e => { if (typing(e)) return; if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { keys[e.key] = 1; e.preventDefault(); } if (e.key === ' ') { e.preventDefault(); $('go').click(); } });
   addEventListener('keyup', e => { delete keys[e.key]; }); addEventListener('blur', () => { delete keys.ArrowLeft; delete keys.ArrowRight; });
+  const catSpot = $('spot-cat').style;
   Scene.onFrame(dt => {
+    catSpot.left = (S.cat.x - 17 + Scene.PAD) / Scene.CW * 100 + '%'; catSpot.top = (S.cat.y - 26) / 2.7 + '%'; // 熱區跟著貓走
     if (keys.ArrowLeft || keys.ArrowRight) { const d = keys.ArrowLeft ? -1 : 1, x = Math.max(-115, Math.min(595, S.p.x + d * 10)); pan = 0; Scene.go(x, Scene.LANE, () => idle = 40); }
     if (S.glow > 1) S.glow = Math.max(1, S.glow - dt * .05);
     if (['stand', 'reach', 'drink'].includes(S.p.pose)) { idle -= dt; if (idle <= 0) seat[home](); }
@@ -220,6 +223,13 @@
 
   let look = load('look', 'boy'); const setLook = k => { look = k; Scene.setLook(k); $('look').textContent = '角色：' + (k === 'girl' ? '女生' : '男生'); save('look', k); };
   setLook(look); $('look').onclick = () => setLook(look === 'girl' ? 'boy' : 'girl');
+
+  // 時間：夜晚／白天／自動（照裝置時鐘，6 點到 18 點算白天）
+  let when = load('when', 'night'); const WHEN = { night: '夜晚', day: '白天', auto: '自動' };
+  const sky = snap => { const h = new Date().getHours(); S.dayTo = when === 'day' || (when === 'auto' && h >= 6 && h < 18) ? 1 : 0; if (snap) S.day = S.dayTo; };
+  const setWhen = (w, snap) => { when = w; save('when', w); $('when').textContent = '時間：' + WHEN[w]; sky(snap); };
+  setWhen(WHEN[when] ? when : 'night', true); setInterval(sky, 60000, false);
+  $('when').onclick = () => { setWhen({ night: 'day', day: 'auto', auto: 'night' }[when]); say(when === 'auto' ? '照現在的時間，' + (S.dayTo ? '是白天。' : '是晚上。') : S.dayTo ? '天亮了，早安。' : '天黑了，把火生旺一點。'); };
 
   S.weather = load('weather', 0); S.lamp = load('lamp', true); S.tree = load('tree', true);
   if (T.run && remain() <= 0) { const m = T.mode; if (m === 'focus' && today()) { stat.n++; stat.m += Math.round(T.total / 60); save('stat', stat); T.round++; } setMode(m === 'focus' ? 'short' : 'focus'); }
