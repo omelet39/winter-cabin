@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<title>冬夜小木屋</title>
+<meta name="claude:search" content="冬夜小木屋：像素風的掛機陪伴網頁，用來讀書、工作、休息。角色在小木屋裡烤火，可以點房間裡的書桌、扶手椅、床、壁爐、貓、唱機等物品互動。內建番茄鐘、備忘錄、合成的 lo-fi 音樂與爐火風雪聲，也能放自己的音檔，或用捷徑開啟 YT Music 歌單；角色可切換男生或女生。Cozy pixel-art winter cabin, lofi study room, pomodoro timer, ambient focus companion.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="style.css"></head>
+<body>
+<main id="app">
+  <section id="stage" aria-label="小木屋">
+    <div id="world">
+      <canvas id="scene" role="img" aria-label="冬夜的小木屋裡，壁爐燒著柴火，窗外下雪，一隻橘貓睡在地毯上"></canvas>
+      <div id="spots"></div>
+      <div id="bubble" role="status" aria-live="polite" hidden></div>
+    </div>
+    <h1>冬夜小木屋</h1>
+    <button id="mini" hidden></button>
+    <div id="corner"><claude-people></claude-people><claude-comment></claude-comment><claude-share></claude-share>
+      <button id="look"></button>
+      <button id="dockBtn" aria-expanded="true" aria-controls="dock">收起面板</button></div>
+  </section>
+  <section id="tv" aria-label="YouTube 播放器" hidden><div class="tvbar"><span id="tvName"></span><button id="tvSide">換邊</button><button id="tvClose">關閉</button></div><div id="tvFrame"><div id="tvBox"></div></div></section>
+  <section id="dock">
+    <div class="pane" id="timer"><h2 class="sr">番茄鐘</h2>
+      <div class="seg" role="group" aria-label="現在要做什麼"><button data-act="work">工作</button><button data-act="read">讀書</button><button data-act="rest">休息</button></div>
+      <div class="clock"><output id="time">25:00</output><div id="info"><b id="phase"></b><span id="now"></span></div></div>
+      <div class="bar" aria-hidden="true"><i id="fill"></i></div>
+      <div class="row"><button id="go" class="main">開始</button><button id="reset">重設</button><button id="skip">跳過</button><button id="setBtn">設定</button></div>
+      <p id="today"></p>
+    </div>
+    <div class="pane" id="music"><h2 class="sr">音樂</h2>
+      <div class="row"><button id="prev" aria-label="上一首">◀◀</button><button id="play" class="main">播放</button><button id="next" aria-label="下一首">▶▶</button>
+        <button id="rep" aria-pressed="true">單曲循環</button></div>
+      <div class="pick"><label class="sr" for="track">曲目</label><select id="track"></select><button id="del" hidden>移除</button><label class="btn" for="file">加入音檔</label><input id="file" type="file" accept="audio/*" multiple class="sr"></div>
+      <div class="mix"><label for="v-music">音樂</label><input id="v-music" type="range" min="0" max="100"><label for="v-fire">爐火</label><input id="v-fire" type="range" min="0" max="100"><label for="v-wind">風雪</label><input id="v-wind" type="range" min="0" max="100"></div>
+      <div id="ytRow"><button id="amb" aria-pressed="false">環境音：關</button><button id="ytBtn">YT Music</button><div id="ytBar" role="group" aria-label="切換 YT Music 歌單"></div></div>
+    </div>
+    <div class="pane" id="notes"><h2 class="sr">備忘錄</h2>
+      <form id="add"><label class="sr" for="draft">新的備忘</label><input id="draft" maxlength="300" placeholder="寫一張便條…" autocomplete="off"><button class="main">貼上</button></form>
+      <ul id="list"></ul>
+      <div class="foot"><span id="count"></span><button id="undo" hidden>復原刪除</button><button id="clear" hidden>清掉已完成</button></div>
+    </div>
+  </section>
+</main>
+<dialog id="set" aria-labelledby="setT"><form method="dialog"><h2 id="setT">番茄鐘設定</h2>
+  <label for="s-focus">專注（分鐘）<input id="s-focus" type="number" min="1" max="180"></label>
+  <label for="s-short">短休息（分鐘）<input id="s-short" type="number" min="1" max="60"></label>
+  <label for="s-long">長休息（分鐘）<input id="s-long" type="number" min="1" max="90"></label>
+  <label for="s-every">幾顆番茄後長休息<input id="s-every" type="number" min="2" max="10"></label>
+  <label for="s-auto" class="chk"><input id="s-auto" type="checkbox">時間到自動接下一段</label>
+  <div class="row"><button class="main">完成</button></div></form></dialog>
+<dialog id="yt" aria-labelledby="ytT"><h2 id="ytT">YT Music 捷徑</h2>
+  <form id="ytFind"><label class="sr" for="ytQ">搜尋 YT Music</label><input id="ytQ" placeholder="搜尋歌曲、歌手、歌單" autocomplete="off"><a id="ytGo" class="btn main" target="_blank" rel="noopener" href="https://music.youtube.com/">開啟</a></form>
+  <ul id="ytList"></ul>
+  <form id="ytAdd"><p>把常聽的歌單存成捷徑</p><label class="sr" for="ytName">名稱</label><input id="ytName" maxlength="40" placeholder="名稱，例如：讀書歌單" autocomplete="off"><label class="sr" for="ytUrl">連結</label><input id="ytUrl" placeholder="貼上 YT Music 或 YouTube 連結" autocomplete="off"><p id="ytErr" role="alert" hidden>這不是 YT Music 或 YouTube 的連結。</p><button class="main">存成捷徑</button></form>
+  <p class="tip" id="ytTip">音樂會在新分頁播放，暫停和切歌請在那邊操作。木屋的爐火和風雪聲會繼續。</p>
+  <button id="ytClose">關閉</button></dialog>
+<script src="scene.js"></script><script src="audio.js"></script><script src="tube.js"></script><script src="app.js"></script>
+</body></html>

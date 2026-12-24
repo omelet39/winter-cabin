@@ -1,1 +1,18 @@
-# winter-cabin
+# 冬夜小木屋
+
+像素風的掛機讀書／工作／休息網頁：角色在小木屋裡烤火，可以和房間裡的物品互動，附番茄鐘、備忘錄、合成音樂與環境音，以及內嵌的 YouTube 播放器。
+
+純靜態網站，不需要建置。本機預覽（要用 http 開，YouTube 才能播）：
+
+```bash
+python3 -m http.server 8000
+```
+
+- `scene.js`：像素場景與角色
+- `audio.js`：即時合成的音樂與音效
+- `tube.js`：YouTube IFrame API 播放器
+- `app.js`：互動、番茄鐘、備忘錄、歌單捷徑
+
+備忘錄、歌單和設定都存在使用者自己的瀏覽器裡。
+
+字型：俐方體11號（Cubic 11），SIL Open Font License 1.1，見 `OFL.txt`。

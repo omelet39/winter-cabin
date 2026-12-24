@@ -1,0 +1,83 @@
+// 所有內建音樂與環境音都即時合成（Web Audio），沒有外部音檔。
+const Sound = (() => {
+  let ac, bus = {}, verb, trackGain, timer = 0, next = 0, bar = 0, cur = null, el, noise;
+  const vol = { music: .6, fire: .5, wind: .25 }; let ambience = false;
+  const f = m => 440 * 2 ** ((m - 69) / 12), pick = a => a[Math.floor(Math.random() * a.length)];
+  function init() {
+    if (ac) { ac.resume(); return; }
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    const comp = ac.createDynamicsCompressor(); comp.connect(ac.destination);
+    for (const k of ['music', 'fire', 'wind', 'fx']) { bus[k] = ac.createGain(); bus[k].gain.value = 0; bus[k].connect(comp); }
+    bus.fx.gain.value = .5; bus.music.gain.value = vol.music;
+    const sr = ac.sampleRate, ir = ac.createBuffer(2, sr * 2.6, sr);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3; }
+    verb = ac.createConvolver(); verb.buffer = ir; const vg = ac.createGain(); vg.gain.value = .5; verb.connect(vg); vg.connect(bus.music);
+    noise = ac.createBuffer(1, sr * 2, sr); const nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    // 爐火：低頻呼呼聲 + 隨機劈啪
+    const fb = ac.createBuffer(1, sr * 11, sr), fd = fb.getChannelData(0); let br = 0;
+    for (let i = 0; i < fd.length; i++) { br = (br + .02 * (Math.random() * 2 - 1)) / 1.02; fd[i] = br * .9; }
+    for (let k = 0; k < 150; k++) { const at = Math.floor(Math.random() * (fd.length - 3000)), amp = .1 + Math.random() ** 4 * .8, len = 60 + Math.random() * 700; for (let i = 0; i < len; i++) fd[at + i] += (Math.random() * 2 - 1) * amp * Math.exp(-i / len * 6); }
+    loop(fb).connect(bus.fire);
+    // 風
+    const wf = ac.createBiquadFilter(); wf.type = 'bandpass'; wf.frequency.value = 420; wf.Q.value = 1.4; const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = .07; lg.gain.value = 220; lfo.connect(lg); lg.connect(wf.frequency); lfo.start();
+    const wg = ac.createGain(); wg.gain.value = .6; const l2 = ac.createOscillator(), g2 = ac.createGain(); l2.frequency.value = .11; g2.gain.value = .3; l2.connect(g2); g2.connect(wg.gain); l2.start();
+    loop(noise).connect(wf); wf.connect(wg); wg.connect(bus.wind); applyVol();
+  }
+  const loop = b => { const s = ac.createBufferSource(); s.buffer = b; s.loop = true; s.start(); return s; };
+  function applyVol() { if (!ac) return; const t = ac.currentTime; bus.music.gain.setTargetAtTime(vol.music, t, .05); bus.fire.gain.setTargetAtTime(ambience ? vol.fire * 1.3 : 0, t, .2); bus.wind.gain.setTargetAtTime(ambience ? vol.wind : 0, t, .2); }
+
+  /* 樂器 */
+  function tone(type, freq, t, dur, v, { a = .005, wet = .3, lp = 0, to = trackGain, det = 0 } = {}) {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = freq; o.detune.value = det; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.setTargetAtTime(0, t + a, dur / 3.2);
+    let n = o; if (lp) { const q = ac.createBiquadFilter(); q.type = 'lowpass'; q.frequency.value = lp; o.connect(q); n = q; } n.connect(g); g.connect(to); if (wet) { const w = ac.createGain(); w.gain.value = wet; g.connect(w); w.connect(to === trackGain ? to.verb : verb); } o.start(t); o.stop(t + a + dur * 1.7);
+  }
+  const I = {
+    piano: (m, t, d, v) => { tone('triangle', f(m), t, d, v, { wet: .5, lp: 2200 }); tone('sine', f(m) * 2, t, d * .5, v * .25, { wet: .4 }); },
+    ep: (m, t, d, v) => { tone('sine', f(m), t, d, v, { a: .012, det: -4 }); tone('triangle', f(m), t, d * .7, v * .35, { a: .01, lp: 900, det: 5 }); tone('sine', f(m) * 4, t, .25, v * .08); },
+    box: (m, t, d, v) => { tone('sine', f(m), t, d, v, { a: .002, wet: .6 }); tone('sine', f(m) * 3.01, t, d * .35, v * .28, { a: .001 }); tone('sine', f(m) * 6.8, t, .12, v * .1, { a: .001 }); },
+    pad: (m, t, d, v) => { for (const x of [-7, 6]) tone('sawtooth', f(m), t, d, v, { a: d * .35, lp: 520, det: x, wet: .6 }); },
+    bass: (m, t, d, v) => tone('triangle', f(m), t, d, v, { a: .01, wet: 0, lp: 420 }),
+    kick: (t, v) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(115, t); o.frequency.exponentialRampToValueAtTime(42, t + .1); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + .28); o.connect(g); g.connect(trackGain); o.start(t); o.stop(t + .3); },
+    ns: (t, d, v, hz, type = 'bandpass') => { const s = ac.createBufferSource(), q = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; q.type = type; q.frequency.value = hz; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); s.connect(q); q.connect(g); g.connect(trackGain); s.start(t, Math.random()); s.stop(t + d); }
+  };
+  const lofi = (chords, bpm, scale) => (n, t) => {
+    const b = 60 / bpm, c = chords[n % chords.length], sw = b * .12;
+    c.slice(1).forEach((m, i) => { I.ep(m, t + i * .018, b * 3, .075); I.ep(m, t + b * 2.5 + sw + i * .012, b * 1.2, .045); }); I.bass(c[0], t, b * 1.6, .26); I.bass(c[0] + (n % 2 ? 7 : 0), t + b * 2.5 + sw, b, .18);
+    if (n > 1) { I.kick(t, .42); I.kick(t + b * 2.5 + sw, .3); for (const k of [1, 3]) I.ns(t + b * k, .16, .14, 1700); for (let i = 0; i < 8; i++) I.ns(t + b * i / 2 + (i % 2 ? sw : 0), .04, i % 2 ? .035 : .055, 8000, 'highpass'); }
+    if (n % 8 > 3) for (let i = 0; i < 4; i++) if (Math.random() < .55) I.piano(pick(scale), t + b * i + (Math.random() < .4 ? b / 2 + sw : 0), b * 1.6, .07);
+    I.ns(t, b * 4, .004, 5200, 'highpass'); return b * 4;
+  };
+  const SILENT = '67:3 69:1 67:2|64:6|67:3 69:1 67:2|64:6|74:4 74:2|71:6|72:4 72:2|67:6|69:4 69:2|72:3 71:1 69:2|67:3 69:1 67:2|64:6|69:4 69:2|72:3 71:1 69:2|67:3 69:1 67:2|64:6|74:4 74:2|77:3 74:1 71:2|72:6|76:6|72:2 67:2 64:2|67:3 65:1 62:2|60:6|0:6'.split('|').map(s => s.split(' ').map(x => x.split(':').map(Number)));
+  const SCH = 'CCCCGGCCFFCCFFCCGGCCCGCC', CH = { C: [48, 55, 60, 64], G: [43, 55, 59, 65], F: [41, 57, 60, 65] };
+  const tracks = [
+    { name: '爐邊慢板', note: 'Lo-fi 節拍', bar: lofi([[41, 57, 60, 64, 67], [40, 55, 59, 62, 67], [38, 53, 57, 60, 64], [36, 52, 55, 59, 62]], 70, [72, 74, 76, 79, 81, 84]) },
+    { name: '雪夜鋼琴', note: '緩慢的琶音', bar: (n, t) => { const c = [[45, 52, 57, 60, 64], [41, 53, 57, 60, 65], [48, 55, 60, 64, 67], [43, 55, 59, 62, 67]][n % 4], b = .52; I.piano(c[0], t, 4, .13); [1, 2, 3, 4, 3, 2].forEach((k, i) => I.piano(c[k], t + i * b + Math.random() * .02, 2.2, .07 + Math.random() * .02)); if (n % 2 || Math.random() < .5) { I.piano(pick([76, 79, 81, 84, 72]), t + b * pick([0, 2, 3]), 3, .1); if (Math.random() < .5) I.piano(pick([74, 76, 79]), t + b * 5, 2.5, .075); } return b * 6; } },
+    { name: '平安夜', note: '音樂盒', bar: (n, t) => { const e = .36, k = n % 24; let at = 0; for (const [m, d] of SILENT[k]) { if (m) I.box(m + 12, t + at * e, d * e + 1, .13); at += d; } const c = CH[SCH[k]]; [0, 1, 2, 3, 2, 1].forEach((j, i) => I.box(c[j] + 12, t + i * e, 1.2, .045)); return e * 6; } },
+    { name: '深夜電台', note: '爵士三重奏', bar: (n, t) => { const b = 60 / 84, c = [[38, 53, 57, 60, 64], [43, 53, 57, 59, 64], [36, 52, 55, 59, 62], [45, 55, 60, 61, 67]][n % 4], sw = b * .66; [0, 7, 12, 11].forEach((k, i) => I.bass(c[0] + (i ? k : 0) - (i === 3 && n % 2 ? 1 : 0), t + b * i, b * .9, .22)); const h = pick([[0], [0, 2.66], [.66, 3], [1, 2.66]]); h.forEach(x => c.slice(1).forEach((m, i) => I.ep(m, t + b * x + i * .01, b * 1.4, .06))); for (let i = 0; i < 4; i++) { I.ns(t + b * i, .12, .035, 6500, 'highpass'); if (i % 2) { I.ns(t + b * i + sw, .06, .025, 6500, 'highpass'); I.ns(t + b * i, .22, .035, 2400); } } if (n % 4 > 0) { let m = pick([72, 74, 76, 79]); for (let i = 0; i < 6; i++) if (Math.random() < .55) { m += pick([-3, -2, 2, 3, 0]); m = Math.max(69, Math.min(84, m)); const s = [69, 71, 72, 74, 76, 77, 79, 81, 83, 84]; m = s.reduce((a, x) => Math.abs(x - m) < Math.abs(a - m) ? x : a); I.piano(m, t + b * Math.floor(i / 2 + 1) + (i % 2 ? sw : 0), .9, .075); } } return b * 4; } },
+    { name: '極光', note: '無節拍長音', bar: (n, t) => { const c = [[45, 57, 64, 71], [41, 60, 64, 69], [48, 55, 64, 71], [40, 59, 62, 67]][n % 4]; c.forEach(m => I.pad(m, t, 8, .03)); for (let i = 0; i < 3; i++) if (Math.random() < .7) I.box(pick([76, 79, 83, 84, 88]), t + 1 + Math.random() * 6, 4, .035); return 8; } }
+  ];
+  const own = []; let idx = 0, playing = false, startAt = 0, repeat = true, cb = () => { };
+  const list = () => [...tracks, ...own];
+  function stopTrack() { clearInterval(timer); timer = 0; if (trackGain) { const g = trackGain; g.gain.setTargetAtTime(0, ac.currentTime, .15); setTimeout(() => { g.disconnect(); g.verb.disconnect(); }, 1500); trackGain = null; } if (el) el.pause(); }
+  function play(i = idx) {
+    init(); stopTrack(); const L = list(); idx = (i + L.length) % L.length; cur = L[idx]; playing = true; startAt = Date.now(); if (!ambience) { ambience = true; applyVol(); }
+    if (cur.url) {
+      if (!el) { el = new Audio(); ac.createMediaElementSource(el).connect(bus.music); el.onended = () => playing && play(idx + 1); el.onerror = () => { if (cur && cur.url && playing) { playing = false; cb('error'); } }; }
+      el.loop = repeat; if (el.src !== cur.url) el.src = cur.url; el.play().catch(() => { });
+    } else {
+      trackGain = ac.createGain(); trackGain.verb = ac.createGain(); trackGain.connect(bus.music); trackGain.verb.connect(verb); bar = 0; next = ac.currentTime + .12;
+      const tick = () => { if (!repeat && Date.now() - startAt > 240000) return play(idx + 1); if (next < ac.currentTime) next = ac.currentTime + .05; while (next < ac.currentTime + 2.5) next += cur.bar(bar++, next); }; tick(); timer = setInterval(tick, 300);
+    }
+    cb();
+  }
+  function pause() { playing = false; if (ac) stopTrack(); cb(); }
+  const bell = up => { init(); (up ? [72, 76, 79, 84] : [84, 79, 76, 72]).forEach((m, i) => { for (const o of [0, .9]) { const t = ac.currentTime + i * .22 + o * 1.6; tone('sine', f(m), t, 1.6, .3, { to: bus.fx, wet: .3 }); tone('sine', f(m) * 2.76, t, .6, .08, { to: bus.fx, wet: 0 }); } }); };
+  function fx(k) { // 小音效只在使用者已開聲音時播放
+    if (!ac) return; const t = ac.currentTime, tg = bus.fx, n = (at, d, v, hz, ty) => { const s = ac.createBufferSource(), q = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; q.type = ty || 'bandpass'; q.frequency.value = hz; g.gain.setValueAtTime(v, at); g.gain.exponentialRampToValueAtTime(.001, at + d); s.connect(q); q.connect(g); g.connect(tg); s.start(at); s.stop(at + d); };
+    if (k === 'log') { n(t, .2, .9, 300); for (let i = 0; i < 9; i++) n(t + .15 + Math.random() * .8, .04, .6, 2600); }
+    if (k === 'cat') for (let i = 0; i < 44; i++) n(t + i * .045, .035, .35 * (.6 + .4 * Math.sin(i / 5)), 110);
+    if (k === 'page') n(t, .22, .25, 3800, 'highpass'); if (k === 'pour') for (let i = 0; i < 12; i++) tone('sine', 420 + i * 28 + Math.random() * 90, t + i * .07, .08, .08, { to: tg, wet: 0 });
+    if (k === 'click') tone('square', 880, t, .04, .04, { to: tg, wet: 0 });
+  }
+  return { init, play, pause, bell, fx, vol, applyVol, list, own, get idx() { return idx; }, set idx(v) { idx = v; }, get playing() { return playing; }, get cur() { return list()[idx]; }, get ambience() { return ambience; }, set ambience(v) { if (v) init(); ambience = v; applyVol(); }, get repeat() { return repeat; }, set repeat(v) { repeat = v; if (el) el.loop = v; }, onchange: h => cb = h, removeOwn(i) { const o = own[i - tracks.length]; if (!o) return; if (idx === i) { pause(); idx = 0; } else if (idx > i) idx--; own.splice(i - tracks.length, 1); URL.revokeObjectURL(o.url); cb(); }, builtin: tracks.length };
+})();
