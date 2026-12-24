@@ -251,9 +251,9 @@ const Scene = (() => {
   // 蓋被子讀書：椅背的條紋毯改蓋在腿上，越過扶手垂下來，隨呼吸微微起伏
   function drawLap() {
     const br = still ? 0 : (Math.sin(S.t * 2) > 0 ? 0 : 1), col = ['#ecd3a8', '#ecd3a8', '#ecd3a8', '#b8453f', '#b8453f', '#ecd3a8', '#e09a55', '#ecd3a8'];
-    for (let x = 212; x < 258; x++) {
-      const k = x - 212, knee = 4 * Math.sin(Math.max(0, Math.min(1, (x - 234) / 18)) * 3.14), top = Math.round(212 + Math.min(4, k * .22) - knee + (x < 230 ? br : 0) + Math.max(0, x - 253)), bot = Math.round(230 + Math.sin(k * .55) * 1.6 + (x > 251 ? 3 : 0));
-      R(g, x, top - 1, 1, bot - top + 2, '#2b1420'); if (x === 212 || x === 257) continue;
+    for (let x = 207; x < 258; x++) {
+      const k = x - 207, knee = 4 * Math.sin(Math.max(0, Math.min(1, (x - 234) / 18)) * 3.14), top = Math.round(206 + Math.max(0, 3 - k) + Math.min(4, k * .16) - knee * .8 + (x < 230 ? br : 0) + Math.max(0, x - 253)), bot = Math.round(231 + Math.sin(k * .55) * 1.6 + (x > 251 ? 3 : 0));
+      R(g, x, top - 1, 1, bot - top + 2, '#2b1420'); if (x === 207 || x === 257) continue;
       for (let y = top; y < bot; y++) R(g, x, y, 1, 1, col[(y - top + (x > 251 ? 1 : 0)) % 8]);
       R(g, x, top, 1, 1, '#fff0d0'); if (Math.sin(k * .55) < -.75) R(g, x, top + 5, 1, bot - top - 5, 'rgba(90,40,40,.22)'); if (k % 2) R(g, x, bot + 1, 1, 2, '#ecd3a8');
     }
