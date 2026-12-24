@@ -35,18 +35,18 @@
       S.p.dir = -1; S.doorTo = S.doorTo ? 0 : 1; Sound.fx('door'); Sound.draft = S.doorTo; $('spot-gate').firstElementChild.textContent = S.doorTo ? '門：關上' : '門：打開';
       if (S.doorTo && S.cat.awake <= 0 && Math.random() < .5) Scene.catGo([-82, 214], Scene.catPose('sit', 10, -1)); // 貓有時會好奇跑來看
       if (S.doorTo && S.parcel) { setTimeout(() => S.parcel = 0, 5000); return say(pick(['有包裹！裡面是一盒手工餅乾。', '有包裹！是朋友寄來的明信片。', '有包裹！裡面是一雙毛線襪。', '有包裹！是一包可可粉，剛好快喝完了。', '有包裹！寄件人寫著「過路的狐狸」。']), 7); }
-      say(!S.doorTo ? '門關好了，暖和多了。' : Scene.theme().out ? wxText(Scene.theme().wsay) : (S.dayTo ? ['外面一片白茫茫。', '風雪灌進來了，快關上！', '陽光好亮，雪都在發光。'] : ['雪落在門口，好安靜。', '風雪灌進來了，快關上！', '哇，極光就在門外！'])[S.weather]);
+      say(!S.doorTo ? Scene.theme().out ? '門關好了。' : '門關好了，暖和多了。' : Scene.theme().out ? wxText(Scene.theme().wsay) : (S.dayTo ? ['外面一片白茫茫。', '風雪灌進來了，快關上！', '陽光好亮，雪都在發光。'] : ['雪落在門口，好安靜。', '風雪灌進來了，快關上！', '哇，極光就在門外！'])[S.weather]);
     }, 7)], // id, 名稱, 熱區 x y w h, 動作
     ['bed', '床：小睡', 506, 124, 68, 110, () => Scene.go(492, 216, () => { S.p.pose = 'sleep'; idle = 1e9; say('躺一下就好…'); })],
     ['lamp', '檯燈：開關', 12, 134, 20, 26, () => visit(26, 204, 'reach', () => { S.lamp = !S.lamp; save('lamp', S.lamp); Sound.fx('click'); say(S.lamp ? '亮一點比較好讀。' : '只留爐火的光。'); })],
     ['desk', '書桌：工作', 33, 138, 58, 64, () => { setAct('work'); say(T.run ? '繼續工作。' : '坐好了，按「開始」就專心。'); }],
-    ['shelf', '書櫃：抽一本書', 262, 60, 38, 130, () => visit(284, 204, 'reach', () => { Sound.fx('page'); say(pick(POEMS), 9); }, 9)],
-    ['fire', '壁爐：添柴', 330, 122, 50, 68, () => visit(355, 204, 'reach', () => { S.fire = 1; S.glow = 1.18; Sound.fx('log'); say('添了柴，火又旺起來了。'); })],
+    ['shelf', '書櫃：抽一本書', 262, 60, 38, 130, () => visit(284, 204, 'reach', () => { Sound.fx('page'); say(pick(Scene.theme().poems || POEMS), 9); }, 9)],
+    ['fire', '壁爐：添柴', 330, 122, 50, 68, () => visit(355, 204, 'reach', () => { S.fire = 1; S.glow = 1.18; Sound.fx('log'); say(pick(Scene.theme().log || ['添了柴，火又旺起來了。'])); })],
     ['cal', '月曆：專注紀錄', 587, 50, 29, 37, () => openRec()],
     ['jars', '玻璃罐：紙星星', 506, 72, 64, 24, () => say(S.total ? `罐子裡有 ${S.total} 顆紙星星，一顆番茄折一顆。` : '空的罐子。完成一顆番茄，就折一顆星星放進去。')],
     ['chair', '扶手椅：讀書', 254, 186, 54, 70, () => { setAct('read'); say(T.run ? '翻到剛剛那一頁。' : '書翻開了，按「開始」就專心。'); }],
-    ['pot', '茶壺：倒熱可可', 324, 218, 30, 38, () => { const sip = () => { Sound.fx('pour'); say(pick(['熱可可，加兩顆棉花糖。', '好燙，慢慢喝。', '手也暖起來了。'])); }; if (S.p.pose === 'read') { S.p.sip = 6; sip(); } else visit(376, 250, 'drink', () => { S.p.dir = -1; sip(); }, 7); }],
-    ['rug', '地毯：烤火', 360, 226, 40, 38, () => { setAct('rest'); say('把手伸近一點，好暖。'); }],
+    ['pot', '茶壺：倒熱可可', 324, 218, 30, 38, () => { const sip = () => { Sound.fx('pour'); say(pick(Scene.theme().tea?.[1] || ['熱可可，加兩顆棉花糖。', '好燙，慢慢喝。', '手也暖起來了。'])); }; if (S.p.pose === 'read') { S.p.sip = 6; sip(); } else visit(376, 250, 'drink', () => { S.p.dir = -1; sip(); }, 7); }],
+    ['rug', '地毯：烤火', 360, 226, 40, 38, () => { setAct('rest'); say(pick(Scene.theme().rest || ['把手伸近一點，好暖。'])); }],
     ['cattree', '貓跳台：叫貓來玩', 138, 132, 52, 84, () => { const top = Math.random() < .5; Scene.catGo(top ? 'top' : [128, 216], Scene.catPose(top ? 'sit' : 'play', 12, top ? -1 : 1)); visit(100, 218, 'stand', () => { S.p.dir = 1; say(top ? '喵喵，跳上去！' : '看，紅色的球球！', 4); }, 8); }],
     ['cat', '貓：摸摸', 296, 212, 34, 28, () => { const [x, y, at] = Scene.catHold(20), up = at !== 'floor', left = !up && x > 200; visit(up ? 100 : x + (left ? -31 : 31), up ? 218 : Math.max(206, Math.min(272, y - 2)), 'stand', () => { S.p.dir = up || left ? 1 : -1; S.cat.dir = -S.p.dir; S.cat.awake = 6; Sound.fx('cat'); say(pick(up ? ['牠在上面當國王。', '伸手才摸得到，呼嚕呼嚕…'] : ['呼嚕呼嚕…', '牠把頭靠過來蹭了蹭。', '貓說：喵。']), 4); }); }],
     ['gram', '唱機：播放音樂', 436, 106, 50, 84, () => visit(460, 204, 'reach', () => { if (Tube.cur) { const was = Tube.playing; toggleMusic(); say(was ? '唱針抬起來了。' : '繼續放。'); return; } const y = ytOn; toggleMusic(); say(y && !Sound.playing ? '唱針抬起來了。YT Music 要到它的分頁暫停。' : Sound.playing ? `正在放〈${Sound.cur.name}〉` : '唱針抬起來了。'); })],
@@ -146,7 +146,7 @@
   /* ===== YT Music 捷徑 ===== */
   let yts = load('yt', []), ytGone = load('ytGone', []), ytCol = null;
   const ytUrl = v => { try { const u = new URL(/^https?:/i.test(v.trim()) ? v.trim() : 'https://' + v.trim()); u.protocol = 'https:'; return /^(music\.|www\.|m\.)?youtube\.com$|^youtu\.be$/.test(u.hostname) ? u.href : null; } catch { return null; } };
-  const ytOpened = () => { if (Sound.playing) Sound.pause(); ytOn = true; Sound.ambience = true; drawMusic(); $('yt').close(); say('YT Music 在新分頁開好了。\n這裡幫你留著爐火聲。', 6); };
+  const ytOpened = () => { if (Sound.playing) Sound.pause(); ytOn = true; Sound.ambience = true; drawMusic(); $('yt').close(); say('YT Music 在新分頁開好了。\n這裡幫你留著環境音。', 6); };
   // 點捷徑：能內嵌就在木屋裡播，否則讓連結照常開新分頁
   const ytPick = (y, e) => {
     if (Tube.can(y.url)) { e.preventDefault(); if (Sound.playing) Sound.pause(); ytOn = false; ytCur = y.id; Sound.ambience = true; $('yt').close(); Tube.volume(Sound.vol.music); Tube.open(y); say(`唱機換上〈${y.name}〉。`); drawYt(); }
@@ -281,15 +281,25 @@
   const sky = snap => { const h = new Date().getHours(); S.dayTo = when === 'day' || (when === 'auto' && h >= 6 && h < 18) ? 1 : 0; if (snap) S.day = S.dayTo; drawWeather(); };
   const setWhen = (w, snap) => { when = w; save('when', w); $('when').textContent = '時間：' + WHEN[w]; sky(snap); };
   setWhen(WHEN[when] ? when : 'night', true); setInterval(sky, 60000, false);
-  $('when').onclick = () => { setWhen({ night: 'day', day: 'auto', auto: 'night' }[when]); say(when === 'auto' ? '照現在的時間，' + (S.dayTo ? '是白天。' : '是晚上。') : S.dayTo ? '天亮了，早安。' : '天黑了，把火生旺一點。'); };
+  $('when').onclick = () => { setWhen({ night: 'day', day: 'auto', auto: 'night' }[when]); say(when === 'auto' ? '照現在的時間，' + (S.dayTo ? '是白天。' : '是晚上。') : S.dayTo ? '天亮了，早安。' : Scene.theme().out ? '天黑了，晚安。' : '天黑了，把火生旺一點。'); };
 
   S.weather = load('weather', 0); S.lamp = load('lamp', true); S.tree = load('tree', true);
   if (T.run && remain() <= 0) { const m = T.mode; if (m === 'focus') { record(Math.round(T.total / 60)); T.round++; } setMode(m === 'focus' ? 'short' : 'focus'); }
   if (T.run && T.mode === 'focus') { home = act; const p = S.p; p.pose = act; if (act === 'read') p.x = 312; }
   drawMusic(); drawNotes(); draw(); setInterval(() => { if (T.run && remain() <= 0) finish(false); else draw(); }, 250);
-  // 主題預覽：網址帶 ?theme= 才會出現切換選單
-  const applyTheme = k => { Scene.setTheme(k); $('spot-tree').firstElementChild.textContent = Scene.theme().slotName; $('spot-fire').firstElementChild.textContent = Scene.theme().fireName ? `壁爐：${Scene.theme().fireName}` : '壁爐：添柴'; drawWeather(); };
+  /* ===== 主題：照今天的日期換；網址帶 ?theme= 時改成手動預覽 ===== */
+  const WINTER_HI = '外面好冷，先烤一下火。'; let themeKey = '';
+  const label = (id, t) => $('spot-' + id).firstElementChild.textContent = t;
+  const applyTheme = k => { Scene.setTheme(themeKey = k); const t = Scene.theme(); label('tree', t.slotName); label('fire', t.fireName ? '壁爐：' + t.fireName : '壁爐：添柴'); label('pot', t.tea?.[0] || '茶壺：倒熱可可'); label('rug', t.fire ? '地毯：烤火' : '地毯：吹風'); document.querySelector('label[for=v-wind]').textContent = t.out && t.fx !== 'snow' ? '風聲' : '風雪'; $('scene').setAttribute('aria-label', `小木屋裡，一隻橘貓在地毯上。目前佈置：${t.name}`); drawWeather(); };
   const q = new URLSearchParams(location.search).get('theme');
-  if (q !== null) { const e = $('themeSel'); e.append(new Option('冬天（現在的樣子）', ''), ...Scene.themes().map(([k, n]) => new Option(n, k))); e.value = q; if (e.selectedIndex < 0) e.selectedIndex = 0; $('themeBar').hidden = false; const go = () => { applyTheme(e.value); history.replaceState(null, '', '?theme=' + e.value); say(Scene.theme().hello || '外面好冷，先烤一下火。'); }; e.onchange = go; for (const [id, d] of [['themePrev', -1], ['themeNext', 1]]) $(id).onclick = () => { e.selectedIndex = (e.selectedIndex + d + e.length) % e.length; go(); }; applyTheme(e.value); }
-  Scene.start(); say((Scene.theme().hello || '外面好冷，先烤一下火。') + '\n點房間裡的東西試試看。', 8);
+  if (q !== null) {
+    const e = $('themeSel'), go = () => { applyTheme(e.value); history.replaceState(null, '', '?theme=' + e.value); say(Scene.theme().hello || WINTER_HI); };
+    e.append(new Option('冬天', ''), ...Scene.themes().map(([k, n]) => new Option(n, k))); e.value = q; if (e.selectedIndex < 0) e.selectedIndex = 0; $('themeBar').hidden = false; e.onchange = go;
+    for (const [id, d] of [['themePrev', -1], ['themeNext', 1]]) $(id).onclick = () => { e.selectedIndex = (e.selectedIndex + d + e.length) % e.length; go(); };
+    applyTheme(e.value);
+  } else {
+    applyTheme(themeOn());
+    setInterval(() => { const k = themeOn(); if (k !== themeKey) { applyTheme(k); say(Scene.theme().hello || WINTER_HI); } }, 60000); // 開著過午夜也會換
+  }
+  Scene.start(); say((Scene.theme().hello || WINTER_HI) + '\n點房間裡的東西試試看。', 8);
 }
