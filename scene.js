@@ -505,7 +505,7 @@ const Scene = (() => {
     glow(355, 178, 250 * fl * (.75 + f * .25), f1, .62 * f, .8); glow(355, 170, 105 * fl, f2, .75 * f, .85);
     if (S.lamp) { glow(22, 148, 66, '#ffc878', .8); glow(56, 150, 32, '#a8c8e0', .4); }
     if (S.tree) { glow(228, 108, 82, TH.slotGlow || '#e89a78', .5, 1.1); if (!TH.slot) glow(228, 44, 24, '#ffd890', .6); }
-    glow(66, 128, 84, '#e0a070', .5); glow(-46, 74, 80, '#e8a468', .6); glow(-84, 74, 40, '#ffd9a0', .7, .7); glow(538, 84, 92, '#e8a468', .62); glow(540, 178, 74, '#e0a070', .5); glow(602, 118, 66, '#e0a070', .42); glow(324, 98, 30, '#ffc070', .4); glow(385, 98, 24, '#ffc070', .35);
+    glow(66, 128, 84, '#e0a070', .5); for (const x of [-120, -46]) { glow(x, 78, 78, '#f0b070', .72, 1.15); glow(x, 72, 30, '#ffe2ae', .7); } glow(-83, 128, 74, '#f0b070', .5, 1.1); glow(538, 84, 92, '#e8a468', .62); glow(540, 178, 74, '#e0a070', .5); glow(602, 118, 66, '#e0a070', .42); glow(324, 98, 30, '#ffc070', .4); glow(385, 98, 24, '#ffc070', .35);
     l.fillStyle = mix([111, 143, 192], [255, 240, 205], S.day); l.globalAlpha = .28 + S.day * (S.weather === 2 ? .3 : .08); l.beginPath(); l.moveTo(130, 114); l.lineTo(196, 114); l.lineTo(232, 290); l.lineTo(120, 290); l.fill(); l.globalAlpha = 1;
     if (S.door > 0) { // 門外的光斜照進地板
       const lw = leafW() + 2; l.fillStyle = mix([120, 150, 200], [255, 240, 205], S.day); l.globalAlpha = S.door * (.38 + S.day * .1); l.beginPath(); l.moveTo(DOOR.x + lw, 168); l.lineTo(-59, 168); l.lineTo(-22, 256); l.lineTo(-116 + lw, 256); l.fill(); l.globalAlpha = 1; l.fillStyle = '#fff'; l.fillRect(DOOR.x + lw, DOOR.y, DOOR.w - lw, DOOR.h);
@@ -516,7 +516,13 @@ const Scene = (() => {
   function emissive() {
     const t = S.t; for (const [cx, i] of [[322, 0], [330, 1], [384, 2]]) { const k = still ? 0 : Math.round(Math.sin(t * 7 + i * 2)); const y = 93 + ((cx - 81) % 3); R(g, cx, y, 2, 4, '#ffb545'); R(g, cx, y + 1 - (k > 0 ? 2 : 0), 1, 3, '#fff0b0'); }
     if (S.lamp) { R(g, 17, 143, 11, 1, '#fff0b0'); }
-    for (const x of [-49, 536]) { R(g, x - 2, 58, 9, 2, '#3a1f1f'); R(g, x - 1, 60, 7, 9, '#e9a34f'); R(g, x + 1, 62, 3, 5, '#fff3c4'); R(g, x - 2, 69, 9, 2, '#3a1f1f'); }
+    for (const x of [-120, -46]) { // 門口左右一對壁燈
+      g.globalAlpha = .1 * (1 - S.day * .5); disc(g, x, 72, 15, 15, '#ffcf80'); disc(g, x, 72, 10, 10, '#ffcf80'); g.globalAlpha = 1;
+      R(g, x, 58, 1, 3, '#2b1420'); R(g, x - 2, 61, 5, 1, '#2b1420'); R(g, x - 3, 62, 7, 1, '#6a4a3a'); R(g, x - 4, 63, 9, 2, '#2b1420');
+      R(g, x - 4, 65, 9, 13, '#2b1420'); R(g, x - 3, 65, 7, 12, '#f2ad52'); R(g, x - 2, 66, 5, 10, '#ffd07a'); R(g, x - 1, 68, 3, 7, '#fff3c4'); R(g, x, 67 - (still || Math.sin(t * 5 + x) > 0 ? 0 : 1), 1, 2, '#fff3c4');
+      R(g, x - 3, 78, 7, 1, '#6a4a3a'); R(g, x - 1, 79, 3, 2, '#2b1420');
+    }
+    for (const x of [536]) { R(g, x - 2, 58, 9, 2, '#3a1f1f'); R(g, x - 1, 60, 7, 9, '#e9a34f'); R(g, x + 1, 62, 3, 5, '#fff3c4'); R(g, x - 2, 69, 9, 2, '#3a1f1f'); }
     R(g, 60, 113, 5, 7, '#ffc266'); R(g, 61, 115 + (still || Math.sin(t * 5) > 0 ? 0 : 1), 3, 4, '#fff3c4'); drawString(true); g.save(); // 樹靠牆後，人會從前面走過，燈泡要讓開人的位置
     const P = S.p; if (P.pose !== 'read' && P.pose !== 'sleep' && P.pose !== 'work' && Math.abs(P.x - 228) < 55) { g.beginPath(); g.rect(-PAD, -TOP, CW, H); g.rect(Math.round(P.x) - 14, Math.round(P.y) - 58, 28, 58); g.clip('evenodd'); }
     at(g, 'tree', () => { drawBulbs(); if (S.tree && !TH.slot) { R(g, 430, 70, 5, 11, '#ffe08a'); R(g, 426, 74, 13, 3, '#ffe08a'); R(g, 431, 73, 3, 3, '#fff'); } }); g.restore();
