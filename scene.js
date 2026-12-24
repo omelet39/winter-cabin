@@ -2,7 +2,7 @@
 const Scene = (() => {
   const CW = 880, H = 334, PAD = 187, TOP = 26, XR = CW - PAD, BOT = H - TOP, LANE = 208;
   // 各組家具相對原始繪製座標的位移：要搬家具改這裡，app.js 的熱區也要跟著改
-  const AT = { desk: [-86, 0], win: [26, 0], cattree: [-234, -34], shelf: [80, 0], fire: [80, 0], chair: [54, 14], table: [156, 14], gram: [92, 0], tree: [-204, 0], jars: [17, 0], ski: [22, 0] };
+  const AT = { desk: [-86, 0], win: [26, 0], cattree: [-234, -34], shelf: [80, 0], fire: [80, 0], chair: [54, 14], table: [156, 14], gram: [92, 0], tree: [-204, -32], jars: [17, 0], ski: [22, 0] };
   const at = (c, k, fn) => { c.save(); c.translate(...AT[k]); fn(); c.restore(); };
   const cv = document.getElementById('scene'), g = cv.getContext('2d');
   cv.width = CW; cv.height = H; g.imageSmoothingEnabled = false; g.translate(PAD, TOP);
@@ -282,10 +282,10 @@ const Scene = (() => {
     for (const [x, y, q] of [[30, 48, '#d2483f'], [46, 66, '#e9c27c'], [24, 78, '#7ab8ba'], [44, 98, '#d2483f'], [18, 112, '#e9c27c'], [56, 118, '#d2483f'], [34, 120, '#7ab8ba']]) { R(c, x, y, 5, 5, q); R(c, x + 1, y + 1, 1, 1, '#fff'); R(c, x + 2, y - 1, 1, 1, '#f0dcc0'); }
     R(c, 36, 4, 5, 11, '#ffd36a'); R(c, 32, 8, 13, 3, '#ffd36a'); R(c, 34, 6, 9, 7, '#ffd36a'); R(c, 37, 7, 3, 3, '#fff6cf');
   })();
-  const [slotC, sl] = mk(80, 150); // 主題的角落擺設，底部中心在 (40, 140)
-  const bakeSlot = () => { sl.clearRect(0, 0, 80, 150); if (!TH.slot) return; const [t1, c1] = mk(80, 150); c1.translate(40, 140); TH.slot(c1); const [t2, c2] = mk(80, 150); c2.drawImage(t1, 0, 0); c2.globalCompositeOperation = 'source-in'; c2.fillStyle = '#2b1420'; c2.fillRect(0, 0, 80, 150); for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) sl.drawImage(t2, x, y); sl.drawImage(t1, 0, 0); };
+  const [slotC, sl] = mk(108, 150); // 主題的角落擺設，底部中心在 (54, 140)
+  const bakeSlot = () => { sl.clearRect(0, 0, 108, 150); if (!TH.slot) return; const [t1, c1] = mk(108, 150); c1.translate(54, 140); TH.slot(c1); const [t2, c2] = mk(108, 150); c2.drawImage(t1, 0, 0); c2.globalCompositeOperation = 'source-in'; c2.fillStyle = '#2b1420'; c2.fillRect(0, 0, 108, 150); for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) sl.drawImage(t2, x, y); sl.drawImage(t1, 0, 0); };
   const extra = [[38, 34], [31, 60], [45, 52], [26, 90], [50, 84], [36, 74], [20, 122], [48, 112], [30, 104], [58, 126], [40, 90], [28, 68], [52, 100], [14, 126], [44, 124], [36, 110]];
-  function drawTree() { if (TH.slot) { g.drawImage(slotC, 392, 70); return; } disc(g, 432, 211, 34, 5, 'rgba(30,12,20,.38)'); g.drawImage(treeC, 394, 66); extra.slice(0, S.total).forEach(([x, y], i) => { const c = ['#f3c4ea', '#ffd36a', '#8fd6ef', '#ff8a6a'][i % 4]; R(g, 394 + x, 66 + y, 4, 4, c); R(g, 395 + x, 67 + y, 1, 1, '#fff'); R(g, 395 + x, 65 + y, 1, 1, '#f0dcc0'); });
+  function drawTree() { if (TH.slot) { g.drawImage(slotC, 378, 70); return; } disc(g, 432, 211, 34, 5, 'rgba(30,12,20,.38)'); g.drawImage(treeC, 394, 66); extra.slice(0, S.total).forEach(([x, y], i) => { const c = ['#f3c4ea', '#ffd36a', '#8fd6ef', '#ff8a6a'][i % 4]; R(g, 394 + x, 66 + y, 4, 4, c); R(g, 395 + x, 67 + y, 1, 1, '#fff'); R(g, 395 + x, 65 + y, 1, 1, '#f0dcc0'); });
     for (const [x, y, w, h, c, r] of [[398, 197, 17, 14, '#b8453f', '#f0dcc0'], [437, 194, 20, 17, '#35616b', '#ffd36a'], [417, 203, 12, 9, '#e9c27c', '#b8453f']]) { R(g, x, y, w, h, c); R(g, x, y, w, 2, 'rgba(255,240,210,.3)'); R(g, x + w / 2 - 1, y, 3, h, r); R(g, x, y + h / 2 - 1, w, 2, r); R(g, x + w / 2 - 3, y - 2, 3, 2, r); R(g, x + w / 2 + 1, y - 2, 3, 2, r); R(g, x, y + h - 1, w, 1, '#3a1f1f'); } }
   function drawBulbs() { const cs = ['#ff6a55', '#ffd36a', '#7fe0ff', '#9df08a']; if (!S.tree) return; if (TH.slot) { g.save(); g.translate(432, 210); TH.emit?.(g, S.t); g.restore(); return; } bulbs.forEach(([x, y, c], i) => { if (still || Math.sin(S.t * 2.2 + i * 1.7) > -.55) R(g, 394 + x, 66 + y, 2, 2, cs[c]); });
   }
@@ -504,7 +504,7 @@ const Scene = (() => {
     l.globalCompositeOperation = 'source-over'; l.fillStyle = mix(TH.amb || [107, 98, 144], TH.ambD || [228, 214, 202], S.day); l.fillRect(-PAD, -TOP, CW, H); l.globalCompositeOperation = 'lighter';
     glow(355, 178, 250 * fl * (.75 + f * .25), f1, .62 * f, .8); glow(355, 170, 105 * fl, f2, .75 * f, .85);
     if (S.lamp) { glow(22, 148, 66, '#ffc878', .8); glow(56, 150, 32, '#a8c8e0', .4); }
-    if (S.tree) { glow(228, 140, 82, TH.slotGlow || '#e89a78', .5, 1.1); if (!TH.slot) glow(228, 76, 24, '#ffd890', .6); }
+    if (S.tree) { glow(228, 108, 82, TH.slotGlow || '#e89a78', .5, 1.1); if (!TH.slot) glow(228, 44, 24, '#ffd890', .6); }
     glow(66, 128, 84, '#e0a070', .5); glow(-46, 74, 80, '#e8a468', .6); glow(-84, 74, 40, '#ffd9a0', .7, .7); glow(538, 84, 92, '#e8a468', .62); glow(540, 178, 74, '#e0a070', .5); glow(602, 118, 66, '#e0a070', .42); glow(324, 98, 30, '#ffc070', .4); glow(385, 98, 24, '#ffc070', .35);
     l.fillStyle = mix([111, 143, 192], [255, 240, 205], S.day); l.globalAlpha = .28 + S.day * (S.weather === 2 ? .3 : .08); l.beginPath(); l.moveTo(130, 114); l.lineTo(196, 114); l.lineTo(232, 290); l.lineTo(120, 290); l.fill(); l.globalAlpha = 1;
     if (S.door > 0) { // 門外的光斜照進地板
@@ -517,13 +517,15 @@ const Scene = (() => {
     const t = S.t; for (const [cx, i] of [[322, 0], [330, 1], [384, 2]]) { const k = still ? 0 : Math.round(Math.sin(t * 7 + i * 2)); const y = 93 + ((cx - 81) % 3); R(g, cx, y, 2, 4, '#ffb545'); R(g, cx, y + 1 - (k > 0 ? 2 : 0), 1, 3, '#fff0b0'); }
     if (S.lamp) { R(g, 17, 143, 11, 1, '#fff0b0'); }
     for (const x of [-49, 536]) { R(g, x - 2, 58, 9, 2, '#3a1f1f'); R(g, x - 1, 60, 7, 9, '#e9a34f'); R(g, x + 1, 62, 3, 5, '#fff3c4'); R(g, x - 2, 69, 9, 2, '#3a1f1f'); }
-    R(g, 60, 113, 5, 7, '#ffc266'); R(g, 61, 115 + (still || Math.sin(t * 5) > 0 ? 0 : 1), 3, 4, '#fff3c4'); drawString(true); at(g, 'tree', () => { drawBulbs(); if (S.tree && !TH.slot) { R(g, 430, 70, 5, 11, '#ffe08a'); R(g, 426, 74, 13, 3, '#ffe08a'); R(g, 431, 73, 3, 3, '#fff'); } });
+    R(g, 60, 113, 5, 7, '#ffc266'); R(g, 61, 115 + (still || Math.sin(t * 5) > 0 ? 0 : 1), 3, 4, '#fff3c4'); drawString(true); g.save(); // 樹靠牆後，人會從前面走過，燈泡要讓開人的位置
+    const P = S.p; if (P.pose !== 'read' && P.pose !== 'sleep' && P.pose !== 'work' && Math.abs(P.x - 228) < 55) { g.beginPath(); g.rect(-PAD, -TOP, CW, H); g.rect(Math.round(P.x) - 14, Math.round(P.y) - 58, 28, 58); g.clip('evenodd'); }
+    at(g, 'tree', () => { drawBulbs(); if (S.tree && !TH.slot) { R(g, 430, 70, 5, 11, '#ffe08a'); R(g, 426, 74, 13, 3, '#ffe08a'); R(g, 431, 73, 3, 3, '#fff'); } }); g.restore();
   }
 
   function render() {
     g.drawImage(bg, -PAD, -TOP); drawWindow(); drawDoor(); wires(); drawClock(); at(g, 'fire', () => { drawFlame(); drawWood(); }); at(g, 'gram', () => { drawBoard(); drawGram(); }); at(g, 'shelf', drawBooks); at(g, 'jars', drawStars); drawCalendar();
     const p = S.p, q = [];
-    q.push([200, () => at(g, 'desk', drawSeat)], [213, () => at(g, 'tree', drawTree)], [234, () => { drawBed(); if (p.pose === 'sleep') drawPerson(); }], [214, () => at(g, 'cattree', drawCatTree)], [cat.at === 'desk' || cat.jump && cat.jump.at === 'desk' ? 199 : cat.at === 'bed' || cat.jump && cat.jump.at === 'bed' ? 235 : cat.at !== 'floor' || cat.jump ? 215 : Math.max(cat.y, 214.5), drawCat], [255, () => at(g, 'table', drawTable)], [254, () => at(g, 'chair', () => { drawChairBack(); if (p.pose === 'read') drawPerson(); drawChairFront(); })]);
+    q.push([200, () => at(g, 'desk', drawSeat)], [181, () => at(g, 'tree', drawTree)], [234, () => { drawBed(); if (p.pose === 'sleep') drawPerson(); }], [214, () => at(g, 'cattree', drawCatTree)], [cat.at === 'desk' || cat.jump && cat.jump.at === 'desk' ? 199 : cat.at === 'bed' || cat.jump && cat.jump.at === 'bed' ? 235 : cat.at !== 'floor' || cat.jump ? 215 : Math.max(cat.y, 214.5), drawCat], [255, () => at(g, 'table', drawTable)], [254, () => at(g, 'chair', () => { drawChairBack(); if (p.pose === 'read') drawPerson(); drawChairFront(); })]);
     if (p.pose === 'work') q.push([201, () => at(g, 'desk', drawPerson)]); else if (p.pose !== 'sleep' && p.pose !== 'read') q.push([p.y, drawPerson]);
     q.sort((a, c) => a[0] - c[0]).forEach(e => e[1]()); light(); emissive(); drawDraft();
   }
