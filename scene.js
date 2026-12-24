@@ -1,8 +1,8 @@
 // 小木屋場景：480x270 的像素畫布。座標都是世界像素。
 const Scene = (() => {
-  const W = 480, H = 270, LANE = 208;
+  const W = 480, H = 270, LANE = 208, PAD = 140, CW = W + PAD * 2; // 房間主體 480 寬，左右各延伸 PAD 給寬螢幕
   const cv = document.getElementById('scene'), g = cv.getContext('2d');
-  cv.width = W; cv.height = H; g.imageSmoothingEnabled = false;
+  cv.width = CW; cv.height = H; g.imageSmoothingEnabled = false; g.translate(PAD, 0);
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; return [c, x]; };
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let seed = 7;
@@ -17,30 +17,30 @@ const Scene = (() => {
   const disc = (c, cx, cy, rx, ry, col) => { for (let y = -ry; y <= ry; y++) { const w = Math.round(rx * Math.sqrt(1 - (y * y) / ((ry + .5) ** 2))); R(c, cx - w, cy + y, w * 2 + 1, 1, col); } };
 
   /* ---------- 靜態背景 ---------- */
-  const [bg, b] = mk(W, H);
+  const [bg, b] = mk(CW, H); b.translate(PAD, 0);
   const WIN = { x: 104, y: 48, w: 66, h: 66 };
   function bakeRoom() {
     // 原木牆
     for (let y = 0, i = 0; y < 168; y += 14, i++) {
-      R(b, 0, y, W, 14, '#8a5338'); R(b, 0, y, W, 2, '#a86a45'); R(b, 0, y + 2, W, 2, '#98603f');
-      R(b, 0, y + 10, W, 2, '#74432f'); R(b, 0, y + 12, W, 2, '#4a2824');
-      for (let k = 0; k < 14; k++) { const x = rnd() * W; R(b, x, y + 4 + rnd() * 5, 8 + rnd() * 26, 1, rnd() > .5 ? '#7d4a33' : '#98603f'); }
-      for (let k = 0; k < 2; k++) { const x = rnd() * W; R(b, x, y + 5, 5, 3, '#6a3b2b'); R(b, x + 1, y + 6, 3, 1, '#4a2824'); }
-      const jx = (i * 137) % W; R(b, jx, y + 1, 1, 11, '#4a2824');
+      R(b, -PAD, y, CW, 14, '#8a5338'); R(b, -PAD, y, CW, 2, '#a86a45'); R(b, -PAD, y + 2, CW, 2, '#98603f');
+      R(b, -PAD, y + 10, CW, 2, '#74432f'); R(b, -PAD, y + 12, CW, 2, '#4a2824');
+      for (let k = 0; k < 14; k++) { const x = rnd() * CW - PAD; R(b, x, y + 4 + rnd() * 5, 8 + rnd() * 26, 1, rnd() > .5 ? '#7d4a33' : '#98603f'); }
+      for (let k = 0; k < 2; k++) { const x = rnd() * CW - PAD; R(b, x, y + 5, 5, 3, '#6a3b2b'); R(b, x + 1, y + 6, 3, 1, '#4a2824'); }
+      const jx = (i * 137) % CW - PAD; R(b, jx, y + 1, 1, 11, '#4a2824');
     }
     // 地板
-    R(b, 0, 168, W, 102, '#7a4632');
+    R(b, -PAD, 168, CW, 102, '#7a4632');
     let y = 168; for (let i = 0; y < H; i++) {
       const h = 7 + i * 2;
-      R(b, 0, y, W, h, ['#80492f', '#754230', '#7c4731'][i % 3]); R(b, 0, y, W, 1, '#93593b'); R(b, 0, y + h - 1, W, 1, '#54302a');
-      for (let k = 0; k < 6; k++) { const x = (k * 97 + i * 53) % W; R(b, x, y, 1, h, '#54302a'); R(b, x + 3, y + 2, 1, 1, '#4a2824'); }
-      for (let k = 0; k < 16; k++) R(b, rnd() * W, y + 2 + rnd() * (h - 4), 6 + rnd() * 22, 1, '#8b5239');
+      R(b, -PAD, y, CW, h, ['#80492f', '#754230', '#7c4731'][i % 3]); R(b, -PAD, y, CW, 1, '#93593b'); R(b, -PAD, y + h - 1, CW, 1, '#54302a');
+      for (let k = 0; k < 9; k++) { const x = (k * 97 + i * 53) % CW - PAD; R(b, x, y, 1, h, '#54302a'); R(b, x + 3, y + 2, 1, 1, '#4a2824'); }
+      for (let k = 0; k < 16; k++) R(b, rnd() * CW - PAD, y + 2 + rnd() * (h - 4), 6 + rnd() * 22, 1, '#8b5239');
       y += h;
     }
-    R(b, 0, 162, W, 6, '#5e3428'); R(b, 0, 162, W, 1, '#93593b'); R(b, 0, 168, W, 3, '#4a2a26');
+    R(b, -PAD, 162, CW, 6, '#5e3428'); R(b, -PAD, 162, CW, 1, '#93593b'); R(b, -PAD, 168, CW, 3, '#4a2a26');
     // 屋樑
-    R(b, 0, 0, W, 20, '#4f2c25'); R(b, 0, 16, W, 2, '#6e4030'); R(b, 0, 20, W, 3, '#3a1f1f');
-    for (const x of [96, 222, 334, 470]) { R(b, x - 5, 0, 10, 168, '#63382a'); R(b, x - 5, 0, 2, 168, '#85503a'); R(b, x + 3, 0, 2, 168, '#442521'); R(b, x - 8, 20, 16, 6, '#63382a'); R(b, x - 8, 25, 16, 1, '#3a1f1f'); }
+    R(b, -PAD, 0, CW, 20, '#4f2c25'); R(b, -PAD, 16, CW, 2, '#6e4030'); R(b, -PAD, 20, CW, 3, '#3a1f1f');
+    for (const x of [-128, -4, 96, 222, 334, 470, 604]) { R(b, x - 5, 0, 10, 168, '#63382a'); R(b, x - 5, 0, 2, 168, '#85503a'); R(b, x + 3, 0, 2, 168, '#442521'); R(b, x - 8, 20, 16, 6, '#63382a'); R(b, x - 8, 25, 16, 1, '#3a1f1f'); }
   }
   function bakeWindow() {
     const { x, y, w, h } = WIN;
@@ -126,7 +126,26 @@ const Scene = (() => {
     disc(b, 276, 232, 66, 17, '#5b1f2b'); disc(b, 276, 231, 65, 16, '#a63d3d'); disc(b, 276, 231, 58, 13, '#ecd3a8'); disc(b, 276, 231, 55, 12, '#35616b'); disc(b, 276, 231, 42, 9, '#ecd3a8'); disc(b, 276, 231, 39, 8, '#a63d3d'); disc(b, 276, 231, 20, 4, '#e09a55');
     for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283; R(b, 275 + Math.cos(a) * 48, 230 + Math.sin(a) * 10.5, 3, 2, '#f0dcc0'); }
   }
-  bakeRoom(); bakeWindow(); bakeBed(); bakeShelf(); bakeFire(); bakeRight(); bakeRug(); bakeDesk();
+  function bakeSides() {
+    // 左：木門、花圈、壁燈、外套
+    R(b, -114, 54, 62, 114, '#4a2824'); R(b, -112, 56, 58, 112, '#c58a59'); R(b, -107, 61, 48, 107, '#4a2824');
+    for (let i = 0; i < 4; i++) { R(b, -106 + i * 12, 62, 11, 105, ['#8f4a3a', '#9c5340'][i % 2]); R(b, -106 + i * 12, 62, 1, 105, '#b96a4e'); }
+    R(b, -106, 72, 46, 4, '#5e3428'); R(b, -106, 150, 46, 4, '#5e3428'); R(b, -66, 118, 4, 4, '#ffd36a'); R(b, -66, 122, 4, 1, '#8a5a2a');
+    for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; R(b, -85 + Math.cos(a) * 11, 97 + Math.sin(a) * 11, 5, 4, ['#3f7a58', '#2d5a4a', '#56976a'][i % 3]); } for (const [x, y] of [[-93, 91], [-74, 95], [-90, 106], [-77, 105]]) R(b, x, y, 3, 3, '#d2483f'); R(b, -87, 106, 9, 3, '#d2483f'); R(b, -88, 109, 3, 5, '#a83339'); R(b, -80, 109, 3, 5, '#a83339');
+    R(b, -118, 170, 70, 9, '#5b1f2b'); R(b, -117, 171, 68, 7, '#a63d3d'); for (let i = 0; i < 9; i++) R(b, -113 + i * 7, 174, 4, 1, '#ecd3a8');
+    R(b, -46, 84, 36, 4, '#c58a59'); R(b, -46, 88, 36, 1, '#4a2824');
+    R(b, -42, 90, 15, 5, '#4d7f94'); R(b, -44, 94, 19, 34, '#3f6f77'); R(b, -44, 94, 2, 34, '#58939a'); R(b, -35, 94, 1, 34, '#2c5a63'); for (const y of [100, 108, 116]) R(b, -33, y, 2, 2, '#e9c27c');
+    R(b, -21, 90, 6, 30, '#b8453f'); for (const y of [96, 104, 112]) R(b, -21, y, 6, 3, '#f0dcc0');
+    for (const x of [-42, -30]) { R(b, x, 160, 6, 12, '#6a3b2b'); R(b, x, 169, 10, 4, '#4a2824'); R(b, x, 158, 6, 3, '#f0dcc0'); }
+    // 右：罐子層架、木柴箱、滑雪板
+    R(b, 490, 92, 62, 4, '#c58a59'); R(b, 490, 96, 62, 1, '#4a2824'); R(b, 496, 97, 3, 5, '#4a2824'); R(b, 543, 97, 3, 5, '#4a2824');
+    [['#d9763f', 14], ['#e9c27c', 11], ['#b8453f', 15], ['#5f9358', 12]].forEach(([c, h], i) => { const x = 495 + i * 14; R(b, x, 92 - h, 10, h, c); R(b, x + 1, 92 - h, 2, h, 'rgba(255,245,220,.4)'); R(b, x - 1, 90 - h, 12, 3, '#f0dcc0'); });
+    R(b, 492, 154, 58, 36, '#4a2824'); for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) { const x = 496 + i * 8 + (r % 2) * 3, y = 146 + r * 7; R(b, x, y, 8, 8, '#5e3428'); R(b, x + 1, y, 6, 7, '#d29a66'); R(b, x + 3, y + 2, 2, 2, '#a86a45'); }
+    for (const y of [166, 178]) { R(b, 491, y, 60, 10, '#96603f'); R(b, 491, y, 60, 1, '#c58a59'); } R(b, 491, 164, 4, 27, '#7a4632'); R(b, 547, 164, 4, 27, '#7a4632'); R(b, 490, 191, 62, 3, 'rgba(30,12,20,.4)');
+    for (const [x, c, d] of [[566, '#c8443f', '#f0dcc0'], [577, '#c8443f', '#f0dcc0']]) { R(b, x, 66, 6, 122, c); R(b, x + 1, 62, 4, 4, c); R(b, x, 66, 1, 122, '#e4705f'); R(b, x, 84, 6, 4, d); R(b, x, 92, 6, 2, d); R(b, x + 1, 128, 4, 10, '#39445c'); }
+    line(b, 588, 88, 594, 188, '#a9b4c4', 1); disc(b, 594, 182, 4, 1, '#39445c'); R(b, 586, 82, 3, 9, '#39445c'); R(b, 562, 188, 36, 3, 'rgba(30,12,20,.4)');
+  }
+  bakeRoom(); bakeSides(); bakeWindow(); bakeBed(); bakeShelf(); bakeFire(); bakeRight(); bakeRug(); bakeDesk();
 
   /* ---------- 窗外 ---------- */
   const [far, fc] = mk(WIN.w, WIN.h);
@@ -186,8 +205,8 @@ const Scene = (() => {
   function drawTree() { g.drawImage(treeC, 394, 66);
     for (const [x, y, w, h, c, r] of [[398, 197, 17, 14, '#b8453f', '#f0dcc0'], [446, 194, 20, 17, '#35616b', '#ffd36a'], [417, 203, 12, 9, '#e9c27c', '#b8453f']]) { R(g, x, y, w, h, c); R(g, x, y, w, 2, 'rgba(255,240,210,.3)'); R(g, x + w / 2 - 1, y, 3, h, r); R(g, x, y + h / 2 - 1, w, 2, r); R(g, x + w / 2 - 3, y - 2, 3, 2, r); R(g, x + w / 2 + 1, y - 2, 3, 2, r); R(g, x, y + h - 1, w, 1, '#3a1f1f'); } }
   function drawBulbs() { const cs = ['#ff6a55', '#ffd36a', '#7fe0ff', '#9df08a']; if (!S.tree) return; bulbs.forEach(([x, y, c], i) => { if (still || Math.sin(S.t * 2.2 + i * 1.7) > -.55) R(g, 394 + x, 66 + y, 2, 2, cs[c]); });
-    for (let i = 0; i < 40; i++) { const x = 6 + i * 12, y = 25 + Math.sin((i % 10) / 10 * 3.14) * 9; if (x > 236 && x < 312) continue; R(g, x, y, 2, 3, Math.sin(S.t * 1.6 + i * 2.1) > -.6 || still ? cs[i % 4] : '#6a4a3a'); } }
-  function wires() { for (let x = 0; x < W; x++) { if (x > 238 && x < 312) continue; const y = 23 + Math.sin(((x - 6) / 120 % 1) * 3.14) * 9; R(g, x, y, 1, 1, '#2a1a1c'); } }
+    for (let i = -12; i < 51; i++) { const x = 6 + i * 12, y = 25 + Math.sin(((i + 20) % 10) / 10 * 3.14) * 9; if (x > 236 && x < 312) continue; R(g, x, y, 2, 3, Math.sin(S.t * 1.6 + i * 2.1) > -.6 || still ? cs[(i + 20) % 4] : '#6a4a3a'); } }
+  function wires() { for (let x = -PAD; x < W + PAD; x++) { if (x > 238 && x < 312) continue; const y = 23 + Math.sin(((x + 1194) / 120 % 1) * 3.14) * 9; R(g, x, y, 1, 1, '#2a1a1c'); } }
   const box = (x, y, w, h, c, hi) => { R(g, x + 1, y - 1, w - 2, h + 2, '#2b1420'); R(g, x - 1, y + 1, w + 2, h - 2, '#2b1420'); R(g, x, y, w, h, '#2b1420'); R(g, x + 1, y, w - 2, h, c); R(g, x, y + 1, w, h - 2, c); R(g, x + 1, y, w - 2, 2, hi); };
   function drawChairBack() { const x = 202, y = 240; // 扶手椅（面向爐火），後半
     R(g, x - 4, y - 2, 52, 4, 'rgba(30,12,20,.4)'); R(g, x + 2, y - 5, 4, 6, '#4a2824'); R(g, x + 36, y - 5, 4, 6, '#4a2824');
@@ -264,27 +283,28 @@ const Scene = (() => {
   }
 
   /* ---------- 光 ---------- */
-  const [lc, l] = mk(W, H);
+  const [lc, l] = mk(CW, H); l.translate(PAD, 0);
   function glow(x, y, rad, col, a, sq = 1) { l.fillStyle = col; const n = 20; for (let i = 0; i < n; i++) { l.globalAlpha = a / n * 1.5; l.beginPath(); const r = rad * (1 - i / n) ** 1.1; l.ellipse(x, y, r, r * sq, 0, 0, 7); l.fill(); } l.globalAlpha = 1; }
   function light() {
     const t = S.t, fl = still ? 1 : 1 + Math.sin(t * 11) * .02 + Math.sin(t * 6.3) * .03; const f = (.5 + S.fire * .5) * S.glow;
-    l.globalCompositeOperation = 'source-over'; l.fillStyle = '#6b6290'; l.fillRect(0, 0, W, H); l.globalCompositeOperation = 'lighter';
+    l.globalCompositeOperation = 'source-over'; l.fillStyle = '#6b6290'; l.fillRect(-PAD, 0, CW, H); l.globalCompositeOperation = 'lighter';
     glow(275, 172, 215 * fl * (.75 + f * .25), '#ff9a4a', .62 * f, .8); glow(275, 168, 95 * fl, '#ffb868', .75 * f, .85);
     if (S.lamp) { glow(108, 136, 66, '#ffc878', .8); glow(136, 140, 30, '#a8c8e0', .4); }
     if (S.tree) { glow(432, 140, 78, '#e89a78', .5, 1.1); glow(432, 76, 24, '#ffd890', .6); }
-    glow(66, 128, 84, '#e0a070', .5); glow(244, 98, 30, '#ffc070', .4); glow(305, 98, 24, '#ffc070', .35);
+    glow(66, 128, 84, '#e0a070', .5); glow(-46, 74, 80, '#e8a468', .6); glow(521, 80, 70, '#e8a468', .45); glow(244, 98, 30, '#ffc070', .4); glow(305, 98, 24, '#ffc070', .35);
     l.fillStyle = '#6f8fc0'; l.globalAlpha = .28; l.beginPath(); l.moveTo(104, 114); l.lineTo(170, 114); l.lineTo(200, 262); l.lineTo(96, 262); l.fill(); l.globalAlpha = 1;
     l.fillStyle = '#fff'; l.fillRect(WIN.x, WIN.y, WIN.w, WIN.h); l.fillRect(FP.ox + 2, FP.oy + 8, FP.ow - 4, FP.oh - 6);
-    g.globalCompositeOperation = 'multiply'; g.drawImage(lc, 0, 0); g.globalCompositeOperation = 'source-over';
+    g.globalCompositeOperation = 'multiply'; g.drawImage(lc, -PAD, 0); g.globalCompositeOperation = 'source-over';
   }
   function emissive() {
     const t = S.t; for (const [cx, i] of [[242, 0], [250, 1], [304, 2]]) { const k = still ? 0 : Math.round(Math.sin(t * 7 + i * 2)); const y = 93 + ((cx - 1) % 3); R(g, cx, y, 2, 4, '#ffb545'); R(g, cx, y + 1 - (k > 0 ? 2 : 0), 1, 3, '#fff0b0'); }
     if (S.lamp) { R(g, 103, 131, 11, 1, '#fff0b0'); }
+    for (const x of [-49, 519]) { R(g, x - 2, 58, 9, 2, '#3a1f1f'); R(g, x - 1, 60, 7, 9, '#e9a34f'); R(g, x + 1, 62, 3, 5, '#fff3c4'); R(g, x - 2, 69, 9, 2, '#3a1f1f'); }
     R(g, 60, 113, 5, 7, '#ffc266'); R(g, 61, 115 + (still || Math.sin(t * 5) > 0 ? 0 : 1), 3, 4, '#fff3c4'); drawBulbs(); if (S.tree) { R(g, 430, 70, 5, 11, '#ffe08a'); R(g, 426, 74, 13, 3, '#ffe08a'); R(g, 431, 73, 3, 3, '#fff'); }
   }
 
   function render() {
-    g.drawImage(bg, 0, 0); drawWindow(); drawFlame(); wires(); drawClock(); drawBoard(); drawGram(); drawWood();
+    g.drawImage(bg, -PAD, 0); drawWindow(); drawFlame(); wires(); drawClock(); drawBoard(); drawGram(); drawWood();
     const p = S.p, q = [];
     if (p.pose === 'sleep') drawPerson();
     q.push([200, drawSeat], [213, drawTree], [236, drawCat], [239, drawTable], [240, () => { drawChairBack(); if (p.pose === 'read') drawPerson(); drawChairFront(); }]);
@@ -308,5 +328,5 @@ const Scene = (() => {
   const anchor = () => { const p = S.p; return ({ sleep: [34, 126], work: [136, 150], read: [226, 182], warm: [p.x, p.y - 44] })[p.pose] || [p.x, p.y - 48]; };
   let last = 0; const hooks = [];
   function frame(now) { requestAnimationFrame(frame); if (now - last < 48) return; const dt = Math.min(.2, (now - last) / 1000); last = now; step(dt); render(); hooks.forEach(f => f(dt)); }
-  return { S, setLook, W, H, LANE, go, anchor, onFrame: f => hooks.push(f), start: () => requestAnimationFrame(frame) };
+  return { S, setLook, PAD, CW, W, H, LANE, go, anchor, onFrame: f => hooks.push(f), start: () => requestAnimationFrame(frame) };
 })();

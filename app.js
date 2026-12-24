@@ -32,30 +32,33 @@
     ['board', '備忘板：寫便條', 344, 48, 52, 44, () => { openDock(); $('draft').focus({ preventScroll: innerWidth > 899 }); visit(370, 204, 'reach', () => { const n = notes.filter(x => !x.done).length; say(n ? `板子上還有 ${n} 張便條。` : '板子是空的，真清爽。'); }); }],
     ['tree', '聖誕樹：燈飾', 400, 66, 64, 146, () => visit(394, 216, 'stand', () => { S.p.dir = 1; S.tree = !S.tree; save('tree', S.tree); Sound.fx('click'); say(S.tree ? '燈亮了，冬夜快樂。' : '先讓樹休息一下。'); })]
   ];
-  for (const [id, name, x, y, w, h, fn] of items) { const b = document.createElement('button'), s = document.createElement('span'); b.id = 'spot-' + id; s.textContent = name; b.append(s); b.style.cssText = `left:${x / 4.8}%;top:${y / 2.7}%;width:${w / 4.8}%;height:${h / 2.7}%`; if (x > 390) s.style.cssText = 'left:auto;right:0;transform:none'; if (x < 20) s.style.cssText = 'left:0;transform:none'; if (id === 'tree') s.style.bottom = '80%'; b.onclick = e => { e.stopPropagation(); if (!drag.moved) { pan = 0; b.classList.add('hit'); fn(); } }; b.onpointerleave = b.onblur = () => b.classList.remove('hit'); $('spots').append(b); }
+  for (const [id, name, x, y, w, h, fn] of items) { const b = document.createElement('button'), s = document.createElement('span'); b.id = 'spot-' + id; s.textContent = name; b.append(s); b.style.cssText = `left:${(x + Scene.PAD) / Scene.CW * 100}%;top:${y / 2.7}%;width:${w / Scene.CW * 100}%;height:${h / 2.7}%`; if (x > 390) s.style.cssText = 'left:auto;right:0;transform:none'; if (x < 20) s.style.cssText = 'left:0;transform:none'; if (id === 'tree') s.style.bottom = '80%'; b.onclick = e => { e.stopPropagation(); if (!drag.moved) { pan = 0; b.classList.add('hit'); fn(); } }; b.onpointerleave = b.onblur = () => b.classList.remove('hit'); $('spots').append(b); }
 
   /* ===== 鏡頭 ===== */
   let sc = 1, cam = null, pan = 0, drag = { on: false, moved: false };
   const stage = $('stage'), world = $('world');
-  const fit = () => { const w = stage.clientWidth, h = stage.clientHeight; sc = Math.max(w / 480, h / 270); if (innerWidth > 899 && w / h > 1.9) sc = w / 480; world.style.width = 480 * sc + 'px'; world.style.height = 270 * sc + 'px'; cam = null; };
+  const fit = () => { const w = stage.clientWidth, h = stage.clientHeight; sc = Math.max(w / Scene.CW, h / 270); world.style.width = Scene.CW * sc + 'px'; world.style.height = 270 * sc + 'px'; cam = null; };
   const ro = new ResizeObserver(fit); ro.observe(stage);
   stage.addEventListener('pointerdown', e => { drag = { on: true, moved: false, x: e.clientX, p: pan }; });
   addEventListener('pointermove', e => { if (!drag.on) return; const d = e.clientX - drag.x; if (Math.abs(d) > 8) drag.moved = true; if (drag.moved) { pan = drag.p - d / sc; } });
   addEventListener('pointerup', () => { drag.on = false; }); addEventListener('pointercancel', () => { drag.on = false; });
-  world.addEventListener('click', e => { if (drag.moved) return; const r = world.getBoundingClientRect(), x = (e.clientX - r.left) / sc, y = (e.clientY - r.top) / sc; if (y > 168) { pan = 0; Scene.go(Math.max(20, Math.min(460, x)), Scene.LANE, () => idle = 40); } });
+  world.addEventListener('click', e => { if (drag.moved) return; const r = world.getBoundingClientRect(), x = (e.clientX - r.left) / sc - Scene.PAD, y = (e.clientY - r.top) / sc; if (y > 168) { pan = 0; Scene.go(Math.max(-115, Math.min(595, x)), Scene.LANE, () => idle = 40); } });
   const keys = {};
   const typing = e => /INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName) || e.target.isContentEditable || $('set').open || $('yt').open;
   addEventListener('keydown', e => { if (typing(e)) return; if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { keys[e.key] = 1; e.preventDefault(); } if (e.key === ' ') { e.preventDefault(); $('go').click(); } });
   addEventListener('keyup', e => { delete keys[e.key]; }); addEventListener('blur', () => { delete keys.ArrowLeft; delete keys.ArrowRight; });
   Scene.onFrame(dt => {
-    if (keys.ArrowLeft || keys.ArrowRight) { const d = keys.ArrowLeft ? -1 : 1, x = Math.max(20, Math.min(460, S.p.x + d * 10)); pan = 0; Scene.go(x, Scene.LANE, () => idle = 40); }
+    if (keys.ArrowLeft || keys.ArrowRight) { const d = keys.ArrowLeft ? -1 : 1, x = Math.max(-115, Math.min(595, S.p.x + d * 10)); pan = 0; Scene.go(x, Scene.LANE, () => idle = 40); }
     if (S.glow > 1) S.glow = Math.max(1, S.glow - dt * .05);
     if (['stand', 'reach', 'drink'].includes(S.p.pose)) { idle -= dt; if (idle <= 0) seat[home](); }
     if (bubT > 0 && (bubT -= dt) <= 0) $('bubble').hidden = true;
-    const [ax, ay] = Scene.anchor(), vw = stage.clientWidth / sc, vh = stage.clientHeight / sc;
-    const mx = Math.max(0, 480 - vw), my = Math.max(0, 270 - vh); pan = Math.max(-ax - vw, Math.min(480 + vw - ax, pan));
-    const focus = vw < 330 ? (ax * .7 + 275 * .3) : ax, tx = Math.max(0, Math.min(mx, focus - vw / 2 + pan)); if (pan && !drag.on) { const raw = focus - vw / 2 + pan; pan += Math.max(0, Math.min(mx, raw)) - raw; }
-    cam = cam === null ? tx : cam + (tx - cam) * (drag.on ? 1 : Math.min(1, dt * 5)); const cy = my * .68;
+    // 鏡頭用畫布座標（含左右延伸）。寬螢幕整個房間置中；窄螢幕跟著角色走
+    const [px, ay] = Scene.anchor(), P = Scene.PAD, ax = px + P, vw = stage.clientWidth / sc, vh = stage.clientHeight / sc;
+    const my = Math.max(0, 270 - vh), wide = vw >= 480;
+    const lo = Math.max(0, wide ? P + 240 - vw / 2 : Math.min(P, ax - 60)), hi = Math.min(Scene.CW - vw, wide ? P + 240 - vw / 2 : Math.max(P + 480 - vw, ax + 60 - vw));
+    const focus = vw < 330 ? ax * .7 + (275 + P) * .3 : ax, base = Math.max(lo, Math.min(hi, focus - vw / 2));
+    const tx = Math.max(wide ? lo : 0, Math.min(wide ? hi : Scene.CW - vw, base + pan)); if (!drag.on) pan = tx - base;
+    cam = cam === null ? tx : cam + (tx - cam) * (drag.on ? 1 : Math.min(1, dt * 5)); const cy = my * .5;
     world.style.transform = `translate3d(${-Math.round(cam * sc)}px,${-Math.round(cy * sc)}px,0)`;
     const bub = $('bubble'); if (!bub.hidden) { const half = bub.offsetWidth / 2 / sc + 4, warm = S.p.pose === 'warm' && ax - 22 - half * 2 >= cam; bub.style.left = Math.max(cam + half, Math.min(cam + vw - half, warm ? ax - 22 - half : ax)) * sc + 'px'; bub.style.top = Math.max(cy + bub.offsetHeight / sc + 6, warm ? ay + 24 : ay) * sc + 'px'; }
   });
