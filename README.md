@@ -11,7 +11,7 @@ python3 -m http.server 8000
 - `scene.js`：像素場景與角色
 - `themes.js`：季節與節日主題，照日期自動切換。季節的兩版每週一輪流，節日的兩版每天輪流；網址加 `?theme=` 可以手動預覽
 - 電腦版 Chrome／Edge 的「小視窗」：把場景搬進置頂視窗（Document Picture-in-Picture），程式在 `app.js`
-- `audio.js`：即時合成的音樂與音效。手機上會把曲子算成音檔再播，切到別的 App 時才不會停（番茄鐘設定裡可以關）
+- `audio.js`：即時演奏的音樂與合成音效。手機上會把曲子算成音檔再播，切到別的 App 時才不會停（番茄鐘設定裡可以關）
 - `tube.js`：YouTube IFrame API 播放器
 - 改了任何 `.js` 或 `.css`，要把 `index.html` 裡的 `?v=` 一起換新，不然有人會拿到新網頁配舊程式而整頁壞掉
 - `app.js`：互動、番茄鐘、備忘錄、歌單捷徑
@@ -19,3 +19,5 @@ python3 -m http.server 8000
 備忘錄、歌單和設定都存在使用者自己的瀏覽器裡。
 
 字型：俐方體11號（Cubic 11），SIL Open Font License 1.1，見 `OFL.txt`。
+
+樂器取樣：FluidR3 GM（Frank Wen），CC BY 3.0，見 `samples/CREDITS.md`。

@@ -1,4 +1,4 @@
-// 所有內建音樂與環境音都即時合成（Web Audio），沒有外部音檔。
+// 內建音樂由程式即時演奏，樂器用 samples/ 裡的真實取樣（出處見 samples/CREDITS.md）；環境音與音效是 Web Audio 合成。
 const Sound = (() => {
   let ac, bus = {}, verb, trackGain, timer = 0, next = 0, bar = 0, cur = null, el, noise;
   const vol = { music: .6, fire: .5, wind: .25 }; let ambience = false, draft = 0;
@@ -10,7 +10,7 @@ const Sound = (() => {
     for (const k of ['music', 'fire', 'wind', 'fx']) { bus[k] = ac.createGain(); bus[k].gain.value = 0; bus[k].connect(comp); }
     bus.fx.gain.value = .5; bus.music.gain.value = vol.music;
     const sr = ac.sampleRate, ir = ac.createBuffer(2, sr * 2.6, sr);
-    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3; }
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < d.length; i++) { const x = i / d.length; lp += ((Math.random() * 2 - 1) - lp) * (.55 - .4 * x); d[i] = lp * 1.7 * (1 - x) ** 3; } } // 越後面高音越少，像木造房間的殘響
     verb = ac.createConvolver(); verb.buffer = ir; const vg = ac.createGain(); vg.gain.value = .5; verb.connect(vg); vg.connect(bus.music);
     noise = ac.createBuffer(1, sr * 2, sr); const nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     // 爐火：低頻呼呼聲 + 隨機劈啪
@@ -51,6 +51,31 @@ const Sound = (() => {
     kick: (t, v) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(115, t); o.frequency.exponentialRampToValueAtTime(42, t + .1); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + .28); o.connect(g); g.connect(trackGain); o.start(t); o.stop(t + .3); },
     ns: (t, d, v, hz, type = 'bandpass') => { const s = ac.createBufferSource(), q = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; q.type = type; q.frequency.value = hz; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); s.connect(q); q.connect(g); g.connect(trackGain); s.start(t, Math.random()); s.stop(t + d); }
   };
+  /* 真實樂器取樣：載入後蓋過上面的合成音；載不到（離線、file://）就維持合成音 */
+  const SMP = {}, waiting = {}, KIT = { piano: [1.75, .3], ep: [.9, .2], box: [2, .5], pad: [2.6, .5], bass: [1.3, .12], flute: [1.35, .12], pluck: [1.2, .3], harp: [1.25, .5], kalimba: [2, .4] }, WET = { bass: 0, flute: .55, pad: .6, harp: .5, box: .5, piano: .4, ep: .25, pluck: .3, kalimba: .45 }; // KIT：[音量倍率, 放開後的餘音秒數]
+  const loadKit = k => waiting[k] ||= (async () => {
+    const r = await fetch(`samples/${k}.bin?v=1`); if (!r.ok) throw 0; const buf = await r.arrayBuffer(), h = new DataView(buf).getUint32(0, true), idx = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, h))); let at = 4 + h, peak = 0;
+    const notes = await Promise.all(idx.map(async ([m, n]) => {
+      const a = await ac.decodeAudioData(buf.slice(at, at += n)), R = a.sampleRate, c = [...Array(a.numberOfChannels)].map((_, i) => a.getChannelData(i)), x = new Float32Array(a.length); for (const y of c) for (let i = 0; i < x.length; i++) x[i] += y[i] / c.length;
+      let s = 0, e = x.length, p = 0; for (const y of x) p = Math.max(p, Math.abs(y)); while (s < e && Math.abs(x[s]) < p * .02) s++; while (e > s && Math.abs(x[e - 1]) < p * .003) e--; s = Math.max(0, s - 40); peak += p / idx.length;
+      let o = x.subarray(s, e);
+      if (k === 'pad') { // 弦樂要能拉很長：中段反覆交疊接成 10 秒
+        const S0 = Math.floor(.6 * R), F = Math.floor(.7 * R), E = Math.min(o.length, Math.floor(2.9 * R)), y = new Float32Array(10 * R); y.set(o.subarray(0, E)); let w = E;
+        while (w < y.length) { const from = w - F; for (let i = 0; i < E - S0 && from + i < y.length; i++) { const q = o[S0 + i]; if (i < F) { const z = i / F * Math.PI / 2; y[from + i] = y[from + i] * Math.cos(z) + q * Math.sin(z); } else y[from + i] = q; } w = from + E - S0; } o = y;
+      }
+      const b = ac.createBuffer(1, o.length, R); b.getChannelData(0).set(o); return [m, b];
+    }));
+    SMP[k] = { notes, k: KIT[k][0] / peak };
+  })().catch(() => { delete waiting[k]; });
+  const need = tr => Promise.all((tr.use || '').split(' ').filter(k => k && !SMP[k]).map(loadKit));
+  for (const k of Object.keys(KIT)) {
+    const synth = I[k]; I[k] = (m, t, d, v) => {
+      const S = SMP[k]; if (!S) return synth(m, t, d, v); let q = S.notes[0]; for (const x of S.notes) if (Math.abs(x[0] - m) < Math.abs(q[0] - m)) q = x;
+      const s = ac.createBufferSource(), g = ac.createGain(), T = Math.max(0, t + Math.random() * .012), G = v * S.k * (.9 + Math.random() * .2), rate = 2 ** ((m - q[0]) / 12), A = k === 'pad' ? d * .3 : k === 'flute' ? .03 : .002, end = T + Math.max(A + .02, d); // 每個音的時間和力道都差一點點，才像人彈的
+      s.buffer = q[1]; s.playbackRate.value = rate; g.gain.setValueAtTime(0, T); g.gain.linearRampToValueAtTime(G, T + A); g.gain.setValueAtTime(G, end); g.gain.setTargetAtTime(0, end, KIT[k][1] / 2); s.connect(g); g.connect(trackGain); if (WET[k]) { const w = ac.createGain(); w.gain.value = WET[k]; g.connect(w); w.connect(trackGain.verb); }
+      s.start(T); s.stop(end + KIT[k][1] * 2.5);
+    };
+  }
   const lofi = (chords, bpm, scale) => (n, t) => {
     const b = 60 / bpm, c = chords[n % chords.length], sw = b * .12;
     c.slice(1).forEach((m, i) => { I.ep(m, t + i * .018, b * 3, .075); I.ep(m, t + b * 2.5 + sw + i * .012, b * 1.2, .045); }); I.bass(c[0], t, b * 1.6, .26); I.bass(c[0] + (n % 2 ? 7 : 0), t + b * 2.5 + sw, b, .18);
@@ -117,15 +142,15 @@ const Sound = (() => {
   })();
 
   const tracks = [
-    { name: '爐邊慢板', note: 'Lo-fi 節拍', bar: lofi([[41, 57, 60, 64, 67], [40, 55, 59, 62, 67], [38, 53, 57, 60, 64], [36, 52, 55, 59, 62]], 70, [72, 74, 76, 79, 81, 84]) },
-    { name: '雪夜鋼琴', note: '緩慢的琶音', bar: (n, t) => { const c = [[45, 52, 57, 60, 64], [41, 53, 57, 60, 65], [48, 55, 60, 64, 67], [43, 55, 59, 62, 67]][n % 4], b = .52; I.piano(c[0], t, 4, .13); [1, 2, 3, 4, 3, 2].forEach((k, i) => I.piano(c[k], t + i * b + Math.random() * .02, 2.2, .07 + Math.random() * .02)); if (n % 2 || Math.random() < .5) { I.piano(pick([76, 79, 81, 84, 72]), t + b * pick([0, 2, 3]), 3, .1); if (Math.random() < .5) I.piano(pick([74, 76, 79]), t + b * 5, 2.5, .075); } return b * 6; } },
-    { name: '平安夜', note: '聖誕，音樂盒', bar: (n, t) => { const e = .36, k = n % 24; let at = 0; for (const [m, d] of SILENT[k]) { if (m) I.box(m + 12, t + at * e, d * e + 1, .13); at += d; } const c = CH[SCH[k]]; [0, 1, 2, 3, 2, 1].forEach((j, i) => I.box(c[j] + 12, t + i * e, 1.2, .045)); return e * 6; } },
-    { name: '深夜電台', note: '爵士三重奏', bar: (n, t) => { const b = 60 / 84, c = [[38, 53, 57, 60, 64], [43, 53, 57, 59, 64], [36, 52, 55, 59, 62], [45, 55, 60, 61, 67]][n % 4], sw = b * .66; [0, 7, 12, 11].forEach((k, i) => I.bass(c[0] + (i ? k : 0) - (i === 3 && n % 2 ? 1 : 0), t + b * i, b * .9, .22)); const h = pick([[0], [0, 2.66], [.66, 3], [1, 2.66]]); h.forEach(x => c.slice(1).forEach((m, i) => I.ep(m, t + b * x + i * .01, b * 1.4, .06))); for (let i = 0; i < 4; i++) { I.ns(t + b * i, .12, .035, 6500, 'highpass'); if (i % 2) { I.ns(t + b * i + sw, .06, .025, 6500, 'highpass'); I.ns(t + b * i, .22, .035, 2400); } } if (n % 4 > 0) { let m = pick([72, 74, 76, 79]); for (let i = 0; i < 6; i++) if (Math.random() < .55) { m += pick([-3, -2, 2, 3, 0]); m = Math.max(69, Math.min(84, m)); const s = [69, 71, 72, 74, 76, 77, 79, 81, 83, 84]; m = s.reduce((a, x) => Math.abs(x - m) < Math.abs(a - m) ? x : a); I.piano(m, t + b * Math.floor(i / 2 + 1) + (i % 2 ? sw : 0), .9, .075); } } return b * 4; } },
-    { name: '極光', note: '無節拍長音', bar: (n, t) => { const c = [[45, 57, 64, 71], [41, 60, 64, 69], [48, 55, 64, 71], [40, 59, 62, 67]][n % 4]; c.forEach(m => I.pad(m, t, 8, .03)); for (let i = 0; i < 3; i++) if (Math.random() < .7) I.box(pick([76, 79, 83, 84, 88]), t + 1 + Math.random() * 6, 4, .035); return 8; } },
-    { name: '聖誕組曲', note: '聖誕，五首連播' }, { name: 'Jingle Bells', note: '聖誕，雪橇鈴', bar: jingle }, { name: 'We Wish You a Merry Christmas', note: '聖誕，音樂盒', bar: wish }, { name: 'Deck the Halls', note: '聖誕，鋼琴', bar: deck }, { name: 'O Christmas Tree', note: '聖誕，鋼琴', bar: tannen },
-    { name: '森林晨光', note: '森林，長笛與鳥鳴', bar: dawn }, { name: '苔蘚小徑', note: '森林，豎琴圓舞曲', bar: moss },
-    { name: '異世界酒館', note: '異世界，魯特琴舞曲', bar: tavern }, { name: '精靈之湖', note: '異世界，豎琴', bar: lake },
-    { name: '放學後的社團教室', note: '動漫，輕快', bar: club }, { name: '夏日緣廊', note: '動漫，吉他與風鈴', bar: porch }
+    { name: '爐邊慢板', use: 'ep bass piano', note: 'Lo-fi 節拍', bar: lofi([[41, 57, 60, 64, 67], [40, 55, 59, 62, 67], [38, 53, 57, 60, 64], [36, 52, 55, 59, 62]], 70, [72, 74, 76, 79, 81, 84]) },
+    { name: '雪夜鋼琴', use: 'piano', note: '緩慢的琶音', bar: (n, t) => { const c = [[45, 52, 57, 60, 64], [41, 53, 57, 60, 65], [48, 55, 60, 64, 67], [43, 55, 59, 62, 67]][n % 4], b = .52; I.piano(c[0], t, 4, .13); [1, 2, 3, 4, 3, 2].forEach((k, i) => I.piano(c[k], t + i * b + Math.random() * .02, 2.2, .07 + Math.random() * .02)); if (n % 2 || Math.random() < .5) { I.piano(pick([76, 79, 81, 84, 72]), t + b * pick([0, 2, 3]), 3, .1); if (Math.random() < .5) I.piano(pick([74, 76, 79]), t + b * 5, 2.5, .075); } return b * 6; } },
+    { name: '平安夜', use: 'box', note: '聖誕，音樂盒', bar: (n, t) => { const e = .36, k = n % 24; let at = 0; for (const [m, d] of SILENT[k]) { if (m) I.box(m + 12, t + at * e, d * e + 1, .13); at += d; } const c = CH[SCH[k]]; [0, 1, 2, 3, 2, 1].forEach((j, i) => I.box(c[j] + 12, t + i * e, 1.2, .045)); return e * 6; } },
+    { name: '深夜電台', use: 'ep bass piano', note: '爵士三重奏', bar: (n, t) => { const b = 60 / 84, c = [[38, 53, 57, 60, 64], [43, 53, 57, 59, 64], [36, 52, 55, 59, 62], [45, 55, 60, 61, 67]][n % 4], sw = b * .66; [0, 7, 12, 11].forEach((k, i) => I.bass(c[0] + (i ? k : 0) - (i === 3 && n % 2 ? 1 : 0), t + b * i, b * .9, .22)); const h = pick([[0], [0, 2.66], [.66, 3], [1, 2.66]]); h.forEach(x => c.slice(1).forEach((m, i) => I.ep(m, t + b * x + i * .01, b * 1.4, .06))); for (let i = 0; i < 4; i++) { I.ns(t + b * i, .12, .035, 6500, 'highpass'); if (i % 2) { I.ns(t + b * i + sw, .06, .025, 6500, 'highpass'); I.ns(t + b * i, .22, .035, 2400); } } if (n % 4 > 0) { let m = pick([72, 74, 76, 79]); for (let i = 0; i < 6; i++) if (Math.random() < .55) { m += pick([-3, -2, 2, 3, 0]); m = Math.max(69, Math.min(84, m)); const s = [69, 71, 72, 74, 76, 77, 79, 81, 83, 84]; m = s.reduce((a, x) => Math.abs(x - m) < Math.abs(a - m) ? x : a); I.piano(m, t + b * Math.floor(i / 2 + 1) + (i % 2 ? sw : 0), .9, .075); } } return b * 4; } },
+    { name: '極光', use: 'pad box', note: '無節拍長音', bar: (n, t) => { const c = [[45, 57, 64, 71], [41, 60, 64, 69], [48, 55, 64, 71], [40, 59, 62, 67]][n % 4]; c.forEach(m => I.pad(m, t, 8, .03)); for (let i = 0; i < 3; i++) if (Math.random() < .7) I.box(pick([76, 79, 83, 84, 88]), t + 1 + Math.random() * 6, 4, .035); return 8; } },
+    { name: '聖誕組曲', use: 'ep bass box piano', note: '聖誕，五首連播' }, { name: 'Jingle Bells', use: 'ep bass', note: '聖誕，雪橇鈴', bar: jingle }, { name: 'We Wish You a Merry Christmas', use: 'box bass ep', note: '聖誕，音樂盒', bar: wish }, { name: 'Deck the Halls', use: 'piano box bass ep', note: '聖誕，鋼琴', bar: deck }, { name: 'O Christmas Tree', use: 'piano bass', note: '聖誕，鋼琴', bar: tannen },
+    { name: '森林晨光', use: 'flute kalimba bass', note: '森林，長笛與鳥鳴', bar: dawn }, { name: '苔蘚小徑', use: 'harp flute box pad kalimba bass', note: '森林，豎琴圓舞曲', bar: moss },
+    { name: '異世界酒館', use: 'pluck flute bass', note: '異世界，魯特琴舞曲', bar: tavern }, { name: '精靈之湖', use: 'flute box pad harp bass', note: '異世界，豎琴', bar: lake },
+    { name: '放學後的社團教室', use: 'piano box flute ep bass', note: '動漫，輕快', bar: club }, { name: '夏日緣廊', use: 'pluck flute piano box bass', note: '動漫，吉他與風鈴', bar: porch }
   ];
   { const silent = tracks.find(t => t.name === '平安夜').bar; silent.len = 24; const set = [jingle, silent, wish, tannen, deck], all = set.reduce((a, x) => a + x.len, 0); tracks.find(t => t.name === '聖誕組曲').bar = Object.assign((n, t) => { let k = n % all; for (const x of set) { if (k < x.len) return x(k, t) + (k === x.len - 1 ? 1.6 : 0); k -= x.len; } }, { len: all }); } // 每首之間停一下
   const own = []; let idx = 0, playing = false, startAt = 0, repeat = true, cb = () => { };
@@ -190,17 +215,22 @@ const Sound = (() => {
     if (song && song.tr === tr && song.pcm) { fileVol(); file.play().catch(() => { }); return meta(); }
     if (!hidden) { if (!song || !song.quiet) { song = { tr: null, quiet: 1 }; swap(quiet()).catch(() => { }); } live(); } // 先放無聲檔取得播放權，同時即時演奏
     meta();
-    render(tr, mine).then(async pcm => {
+    need(tr).then(() => mine() ? render(tr, mine) : null).then(async pcm => {
       if (!pcm || !mine()) return; const k = vol.music, url = wav(pcm, settable ? GAIN : GAIN * k); song = { tr, pcm, k }; if (settable) file.volume = k;
       const at = trackGain ? Math.max(0, ac.currentTime - live0) : 0;
       try { await swap(url, at); if (!mine()) return; if (trackGain) { const d = ac.currentTime - live0; if (tr.bar.len && Math.abs(d % file.duration - file.currentTime) > .06) file.currentTime = d % file.duration; } stopLive(); cb('ready'); } catch { song = null; } // 換不過去就維持即時演奏
       meta();
     }).catch(() => { if (mine()) song = null; });
   }
-  function stopLive() { clearInterval(timer); timer = 0; if (trackGain) { const g = trackGain; g.gain.setTargetAtTime(0, ac.currentTime, .15); setTimeout(() => { g.disconnect(); g.verb.disconnect(); }, 1500); trackGain = null; } }
+  function stopLive() { liveId++; clearInterval(timer); timer = 0; if (trackGain) { const g = trackGain; g.gain.setTargetAtTime(0, ac.currentTime, .15); setTimeout(() => { g.disconnect(); g.verb.disconnect(); }, 1500); trackGain = null; } }
   function stopTrack() { stopLive(); if (el) el.pause(); }
   function live() {
-    stopLive(); trackGain = ac.createGain(); trackGain.verb = ac.createGain(); trackGain.connect(bus.music); trackGain.verb.connect(verb); bar = 0; live0 = next = ac.currentTime + .12;
+    stopLive(); const tr = cur, id = ++liveId, go = () => { if (id === liveId && playing && cur === tr) begin(); }; if (!(tr.use || '').split(' ').some(k => k && !SMP[k])) return go();
+    const slow = setTimeout(() => id === liveId && playing && cb('loading'), 700); Promise.race([need(tr), new Promise(q => setTimeout(q, 12000))]).then(() => { clearTimeout(slow); go(); }); // 先等樂器載好；太久就先用合成音
+  }
+  let liveId = 0;
+  function begin() {
+    trackGain = ac.createGain(); trackGain.verb = ac.createGain(); trackGain.connect(bus.music); trackGain.verb.connect(verb); bar = 0; live0 = next = ac.currentTime + .12;
     const tick = () => { if (!repeat && !file && Date.now() - startAt > 240000) return play(idx + 1); if (next < ac.currentTime) next = ac.currentTime + .05; while (next < ac.currentTime + 2.5) next += cur.bar(bar++, next); }; tick(); timer = setInterval(tick, 300);
   }
   function play(i = idx) {

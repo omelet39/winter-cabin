@@ -139,7 +139,7 @@
   };
   function drawMusic(err) {
     if (Sound.playing) { ytOn = false; if (Tube.cur) return Tube.close(); } if (!ytOn && !Tube.cur) document.querySelector('#ytBar [aria-current]')?.removeAttribute('aria-current'); S.music = Sound.playing || ytOn || Tube.playing; const tv = Tube.cur; $('play').textContent = Sound.playing || Tube.playing ? '暫停' : '播放'; const sel = $('track'); sel.replaceChildren(...trackGroups()); if (tv) { const o = new Option('YouTube：' + (Tube.title || tv.name), 'yt'); sel.prepend(o); sel.value = 'yt'; $('tvName').textContent = Tube.title || tv.name; $('tvPlay').textContent = Tube.playing ? '暫停' : '播放'; } else sel.value = Sound.idx; $('del').hidden = !!tv || Sound.idx < Sound.builtin;
-    $('rep').setAttribute('aria-pressed', tv ? Tube.repeat : Sound.repeat); $('amb').setAttribute('aria-pressed', Sound.ambience); $('amb').textContent = '環境音：' + (Sound.ambience ? '開' : '關'); save('track', Sound.idx); if (err === 'error') say('這個檔案放不出來，換一首試試。'); if (err === 'ready' && !told) { told = true; say('音樂準備好了，切到別的 App 也會繼續放。', 5); }
+    $('rep').setAttribute('aria-pressed', tv ? Tube.repeat : Sound.repeat); $('amb').setAttribute('aria-pressed', Sound.ambience); $('amb').textContent = '環境音：' + (Sound.ambience ? '開' : '關'); save('track', Sound.idx); if (err === 'error') say('這個檔案放不出來，換一首試試。'); if (err === 'loading') say('正在把樂器搬進來，等一下下…', 4); if (err === 'ready' && !told) { told = true; say('音樂準備好了，切到別的 App 也會繼續放。', 5); }
   }
   Sound.onchange(drawMusic); Sound.bg = cfg.bg ?? matchMedia('(pointer: coarse)').matches; // 手機預設開
   // 鎖定畫面上的說明：計時中就寫幾點結束，不用一直更新也會是對的

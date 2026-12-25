@@ -50,6 +50,7 @@
 **備忘錄**：新增、修改、勾選完成、刪除可復原，可選一張當作正在做的事。
 
 **音樂**
+- 音色要像真實樂器，不要電子遊戲音（使用者要求）。用 `samples/` 的取樣演奏，載不到才退回合成音。
 - 內建 16 首，選單按風格分組（`note` 開頭寫「風格，」就會歸組）：
   - 小木屋：爐邊慢板、雪夜鋼琴、深夜電台、極光
   - 聖誕：平安夜、聖誕組曲、Jingle Bells、We Wish You a Merry Christmas、Deck the Halls、O Christmas Tree
@@ -84,7 +85,7 @@
 
 - `scene.js`：畫布 880×334（左延伸 187、上延伸 26），約 20 fps，冬天主題是這裡的 `WINTER`。
 - `themes.js`：其他 14 個主題和 `themeOn(date)`。農曆節日用 2026–2060 年的固定表，不要改用瀏覽器的農曆，有些年份會差一天。
-- `audio.js`：WebAudio 合成。**新曲目加在 `tracks` 最後面**，存檔記的是順序。`carol()`（聖誕歌）和 `tune()`（原創曲，分段旋律＋和弦名稱＋伴奏）用「音高:八分音符數」寫旋律。背景續播是把整首算成 WAV，再從同一個位置換成 `<audio>`。
+- `audio.js`：用 `samples/*.bin` 的樂器取樣即時演奏（`KIT` 調各樂器音量），環境音和音效是合成的。每首的 `use` 要列出用到的樂器。`samples/` 內容有變時，把 `loadKit` 裡的 `?v=` 也換掉。取樣是 CC BY 3.0，`samples/CREDITS.md` 不能刪。要用 http 開才載得到取樣。**新曲目加在 `tracks` 最後面**，存檔記的是順序。`carol()`（聖誕歌）和 `tune()`（原創曲，分段旋律＋和弦名稱＋伴奏）用「音高:八分音符數」寫旋律。背景續播是把整首算成 WAV，再從同一個位置換成 `<audio>`。
 - `tube.js`：YouTube IFrame API，要用 http 開才能播。
 - `app.js`：互動、番茄鐘、備忘錄、小視窗。
   - 小視窗會把 `#stage` 和換裝、門牌、紀錄三個對話框搬到另一個 document，所以找元素要用 `$()`，不要直接用 `document.querySelector`。YouTube 播放器不搬，搬了會重新載入。
