@@ -351,5 +351,5 @@
     applyTheme(themeOn());
     setInterval(() => { const k = themeOn(); if (k !== themeKey) { applyTheme(k); say(Scene.theme().hello || WINTER_HI); } }, 60000); // 開著過午夜也會換
   }
-  Scene.start(); say((Scene.theme().hello || WINTER_HI) + '\n點房間裡的東西試試看。', 8);
+  Scene.start(); say(Scene.theme().hello || WINTER_HI, 8);
 }
