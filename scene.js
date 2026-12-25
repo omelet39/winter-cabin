@@ -514,7 +514,7 @@ const Scene = (() => {
 
   /* ---------- 光 ---------- */
   const [lc, l] = mk(CW, H); l.translate(PAD, TOP);
-  function glow(x, y, rad, col, a, sq = 1) { l.fillStyle = col; const n = 20; for (let i = 0; i < n; i++) { l.globalAlpha = a * (1 - S.day * .6) / n * 1.5; l.beginPath(); const r = rad * (1 - i / n) ** 1.1; l.ellipse(x, y, r, r * sq, 0, 0, 7); l.fill(); } l.globalAlpha = 1; }
+  function glow(x, y, rad, col, a, sq = 1) { if (focus && (x + rad * 1.3 < focus[0] || x - rad * 1.3 > focus[0] + focus[2])) return; l.fillStyle = col; const n = 20; for (let i = 0; i < n; i++) { l.globalAlpha = a * (1 - S.day * .6) / n * 1.5; l.beginPath(); const r = rad * (1 - i / n) ** 1.1; l.ellipse(x, y, r, r * sq, 0, 0, 7); l.fill(); } l.globalAlpha = 1; }
   const mix = (a, b, k) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * k))})`;
   function light() {
     const t = S.t, fl = still ? 1 : 1 + Math.sin(t * 11) * .02 + Math.sin(t * 6.3) * .03; const f = (.5 + S.fire * .5) * S.glow * (TH.fire ? .55 + TH.fire * .45 : .42), [f1, f2] = TH.fireGlow || (TH.fire ? ['#ff9a4a', '#ffb868'] : ['#ffc890', '#ffdcae']);
@@ -545,6 +545,7 @@ const Scene = (() => {
     at(g, 'tree', () => { drawBulbs(); if (S.tree && !TH.slot) { R(g, 430, 70, 5, 11, '#ffe08a'); R(g, 426, 74, 13, 3, '#ffe08a'); R(g, 431, 73, 3, 3, '#fff'); } }); g.restore();
   }
 
+  let focus = null; // [x, y, 寬, 高]：小視窗只看得到這塊，其他地方不畫
   function render() {
     g.drawImage(bg, -PAD, -TOP); drawWindow(); drawDoor(); wires(); drawClock(); at(g, 'fire', () => { drawFlame(); drawWood(); }); at(g, 'gram', () => { drawBoard(); drawGram(); }); at(g, 'shelf', drawBooks); at(g, 'jars', drawStars); drawCalendar();
     const p = S.p, q = [];
@@ -580,8 +581,9 @@ const Scene = (() => {
   // view(w)：改由哪個視窗推動畫面。搬進置頂小視窗後，原本的分頁可能被蓋住而停格
   let loop = 0;
   function view(w) { const id = ++loop, f = () => { if (id !== loop) return; w.requestAnimationFrame(f); frame(performance.now()); }; w.requestAnimationFrame(f); }
-  function frame(now) { if (now - last < 48) return; const dt = Math.min(.2, (now - last) / 1000); last = now; step(dt); render(); hooks.forEach(f => f(dt)); }
+  function frame(now) { if (now - last < (focus && S.p.pose !== 'walk' ? 96 : 48)) return; // 小視窗特寫時，坐著不動就一秒畫十格
+    const dt = Math.min(.2, (now - last) / 1000); last = now; step(dt); if (focus) for (const c of [g, l]) { c.save(); c.beginPath(); c.rect(...focus); c.clip(); } render(); if (focus) { g.restore(); l.restore(); } hooks.forEach(f => f(dt)); }
   // 換裝視窗裡的貓：畫在傳進來的小畫布上
   const paintCat = (cv2, k, nk) => { const [t1, c1] = mk(34, 34), [t2, c2] = mk(34, 34), c = cv2.getContext('2d'); c1.translate(17, 31); const t = S.t; S.t = 1; catArt(c1, 'sit', COATS[k], nk, { f: 0 }); S.t = t; c2.drawImage(t1, 0, 0); c2.globalCompositeOperation = 'source-in'; c2.fillStyle = '#2b1420'; c2.fillRect(0, 0, 34, 34); c.clearRect(0, 0, 34, 34); for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) c.drawImage(t2, x, y); c.drawImage(t1, 0, 0); };
-  return { S, setLook, setCat, paintCat, coats: () => Object.entries(COATS).map(([k, v]) => [k, v.name]), setTheme, theme: () => TH, themes: () => Object.entries(TK.T).map(([k, t]) => [k, t.name]), catGo, catHold, catPose, PAD, TOP, XR, CW, H, LANE, go, anchor, onFrame: f => hooks.push(f), tick: step, view, start: () => view(window) };
+  return { S, setLook, setCat, paintCat, coats: () => Object.entries(COATS).map(([k, v]) => [k, v.name]), setTheme, theme: () => TH, themes: () => Object.entries(TK.T).map(([k, t]) => [k, t.name]), catGo, catHold, catPose, PAD, TOP, XR, CW, H, LANE, go, anchor, onFrame: f => hooks.push(f), tick: step, view, start: () => view(window), set focus(r) { focus = r; } };
 })();

@@ -57,9 +57,9 @@
   for (const [id, name, x, y, w, h, fn] of items) { const b = document.createElement('button'), s = document.createElement('span'); b.id = 'spot-' + id; s.textContent = name; b.append(s); b.style.cssText = `left:${(x + Scene.PAD) / Scene.CW * 100}%;top:${(y + Scene.TOP) / Scene.H * 100}%;width:${w / Scene.CW * 100}%;height:${h / Scene.H * 100}%`; if (id === 'tree') s.style.bottom = '80%'; b.onclick = e => { e.stopPropagation(); if (!drag.moved) { pan = 0; b.classList.add('hit'); fn(); } }; b.onpointerleave = b.onblur = () => b.classList.remove('hit'); $('spots').append(b); }
 
   /* ===== 鏡頭 ===== */
-  let sc = 1, cam = null, pan = 0, drag = { on: false, moved: false };
+  let sc = 1, cam = null, camY = null, pan = 0, drag = { on: false, moved: false };
   const stage = $('stage'), world = $('world');
-  const fit = () => { const w = stage.clientWidth, h = stage.clientHeight; sc = Math.max(w / Scene.CW, h / Scene.H); world.style.width = Scene.CW * sc + 'px'; world.style.height = Scene.H * sc + 'px'; cam = null; drawPlate(); };
+  const fit = () => { const w = stage.clientWidth, h = stage.clientHeight; sc = Math.max(w / Scene.CW, h / Scene.H, pip ? Math.min(w, h) / 132 : 0); camY = null; world.style.width = Scene.CW * sc + 'px'; world.style.height = Scene.H * sc + 'px'; cam = null; drawPlate(); };
   const ro = new ResizeObserver(fit); ro.observe(stage);
   stage.addEventListener('pointerdown', e => { drag = { on: true, moved: false, x: e.clientX, p: pan }; });
   const input = w => { // 主視窗和小視窗都要接滑鼠與鍵盤
@@ -89,7 +89,8 @@
     const mid = Math.max(ax + 60 - vw, Math.min(ax - 60, (Scene.CW - vw) / 2));
     const base = Math.max(0, Math.min(Scene.CW - vw, wide ? mid : ax - vw / 2));
     const tx = Math.max(0, Math.min(Scene.CW - vw, base + pan)); if (!drag.on) pan = tx - base;
-    cam = cam === null ? tx : cam + (tx - cam) * (drag.on ? 1 : Math.min(1, dt * 5)); const cy = my * .5;
+    cam = cam === null ? tx : cam + (tx - cam) * (drag.on ? 1 : Math.min(1, dt * 5)); const ty = pip ? Math.max(0, Math.min(my, ay + 32 - vh / 2)) : my * .5; camY = camY === null || !pip ? ty : camY + (ty - camY) * Math.min(1, dt * 5); const cy = camY; // 小視窗是人物特寫
+    Scene.focus = pip ? [Math.floor(cam) - P - 30, Math.floor(cy) - Scene.TOP - 30, Math.ceil(vw) + 60, Math.ceil(vh) + 60] : null;
     world.style.transform = `translate3d(${-Math.round(cam * sc)}px,${-Math.round(cy * sc)}px,0)`;
     const bub = $('bubble'); if (!bub.hidden) { const byDoor = S.p.pose === 'stand' && px < -30, half = bub.offsetWidth / 2 / sc + 4, warm = S.p.pose === 'warm' && ax - 26 - half * 2 >= cam; bub.style.left = Math.max(cam + half, Math.min(cam + vw - half, warm ? ax - 26 - half : byDoor ? ax + 20 + half : ax)) * sc + 'px'; bub.style.top = Math.max(cy + bub.offsetHeight / sc + 6, warm ? ay + 30 : byDoor ? ay + 44 : ay) * sc + 'px'; }
   });
@@ -326,7 +327,7 @@
     };
     let paint = null;
     const openPip = async () => {
-      if (pip) { pip.close(); return; } let w; try { w = await PIP.requestWindow({ width: 480, height: 340 }); } catch { say('小視窗打不開，再按一次試試。'); return; }
+      if (pip) { pip.close(); return; } let w; try { w = await PIP.requestWindow({ width: 300, height: 346 }); } catch { say('小視窗打不開，再按一次試試。'); return; }
       const d = w.document, app = d.createElement('main'), ds = moved.map($); d.documentElement.lang = 'zh-Hant'; app.id = 'app'; app.className = 'closed pip';
       const css = [...document.querySelectorAll('link[rel=stylesheet]')].map(l => new Promise(ok => { const c = d.createElement('link'); c.rel = 'stylesheet'; c.href = l.href; c.onload = c.onerror = ok; d.head.append(c); }));
       const [el, p] = bar(d); for (const x of ds) if (x.open) x.close(); menu(false); app.append(stage, el); d.body.append(app, ...ds); pip = w; paint = p; away.hidden = false; $('pipBtn').textContent = '收回小視窗'; $('dockBtn').hidden = true;
