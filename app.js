@@ -17,7 +17,7 @@
   const settle = h => { home = h; idle = 0; seat[h](); };
   const visit = (x, y, pose, fn, stay = 5) => Scene.go(x, y, () => { S.p.pose = pose; idle = stay; fn(); });
   const POEMS = ['柴門聞犬吠，風雪夜歸人。\n劉長卿《逢雪宿芙蓉山主人》', '晚來天欲雪，能飲一杯無？\n白居易《問劉十九》', '夜深知雪重，時聞折竹聲。\n白居易《夜雪》', '寒夜客來茶當酒，竹爐湯沸火初紅。\n杜耒《寒夜》', '溪柴火軟蠻氈暖，我與狸奴不出門。\n陸游《十一月四日風雨大作》', '忽如一夜春風來，千樹萬樹梨花開。\n岑參《白雪歌送武判官歸京》', '孤舟蓑笠翁，獨釣寒江雪。\n柳宗元《江雪》', '梅須遜雪三分白，雪卻輸梅一段香。\n盧梅坡《雪梅》'];
-  let cabin = load('name', '') || '冬夜小木屋';
+  let cabin = load('name', '') || '小木屋'; if (cabin === '冬夜小木屋') cabin = '小木屋'; // 舊的預設名稱
   const units = s => [...s].reduce((n, c) => n + (/[\x20-\x7e]/.test(c) ? .62 : 1), 0);
   function drawPlate() { // 字數少一行，多就分兩行，字級自動縮到放得下
     const e = $('plate'), w = 53 * sc, h = 15 * sc; let lines = [cabin];
@@ -225,7 +225,7 @@
   })();
 
   /* ===== 門牌 ===== */
-  $('door').querySelector('form').onsubmit = () => { cabin = $('doorName').value.trim() || '冬夜小木屋'; save('name', cabin); drawPlate(); draw(); say(`「${cabin}」，歡迎回家。`); };
+  $('door').querySelector('form').onsubmit = () => { cabin = $('doorName').value.trim() || '小木屋'; save('name', cabin); drawPlate(); draw(); say(`「${cabin}」，歡迎回家。`); };
   $('doorNo').onclick = () => $('door').close(); $('door').addEventListener('click', e => { if (e.target === $('door')) $('door').close(); });
 
   /* ===== 面板 ===== */

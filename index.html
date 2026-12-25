@@ -1,19 +1,19 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
-<title>冬夜小木屋</title>
-<meta name="claude:search" content="冬夜小木屋：像素風的掛機陪伴網頁，可切換白天與夜晚，還有會自己散步、爬貓跳台的橘貓，用來讀書、工作、休息。角色在小木屋裡烤火，可以點房間裡的書桌、扶手椅、床、壁爐、貓、唱機等物品互動。內建番茄鐘、備忘錄、合成的 lo-fi 音樂與爐火風雪聲，也能放自己的音檔，或用捷徑開啟 YT Music 歌單；角色可切換男生或女生。Cozy pixel-art winter cabin, lofi study room, pomodoro timer, ambient focus companion.">
+<title>小木屋</title>
+<meta name="claude:search" content="小木屋：像素風的掛機陪伴網頁，可切換白天與夜晚，還有會自己散步、爬貓跳台的橘貓，用來讀書、工作、休息。角色在小木屋裡烤火，可以點房間裡的書桌、扶手椅、床、壁爐、貓、唱機等物品互動。內建番茄鐘、備忘錄、合成的 lo-fi 音樂與爐火風雪聲，也能放自己的音檔，或用捷徑開啟 YT Music 歌單；角色可切換男生或女生。Cozy pixel-art cabin, lofi study room, pomodoro timer, ambient focus companion.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="style.css"></head>
 <body>
 <main id="app">
   <section id="stage" aria-label="小木屋">
     <div id="world">
-      <canvas id="scene" role="img" aria-label="冬夜的小木屋裡，壁爐燒著柴火，窗外下雪，一隻橘貓睡在地毯上"></canvas>
+      <canvas id="scene" role="img" aria-label="小木屋裡，一個人和一隻貓"></canvas>
       <div id="plate" aria-hidden="true"><span></span></div>
       <div id="spots"></div>
       <div id="bubble" role="status" aria-live="polite" hidden></div>
     </div>
-    <h1 id="title" class="sr">冬夜小木屋</h1>
+    <h1 id="title" class="sr">小木屋</h1>
     <div id="themeBar" hidden><button id="themePrev" aria-label="上一個主題">◀</button><select id="themeSel" aria-label="主題預覽"></select><button id="themeNext" aria-label="下一個主題">▶</button></div>
     <button id="mini" hidden></button>
     <div id="corner"><claude-people></claude-people><claude-comment></claude-comment><claude-share></claude-share>
@@ -56,7 +56,7 @@
   <label for="s-awake" class="chk"><input id="s-awake" type="checkbox">計時的時候螢幕不要關</label>
   <div class="row"><button class="main">完成</button></div></form></dialog>
 <dialog id="door" aria-labelledby="doorT"><form method="dialog"><h2 id="doorT">門牌</h2>
-  <label class="sr" for="doorName">小木屋的名字</label><input id="doorName" maxlength="12" placeholder="冬夜小木屋" autocomplete="off">
+  <label class="sr" for="doorName">小木屋的名字</label><input id="doorName" maxlength="12" placeholder="小木屋" autocomplete="off">
   <p class="tip">最多 12 個字。留空就用原本的名字。</p>
   <div class="row"><button class="main">掛上</button><button type="button" id="doorNo">取消</button></div></form></dialog>
 <dialog id="wear" aria-labelledby="wearT"><form method="dialog"><h2 id="wearT">換裝</h2>
