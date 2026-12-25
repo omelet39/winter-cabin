@@ -50,7 +50,12 @@
 **備忘錄**：新增、修改、勾選完成、刪除可復原，可選一張當作正在做的事。
 
 **音樂**
-- 內建 10 首：爐邊慢板、雪夜鋼琴、平安夜、深夜電台、極光、聖誕組曲、Jingle Bells、We Wish You a Merry Christmas、Deck the Halls、O Christmas Tree。
+- 內建 16 首，選單按風格分組（`note` 開頭寫「風格，」就會歸組）：
+  - 小木屋：爐邊慢板、雪夜鋼琴、深夜電台、極光
+  - 聖誕：平安夜、聖誕組曲、Jingle Bells、We Wish You a Merry Christmas、Deck the Halls、O Christmas Tree
+  - 森林：森林晨光、苔蘚小徑（原創）
+  - 異世界：異世界酒館、精靈之湖（原創）
+  - 動漫：放學後的社團教室、夏日緣廊（原創）
 - 可加自己的音檔；音樂、爐火、風雪三條音量；環境音開關。
 - YouTube／YT Music 歌單可存成捷徑並在頁面內播放；不能嵌入的開新分頁。
 - 背景續播：手機預設開、電腦預設關，在番茄鐘設定裡切換。鎖定畫面有曲名和控制。
@@ -79,7 +84,7 @@
 
 - `scene.js`：畫布 880×334（左延伸 187、上延伸 26），約 20 fps，冬天主題是這裡的 `WINTER`。
 - `themes.js`：其他 14 個主題和 `themeOn(date)`。農曆節日用 2026–2060 年的固定表，不要改用瀏覽器的農曆，有些年份會差一天。
-- `audio.js`：WebAudio 合成。**新曲目加在 `tracks` 最後面**，存檔記的是順序。`carol()` 可用「音高:八分音符數」寫旋律。背景續播是把整首算成 WAV，再從同一個位置換成 `<audio>`。
+- `audio.js`：WebAudio 合成。**新曲目加在 `tracks` 最後面**，存檔記的是順序。`carol()`（聖誕歌）和 `tune()`（原創曲，分段旋律＋和弦名稱＋伴奏）用「音高:八分音符數」寫旋律。背景續播是把整首算成 WAV，再從同一個位置換成 `<audio>`。
 - `tube.js`：YouTube IFrame API，要用 http 開才能播。
 - `app.js`：互動、番茄鐘、備忘錄、小視窗。
   - 小視窗會把 `#stage` 和換裝、門牌、紀錄三個對話框搬到另一個 document，所以找元素要用 `$()`，不要直接用 `document.querySelector`。YouTube 播放器不搬，搬了會重新載入。
