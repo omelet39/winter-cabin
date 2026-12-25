@@ -49,13 +49,35 @@ const Sound = (() => {
   };
   const SILENT = '67:3 69:1 67:2|64:6|67:3 69:1 67:2|64:6|74:4 74:2|71:6|72:4 72:2|67:6|69:4 69:2|72:3 71:1 69:2|67:3 69:1 67:2|64:6|69:4 69:2|72:3 71:1 69:2|67:3 69:1 67:2|64:6|74:4 74:2|77:3 74:1 71:2|72:6|76:6|72:2 67:2 64:2|67:3 65:1 62:2|60:6|0:6'.split('|').map(s => s.split(' ').map(x => x.split(':').map(Number)));
   const SCH = 'CCCCGGCCFFCCFFCCGGCCCGCC', CH = { C: [48, 55, 60, 64], G: [43, 55, 59, 65], F: [41, 57, 60, 65] };
+  /* 聖誕歌：都是公有領域的老歌，旋律寫成「音高:八分音符數」，| 分小節；和弦一小節一個，兩個字母就是前後半小節 */
+  Object.assign(CH, { D: [50, 57, 60, 66], E: [52, 56, 59, 62], A: [45, 57, 60, 64] });
+  const J1 = '67:2 76:2 74:2 72:2|67:6 67:1 67:1|67:2 76:2 74:2 72:2|69:8|69:2 77:2 76:2 74:2|71:8|79:2 79:2 77:2 74:2|76:8|67:2 76:2 74:2 72:2|67:8|67:2 76:2 74:2 72:2|69:6 69:2|69:2 77:2 76:2 74:2|79:2 79:2 79:2 79:2|81:2 79:2 77:2 74:2|72:4 79:4', J2 = '76:2 76:2 76:4|76:2 76:2 76:4|76:2 79:2 72:3 74:1|76:8|77:2 77:2 77:3 77:1|77:2 76:2 76:2 76:1 76:1|';
+  const W1 = '72:2 72:1 74:1 72:1 71:1|69:2 69:2 69:2|74:2 74:1 76:1 74:1 72:1|71:2 67:2 67:2|76:2 76:1 77:1 76:1 74:1|72:2 69:2 67:1 67:1|69:2 74:2 71:2|', W2 = '72:2 72:2 72:2|71:4 71:2|72:2 71:2 69:2|67:4 74:2|76:2 74:2 72:2|79:2 67:2 67:1 67:1|69:2 74:2 71:2|72:4 67:2|';
+  const D1 = '79:3 77:1 76:2 74:2|72:2 74:2 76:2 72:2|', D2 = D1 + '74:1 76:1 77:1 74:1 76:3 74:1|72:2 71:2 72:4|', T1 = '72:1.5 72:.5 72:3 74:1|76:1.5 76:.5 76:3 76:1|74:1 76:1 77:2 71:2|';
+  const carol = (mel, ch, e, lead, style) => {
+    const M = mel.split('|').map(b => b.split(' ').map(x => x.split(':').map(Number))), C = ch.split(' ');
+    const fn = (n, t) => {
+      const k = n % M.length, len = M[k].reduce((a, x) => a + x[1], 0), c = C[k]; let at = 0;
+      for (const [m, d] of M[k]) { if (m) { I[lead](m, t + at * e, d * e + .7, lead === 'box' ? .12 : .13); if (style === 'bells') I.box(m + 12, t + at * e, d * e * .8, .035); } at += d; }
+      const h = len / c.length; [...c].forEach((q, j) => { const v = CH[q], T = t + j * h * e; I.bass(v[0] - (v[0] > 47 ? 12 : 0), T, h * e * .9, .2); if (style === 'waltz') for (const x of [2, 4]) v.slice(1).forEach(m => I.ep(m, T + x * e, e * 2.2, .035)); else if (style === 'soft') [1, 2, 3, 2, 3, 2].forEach((z, i) => I.piano(v[z], T + i * e, 1.4, .04)); else for (let x = 0; x < h; x += 2) v.slice(1).forEach((m, i) => I.ep(m, T + (x + (x % 4 ? 0 : .04)) * e + i * .01, e * 1.7, x % 4 ? .045 : .03)); });
+      if (style === 'sleigh' || style === 'bells') for (let x = 0; x < len; x += style === 'sleigh' ? 1 : 2) I.ns(t + x * e, .07, x % 2 ? .022 : .045, 7600, 'highpass'); // 雪橇鈴
+      return len * e;
+    }; fn.len = M.length; return fn;
+  };
+  const jingle = carol(J1 + '|' + J2 + '76:2 74:2 74:2 76:2|74:4 79:4|' + J2 + '79:2 79:2 77:2 74:2|72:8', 'C C C F F G G C C C C F F G G C C C C C F C D G C C C C F C G C', .27, 'ep', 'sleigh');
+  const wish = carol('0:4 67:2|' + W1 + '72:4 67:2|' + W2 + W1 + '72:6|0:6', 'C C F D G E A G C C G D G C C G C C F D G E A G C C', .25, 'box', 'waltz');
+  const deck = carol(D2 + D2 + '74:3 76:1 77:2 74:2|76:3 77:1 79:2 74:2|76:1 78:1 79:2 81:1 83:1 84:2|83:2 81:2 79:4|' + D1 + '81:1 81:1 81:1 81:1 79:3 77:1|76:2 74:2 72:4', 'C C GC GC C C GC GC G C CG DG C C FC GC', .24, 'piano', 'bells');
+  const tannen = carol('0:5 67:1|' + T1 + '74:2 72:2 0:1 67:1|' + T1 + '74:2 72:2 0:1 79:1|79:1 76:1 81:3 79:1|79:1 77:1 77:3 77:1|77:1 74:1 79:3 77:1|77:1 76:1 76:2 0:1 67:1|' + T1 + '74:2 72:4', 'C C C G C C C G C C G G C C C G C', .36, 'piano', 'soft');
+
   const tracks = [
     { name: '爐邊慢板', note: 'Lo-fi 節拍', bar: lofi([[41, 57, 60, 64, 67], [40, 55, 59, 62, 67], [38, 53, 57, 60, 64], [36, 52, 55, 59, 62]], 70, [72, 74, 76, 79, 81, 84]) },
     { name: '雪夜鋼琴', note: '緩慢的琶音', bar: (n, t) => { const c = [[45, 52, 57, 60, 64], [41, 53, 57, 60, 65], [48, 55, 60, 64, 67], [43, 55, 59, 62, 67]][n % 4], b = .52; I.piano(c[0], t, 4, .13); [1, 2, 3, 4, 3, 2].forEach((k, i) => I.piano(c[k], t + i * b + Math.random() * .02, 2.2, .07 + Math.random() * .02)); if (n % 2 || Math.random() < .5) { I.piano(pick([76, 79, 81, 84, 72]), t + b * pick([0, 2, 3]), 3, .1); if (Math.random() < .5) I.piano(pick([74, 76, 79]), t + b * 5, 2.5, .075); } return b * 6; } },
     { name: '平安夜', note: '音樂盒', bar: (n, t) => { const e = .36, k = n % 24; let at = 0; for (const [m, d] of SILENT[k]) { if (m) I.box(m + 12, t + at * e, d * e + 1, .13); at += d; } const c = CH[SCH[k]]; [0, 1, 2, 3, 2, 1].forEach((j, i) => I.box(c[j] + 12, t + i * e, 1.2, .045)); return e * 6; } },
     { name: '深夜電台', note: '爵士三重奏', bar: (n, t) => { const b = 60 / 84, c = [[38, 53, 57, 60, 64], [43, 53, 57, 59, 64], [36, 52, 55, 59, 62], [45, 55, 60, 61, 67]][n % 4], sw = b * .66; [0, 7, 12, 11].forEach((k, i) => I.bass(c[0] + (i ? k : 0) - (i === 3 && n % 2 ? 1 : 0), t + b * i, b * .9, .22)); const h = pick([[0], [0, 2.66], [.66, 3], [1, 2.66]]); h.forEach(x => c.slice(1).forEach((m, i) => I.ep(m, t + b * x + i * .01, b * 1.4, .06))); for (let i = 0; i < 4; i++) { I.ns(t + b * i, .12, .035, 6500, 'highpass'); if (i % 2) { I.ns(t + b * i + sw, .06, .025, 6500, 'highpass'); I.ns(t + b * i, .22, .035, 2400); } } if (n % 4 > 0) { let m = pick([72, 74, 76, 79]); for (let i = 0; i < 6; i++) if (Math.random() < .55) { m += pick([-3, -2, 2, 3, 0]); m = Math.max(69, Math.min(84, m)); const s = [69, 71, 72, 74, 76, 77, 79, 81, 83, 84]; m = s.reduce((a, x) => Math.abs(x - m) < Math.abs(a - m) ? x : a); I.piano(m, t + b * Math.floor(i / 2 + 1) + (i % 2 ? sw : 0), .9, .075); } } return b * 4; } },
-    { name: '極光', note: '無節拍長音', bar: (n, t) => { const c = [[45, 57, 64, 71], [41, 60, 64, 69], [48, 55, 64, 71], [40, 59, 62, 67]][n % 4]; c.forEach(m => I.pad(m, t, 8, .03)); for (let i = 0; i < 3; i++) if (Math.random() < .7) I.box(pick([76, 79, 83, 84, 88]), t + 1 + Math.random() * 6, 4, .035); return 8; } }
+    { name: '極光', note: '無節拍長音', bar: (n, t) => { const c = [[45, 57, 64, 71], [41, 60, 64, 69], [48, 55, 64, 71], [40, 59, 62, 67]][n % 4]; c.forEach(m => I.pad(m, t, 8, .03)); for (let i = 0; i < 3; i++) if (Math.random() < .7) I.box(pick([76, 79, 83, 84, 88]), t + 1 + Math.random() * 6, 4, .035); return 8; } },
+    { name: '聖誕組曲', note: '五首連播' }, { name: 'Jingle Bells', note: '聖誕，雪橇鈴', bar: jingle }, { name: 'We Wish You a Merry Christmas', note: '聖誕，音樂盒', bar: wish }, { name: 'Deck the Halls', note: '聖誕，鋼琴', bar: deck }, { name: 'O Christmas Tree', note: '聖誕，鋼琴', bar: tannen }
   ];
+  { const silent = tracks.find(t => t.name === '平安夜').bar; silent.len = 24; const set = [jingle, silent, wish, tannen, deck], all = set.reduce((a, x) => a + x.len, 0); tracks.find(t => t.name === '聖誕組曲').bar = (n, t) => { let k = n % all; for (const x of set) { if (k < x.len) return x(k, t) + (k === x.len - 1 ? 1.6 : 0); k -= x.len; } }; } // 每首之間停一下
   const own = []; let idx = 0, playing = false, startAt = 0, repeat = true, cb = () => { };
   const list = () => [...tracks, ...own];
   function stopTrack() { clearInterval(timer); timer = 0; if (trackGain) { const g = trackGain; g.gain.setTargetAtTime(0, ac.currentTime, .15); setTimeout(() => { g.disconnect(); g.verb.disconnect(); }, 1500); trackGain = null; } if (el) el.pause(); }
