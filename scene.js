@@ -577,8 +577,11 @@ const Scene = (() => {
   // 目前角色頭頂位置，給對話框與鏡頭用
   const anchor = () => { const p = S.p; return ({ sleep: [540, 126], work: [44, 132], read: [282, 182], warm: [p.x, p.y - 66] })[p.pose] || [p.x, p.y - 72]; };
   let last = 0; const hooks = [];
-  function frame(now) { requestAnimationFrame(frame); if (now - last < 48) return; const dt = Math.min(.2, (now - last) / 1000); last = now; step(dt); render(); hooks.forEach(f => f(dt)); }
+  // view(w)：改由哪個視窗推動畫面。搬進置頂小視窗後，原本的分頁可能被蓋住而停格
+  let loop = 0;
+  function view(w) { const id = ++loop, f = () => { if (id !== loop) return; w.requestAnimationFrame(f); frame(performance.now()); }; w.requestAnimationFrame(f); }
+  function frame(now) { if (now - last < 48) return; const dt = Math.min(.2, (now - last) / 1000); last = now; step(dt); render(); hooks.forEach(f => f(dt)); }
   // 換裝視窗裡的貓：畫在傳進來的小畫布上
   const paintCat = (cv2, k, nk) => { const [t1, c1] = mk(34, 34), [t2, c2] = mk(34, 34), c = cv2.getContext('2d'); c1.translate(17, 31); const t = S.t; S.t = 1; catArt(c1, 'sit', COATS[k], nk, { f: 0 }); S.t = t; c2.drawImage(t1, 0, 0); c2.globalCompositeOperation = 'source-in'; c2.fillStyle = '#2b1420'; c2.fillRect(0, 0, 34, 34); c.clearRect(0, 0, 34, 34); for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) c.drawImage(t2, x, y); c.drawImage(t1, 0, 0); };
-  return { S, setLook, setCat, paintCat, coats: () => Object.entries(COATS).map(([k, v]) => [k, v.name]), setTheme, theme: () => TH, themes: () => Object.entries(TK.T).map(([k, t]) => [k, t.name]), catGo, catHold, catPose, PAD, TOP, XR, CW, H, LANE, go, anchor, onFrame: f => hooks.push(f), tick: step, start: () => requestAnimationFrame(frame) };
+  return { S, setLook, setCat, paintCat, coats: () => Object.entries(COATS).map(([k, v]) => [k, v.name]), setTheme, theme: () => TH, themes: () => Object.entries(TK.T).map(([k, t]) => [k, t.name]), catGo, catHold, catPose, PAD, TOP, XR, CW, H, LANE, go, anchor, onFrame: f => hooks.push(f), tick: step, view, start: () => view(window) };
 })();

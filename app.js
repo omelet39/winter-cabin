@@ -1,5 +1,6 @@
 {
-  const $ = id => document.getElementById(id), S = Scene.S;
+  let pip = null; // 置頂小視窗
+  const $ = id => document.getElementById(id) || pip && pip.document.getElementById(id), S = Scene.S;
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem('cabin.' + k)); return v ?? d; } catch { return d; } };
   const save = (k, v) => { try { localStorage.setItem('cabin.' + k, JSON.stringify(v)); } catch { } };
   const day = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
@@ -61,13 +62,16 @@
   const fit = () => { const w = stage.clientWidth, h = stage.clientHeight; sc = Math.max(w / Scene.CW, h / Scene.H); world.style.width = Scene.CW * sc + 'px'; world.style.height = Scene.H * sc + 'px'; cam = null; drawPlate(); };
   const ro = new ResizeObserver(fit); ro.observe(stage);
   stage.addEventListener('pointerdown', e => { drag = { on: true, moved: false, x: e.clientX, p: pan }; });
-  addEventListener('pointermove', e => { if (!drag.on) return; const d = e.clientX - drag.x; if (Math.abs(d) > 8) drag.moved = true; if (drag.moved) { pan = drag.p - d / sc; } });
-  addEventListener('pointerup', () => { drag.on = false; }); addEventListener('pointercancel', () => { drag.on = false; });
+  const input = w => { // 主視窗和小視窗都要接滑鼠與鍵盤
+  w.addEventListener('pointermove', e => { if (!drag.on) return; const d = e.clientX - drag.x; if (Math.abs(d) > 8) drag.moved = true; if (drag.moved) { pan = drag.p - d / sc; } });
+  w.addEventListener('pointerup', () => { drag.on = false; }); w.addEventListener('pointercancel', () => { drag.on = false; });
+  w.addEventListener('keydown', e => { if (typing(e)) return; if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { keys[e.key] = 1; e.preventDefault(); } if (e.key === ' ') { e.preventDefault(); $('go').click(); } });
+  w.addEventListener('keyup', e => { delete keys[e.key]; }); w.addEventListener('blur', () => { delete keys.ArrowLeft; delete keys.ArrowRight; });
+  w.addEventListener('pointerdown', e => { if (!$('corner').contains(e.target)) menu(false); }); w.addEventListener('keydown', e => { if (e.key === 'Escape' && $('corner').classList.contains('open')) { menu(false); $('menuBtn').focus(); } });
+  };
   world.addEventListener('click', e => { if (drag.moved) return; const r = world.getBoundingClientRect(), x = (e.clientX - r.left) / sc - Scene.PAD, y = (e.clientY - r.top) / sc - Scene.TOP; if (y > 168) { pan = 0; Scene.go(Math.max(-160, Math.min(Scene.XR - 25, x)), Scene.LANE, () => idle = 40); } });
   const keys = {};
-  const typing = e => /INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName) || e.target.isContentEditable || $('set').open || $('yt').open || document.querySelector('dialog[open]');
-  addEventListener('keydown', e => { if (typing(e)) return; if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { keys[e.key] = 1; e.preventDefault(); } if (e.key === ' ') { e.preventDefault(); $('go').click(); } });
-  addEventListener('keyup', e => { delete keys[e.key]; }); addEventListener('blur', () => { delete keys.ArrowLeft; delete keys.ArrowRight; });
+  const typing = e => /INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName) || e.target.isContentEditable || $('set').open || $('yt').open || e.target.ownerDocument.querySelector('dialog[open]');
   const catSpot = $('spot-cat').style;
   Scene.onFrame(dt => {
     catSpot.left = (S.cat.x - 17 + Scene.PAD) / Scene.CW * 100 + '%'; catSpot.top = (S.cat.y - 26 + Scene.TOP) / Scene.H * 100 + '%'; // 熱區跟著貓走
@@ -241,12 +245,12 @@
   const HATS = [['紅', '#c8443f', '#99303a', '#e4705f'], ['湖綠', '#3f8a90', '#2c666f', '#7cc0bd'], ['芥黃', '#d99a35', '#a8702a', '#f3c468'], ['松綠', '#4f8a55', '#34643f', '#83b980'], ['靛藍', '#4b62a8', '#33437c', '#7f95d4'], ['薰衣草', '#9470b4', '#6a4d88', '#bd9bd6']];
   const TOPS = [['芥末黃', '#e3a548', '#bd7d35'], ['莓紅', '#cf5f78', '#a34360'], ['奶油白', '#efe0c4', '#cbb494'], ['霧藍', '#6f9fc0', '#4c7797'], ['抹茶', '#8fae62', '#688544'], ['可可', '#9a6a4e', '#704734']];
   let look = load('look', 'boy'), wear = load('wear', {});
-  const setLook = () => { Scene.setLook(look, { hat: HATS[wear.hat]?.slice(1), sw: TOPS[wear.sw]?.slice(1) }); document.querySelectorAll('[data-look]').forEach(b => b.setAttribute('aria-pressed', b.dataset.look === look)); document.querySelectorAll('.sw').forEach(b => b.setAttribute('aria-pressed', wear[b.dataset.k] === +b.dataset.i)); save('look', look); save('wear', wear); };
+  const setLook = () => { Scene.setLook(look, { hat: HATS[wear.hat]?.slice(1), sw: TOPS[wear.sw]?.slice(1) }); $('wear').querySelectorAll('[data-look]').forEach(b => b.setAttribute('aria-pressed', b.dataset.look === look)); $('wear').querySelectorAll('.sw').forEach(b => b.setAttribute('aria-pressed', wear[b.dataset.k] === +b.dataset.i)); save('look', look); save('wear', wear); };
   for (const [k, list] of [['hat', HATS], ['sw', TOPS]]) $('w-' + k).append(...list.map(([name, c, d], i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sw'; b.dataset.k = k; b.dataset.i = i; b.title = name; b.setAttribute('aria-label', name); b.style.background = `linear-gradient(90deg,${c} 65%,${d} 65%)`; b.onclick = () => { if (wear[k] === i) delete wear[k]; else wear[k] = i; setLook(); }; return b; }));
-  document.querySelectorAll('[data-look]').forEach(b => b.onclick = () => { look = b.dataset.look; setLook(); }); setLook();
+  $('wear').querySelectorAll('[data-look]').forEach(b => b.onclick = () => { look = b.dataset.look; setLook(); }); setLook();
   // 貓咪：毛色八種，項圈沒選就不戴
   const kitty = load('kitty', { coat: 'orange' }), nk = () => HATS[kitty.neck]?.slice(1, 3);
-  const setKitty = () => { Scene.setCat(kitty.coat, nk()); document.querySelectorAll('.coat').forEach(b => { b.setAttribute('aria-pressed', b.dataset.c === kitty.coat); Scene.paintCat(b.firstChild, b.dataset.c, nk()); }); document.querySelectorAll('#w-neck .nk').forEach(b => b.setAttribute('aria-pressed', kitty.neck === +b.dataset.i)); save('kitty', kitty); };
+  const setKitty = () => { Scene.setCat(kitty.coat, nk()); $('wear').querySelectorAll('.coat').forEach(b => { b.setAttribute('aria-pressed', b.dataset.c === kitty.coat); Scene.paintCat(b.firstChild, b.dataset.c, nk()); }); $('wear').querySelectorAll('#w-neck .nk').forEach(b => b.setAttribute('aria-pressed', kitty.neck === +b.dataset.i)); save('kitty', kitty); };
   $('w-coat').append(...Scene.coats().map(([k, name]) => { const b = document.createElement('button'), c = document.createElement('canvas'); c.width = c.height = 34; b.type = 'button'; b.className = 'coat'; b.dataset.c = k; b.append(c, name); b.onclick = () => { kitty.coat = k; setKitty(); Sound.fx('cat'); }; return b; }));
   $('w-neck').append(...HATS.map(([name, c, d], i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'nk'; b.dataset.i = i; b.title = name; b.setAttribute('aria-label', name); b.style.background = `linear-gradient(90deg,${c} 65%,${d} 65%)`; b.onclick = () => { if (kitty.neck === i) delete kitty.neck; else kitty.neck = i; setKitty(); }; return b; }));
   setKitty();
@@ -292,7 +296,7 @@
   // 窄螢幕：上方按鈕收進「選單」，點外面或按 Esc 收起
   const menu = open => { $('corner').classList.toggle('open', open); $('menuBtn').setAttribute('aria-expanded', open); $('menuBtn').textContent = open ? '收起選單' : '選單'; };
   menu(false); $('menuBtn').onclick = () => menu(!$('corner').classList.contains('open'));
-  addEventListener('pointerdown', e => { if (!$('corner').contains(e.target)) menu(false); }); addEventListener('keydown', e => { if (e.key === 'Escape' && $('corner').classList.contains('open')) { menu(false); $('menuBtn').focus(); } });
+  input(window);
   const sky = snap => { const h = new Date().getHours(); S.dayTo = when === 'day' || (when === 'auto' && h >= 6 && h < 18) ? 1 : 0; if (snap) S.day = S.dayTo; drawWeather(); };
   const setWhen = (w, snap) => { when = w; save('when', w); $('when').textContent = '時間：' + WHEN[w]; sky(snap); };
   setWhen(WHEN[when] ? when : 'night', true); setInterval(sky, 60000, false);
@@ -301,7 +305,34 @@
   S.weather = load('weather', 0); S.lamp = load('lamp', true); S.tree = load('tree', true);
   if (T.run && remain() <= 0) { const m = T.mode; if (m === 'focus') { record(Math.round(T.total / 60)); T.round++; } setMode(m === 'focus' ? 'short' : 'focus'); }
   if (T.run && T.mode === 'focus') { home = act; const p = S.p; p.pose = act; if (act === 'read') p.x = 312; }
-  drawMusic(); drawNotes(); draw(); setInterval(() => { if (T.run && remain() <= 0) finish(false); else draw(); }, 250);
+  drawMusic(); drawNotes(); draw(); const beat = () => { if (T.run && remain() <= 0) finish(false); else draw(); }; setInterval(beat, 250);
+
+  /* ===== 置頂小視窗（電腦版 Chrome / Edge 的 Document Picture-in-Picture） =====
+     把整個場景搬過去，原網頁留下番茄鐘、音樂和便條；關掉就搬回來。YouTube 播放器不搬，搬了會重新載入。 */
+  const PIP = window.documentPictureInPicture, away = $('away'), moved = ['door', 'wear', 'rec'];
+  if (PIP && matchMedia('(pointer: fine)').matches) {
+    $('pipBtn').hidden = false; let since = 0;
+    const home2 = () => { // 搬回原網頁
+      if (!pip) return; const all = [stage, ...moved.map($)]; for (const d of all.slice(1)) if (d.open) d.close();
+      const app = document.getElementById('app'); app.prepend(stage); app.after(...all.slice(1)); pip = null; away.hidden = true; $('pipBtn').textContent = '小視窗'; $('dockBtn').hidden = false; menu(false); Scene.view(window); fit();
+    };
+    const bar = d => { // 小視窗底下那一條
+      const el = d.createElement('div'), mk = (id, label, fn) => { const b = d.createElement('button'); b.id = id; if (label) b.setAttribute('aria-label', label); b.onclick = fn; el.append(b); return b; }; el.id = 'pipBar';
+      const o = d.createElement('output'); el.append(o); const go = mk('pipGo', '', () => $('go').click()), pl = mk('pipPlay', '', () => { $('play').click(); paint(); }); mk('pipNext', '下一首', () => $('next').click()).textContent = '▶▶'; go.className = 'main';
+      const paint = () => { o.textContent = `${NAME[T.mode]} ${fmt(remain())}`; go.textContent = $('go').textContent; const on = Tube.cur ? Tube.playing : Sound.playing; pl.textContent = on ? '停音樂' : '放音樂'; d.title = document.title; }; paint(); return [el, paint];
+    };
+    let paint = null;
+    const openPip = async () => {
+      if (pip) { pip.close(); return; } let w; try { w = await PIP.requestWindow({ width: 480, height: 340 }); } catch { say('小視窗打不開，再按一次試試。'); return; }
+      const d = w.document, app = d.createElement('main'), ds = moved.map($); d.documentElement.lang = 'zh-Hant'; app.id = 'app'; app.className = 'closed pip';
+      const css = [...document.querySelectorAll('link[rel=stylesheet]')].map(l => new Promise(ok => { const c = d.createElement('link'); c.rel = 'stylesheet'; c.href = l.href; c.onload = c.onerror = ok; d.head.append(c); }));
+      const [el, p] = bar(d); for (const x of ds) if (x.open) x.close(); menu(false); app.append(stage, el); d.body.append(app, ...ds); pip = w; paint = p; away.hidden = false; $('pipBtn').textContent = '收回小視窗'; $('dockBtn').hidden = true;
+      w.addEventListener('pagehide', home2, { once: true }); w.addEventListener('resize', fit); input(w); Scene.view(w); fit(); await Promise.all(css); if (pip === w) fit();
+    };
+    $('pipBtn').onclick = openPip; $('awayBtn').onclick = () => pip && pip.close();
+    Scene.onFrame(dt => { if (pip && (since += dt) > .25) { since = 0; beat(); paint(); } }); // 分頁在背景時計時器會變慢，改由小視窗帶著走
+  }
+
   /* ===== 主題：照今天的日期換；網址帶 ?theme= 時改成手動預覽 ===== */
   const WINTER_HI = '外面好冷，先烤一下火。'; let themeKey = '';
   const label = (id, t) => $('spot-' + id).firstElementChild.textContent = t;

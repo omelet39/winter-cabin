@@ -22,8 +22,10 @@
       <button id="weather"></button>
       <button id="look">換裝</button>
       <button id="recBtn">紀錄</button>
+      <button id="pipBtn" hidden>小視窗</button>
       <button id="dockBtn" aria-expanded="true" aria-controls="dock">收起面板</button></div></div>
   </section>
+  <section id="away" hidden><p>小木屋正在置頂小視窗裡。</p><button id="awayBtn">收回來</button></section>
   <section id="tv" aria-label="YouTube 播放器" hidden><div class="tvbar"><button id="tvGrip" aria-label="調整播放器大小，可拖曳或用方向鍵" title="拖曳調整大小"></button><span id="tvName"></span><div id="tvCtl"><button id="tvPrev" aria-label="上一首">◀◀</button><button id="tvPlay">暫停</button><button id="tvNext" aria-label="下一首">▶▶</button></div><button id="tvMin" aria-expanded="true" aria-controls="tvFrame">縮小</button><button id="tvSide">換邊</button><button id="tvClose">關閉</button></div><div id="tvFrame"><div id="tvBox"></div></div></section>
   <section id="dock">
     <div class="pane" id="timer"><h2 class="sr">番茄鐘</h2>
