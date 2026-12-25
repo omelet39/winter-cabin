@@ -120,19 +120,24 @@
   document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => setAct(b.dataset.act));
   $('go').onclick = $('mini').onclick = () => { if (T.run) { T.left = Math.max(1, remain()); T.run = false; } else { Sound.init(); T.end = Date.now() + T.left * 1000; T.run = true; settle(T.mode === 'focus' ? act : 'rest'); say(T.mode === 'focus' ? `專心 ${Math.ceil(T.left / 60)} 分鐘，開始。` : '放鬆一下，火正旺。'); } keep(); draw(); };
   $('reset').onclick = () => setMode(T.mode); $('skip').onclick = () => finish(true);
-  $('setBtn').onclick = () => { for (const k of ['focus', 'short', 'long', 'every']) $('s-' + k).value = cfg[k]; $('s-auto').checked = cfg.auto; $('s-awake').checked = cfg.awake !== false; $('set').showModal(); };
-  $('set').addEventListener('close', () => { for (const k of ['focus', 'short', 'long', 'every']) { const e = $('s-' + k), v = Math.round(+e.value); if (v) cfg[k] = Math.max(+e.min, Math.min(+e.max, v)); } cfg.auto = $('s-auto').checked; cfg.awake = $('s-awake').checked; save('cfg', cfg); if (!T.run && T.left === T.total) setMode(T.mode); draw(); });
+  $('setBtn').onclick = () => { for (const k of ['focus', 'short', 'long', 'every']) $('s-' + k).value = cfg[k]; $('s-auto').checked = cfg.auto; $('s-awake').checked = cfg.awake !== false; $('s-bg').checked = Sound.bg; $('set').showModal(); };
+  $('set').addEventListener('close', () => { for (const k of ['focus', 'short', 'long', 'every']) { const e = $('s-' + k), v = Math.round(+e.value); if (v) cfg[k] = Math.max(+e.min, Math.min(+e.max, v)); } cfg.auto = $('s-auto').checked; cfg.awake = $('s-awake').checked; if ($('s-bg').checked !== Sound.bg) { cfg.bg = $('s-bg').checked; Sound.bg = cfg.bg; } save('cfg', cfg); if (!T.run && T.left === T.total) setMode(T.mode); draw(); });
   $('set').addEventListener('click', e => { if (e.target === $('set')) $('set').close(); });
 
   /* ===== 音樂 ===== */
   Object.assign(Sound.vol, load('vol', {})); Sound.repeat = load('rep', true); Sound.idx = Math.min(load('track', 0), Sound.builtin - 1);
   let ytOn = false; // 使用者剛從捷徑開了 YT Music；只影響唱機動畫，無法得知那邊的播放狀態
   const toggleMusic = () => { if (Tube.cur) Tube.toggle(); else if (ytOn && !Sound.playing) { ytOn = false; drawMusic(); } else if (Sound.playing) Sound.pause(); else Sound.play(); };
+  let told = false;
   function drawMusic(err) {
     if (Sound.playing) { ytOn = false; if (Tube.cur) return Tube.close(); } if (!ytOn && !Tube.cur) document.querySelector('#ytBar [aria-current]')?.removeAttribute('aria-current'); S.music = Sound.playing || ytOn || Tube.playing; const tv = Tube.cur; $('play').textContent = Sound.playing || Tube.playing ? '暫停' : '播放'; const sel = $('track'); sel.replaceChildren(...Sound.list().map((t, i) => new Option(t.note ? `${t.name}（${t.note}）` : t.name, i))); if (tv) { const o = new Option('YouTube：' + (Tube.title || tv.name), 'yt'); sel.prepend(o); sel.value = 'yt'; $('tvName').textContent = Tube.title || tv.name; $('tvPlay').textContent = Tube.playing ? '暫停' : '播放'; } else sel.value = Sound.idx; $('del').hidden = !!tv || Sound.idx < Sound.builtin;
-    $('rep').setAttribute('aria-pressed', tv ? Tube.repeat : Sound.repeat); $('amb').setAttribute('aria-pressed', Sound.ambience); $('amb').textContent = '環境音：' + (Sound.ambience ? '開' : '關'); save('track', Sound.idx); if (err === 'error') say('這個檔案放不出來，換一首試試。');
+    $('rep').setAttribute('aria-pressed', tv ? Tube.repeat : Sound.repeat); $('amb').setAttribute('aria-pressed', Sound.ambience); $('amb').textContent = '環境音：' + (Sound.ambience ? '開' : '關'); save('track', Sound.idx); if (err === 'error') say('這個檔案放不出來，換一首試試。'); if (err === 'ready' && !told) { told = true; say('音樂準備好了，切到別的 App 也會繼續放。', 5); }
   }
-  Sound.onchange(drawMusic);
+  Sound.onchange(drawMusic); Sound.bg = cfg.bg ?? matchMedia('(pointer: coarse)').matches; // 手機預設開
+  // 鎖定畫面上的說明：計時中就寫幾點結束，不用一直更新也會是對的
+  let shown = ''; const cover = () => { const c = document.createElement('canvas'), k = 512; c.width = c.height = k; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage($('scene'), 420, 60, 256, 256, 0, 0, k, k); return c.toDataURL('image/png'); };
+  const lockInfo = () => { if (!Sound.bg || !Sound.playing) return; const e = new Date(T.end), t = T.run ? `小木屋・${NAME[T.mode]}到 ${e.getHours()}:${String(e.getMinutes()).padStart(2, '0')}` : '小木屋', k = t + Sound.idx; if (k !== shown) { shown = k; Sound.setInfo(t, cover()); } };
+  setInterval(lockInfo, 1000);
   $('play').onclick = () => Tube.cur ? Tube.toggle() : Sound.playing ? Sound.pause() : Sound.play(); $('prev').onclick = () => Tube.cur ? Tube.prev() : Sound.play(Sound.idx - 1); $('next').onclick = () => Tube.cur ? Tube.next() : Sound.play(Sound.idx + 1); $('track').onchange = e => { if (e.target.value !== 'yt') Sound.play(+e.target.value); };
   $('rep').onclick = () => { if (Tube.cur) { Tube.repeat = !Tube.repeat; drawMusic(); return; } Sound.repeat = !Sound.repeat; save('rep', Sound.repeat); drawMusic(); }; $('amb').onclick = () => { Sound.ambience = !Sound.ambience; drawMusic(); };
   for (const k of ['music', 'fire', 'wind']) { const e = $('v-' + k); e.value = Sound.vol[k] * 100; e.oninput = () => { Sound.vol[k] = e.value / 100; if (k !== 'music' && !Sound.ambience) { Sound.ambience = true; drawMusic(); } Sound.applyVol(); if (k === 'music') Tube.volume(Sound.vol.music); save('vol', Sound.vol); }; }
