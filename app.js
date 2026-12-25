@@ -72,10 +72,13 @@
   world.addEventListener('click', e => { if (drag.moved) return; const r = world.getBoundingClientRect(), x = (e.clientX - r.left) / sc - Scene.PAD, y = (e.clientY - r.top) / sc - Scene.TOP; if (y > 168) { pan = 0; Scene.go(Math.max(-160, Math.min(Scene.XR - 25, x)), Scene.LANE, () => idle = 40); } });
   const keys = {};
   const typing = e => /INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName) || e.target.isContentEditable || $('set').open || $('yt').open || e.target.ownerDocument.querySelector('dialog[open]');
-  const catSpot = $('spot-cat').style;
+  const catSpot = $('spot-cat').style, office = $('toOffice');
+  office.style.left = (-78 + Scene.PAD) / Scene.CW * 100 + '%'; office.style.top = (128 + Scene.TOP) / Scene.H * 100 + '%';
+  office.onclick = e => { if (drag.moved) e.preventDefault(); e.stopPropagation(); }; office.draggable = false;
   Scene.onFrame(dt => {
     catSpot.left = (S.cat.x - 17 + Scene.PAD) / Scene.CW * 100 + '%'; catSpot.top = (S.cat.y - 26 + Scene.TOP) / Scene.H * 100 + '%'; // 熱區跟著貓走
     if (keys.ArrowLeft || keys.ArrowRight) { const d = keys.ArrowLeft ? -1 : 1, x = Math.max(-160, Math.min(Scene.XR - 25, S.p.x + d * 10)); pan = 0; Scene.go(x, Scene.LANE, () => idle = 40); }
+    office.hidden = S.door < .9; // 門全開才看得到通往辦公室的木牌
     if (S.glow > 1) S.glow = Math.max(1, S.glow - dt * .05);
     if (['stand', 'reach', 'drink'].includes(S.p.pose)) { idle -= dt; if (idle <= 0) seat[home](); }
     if (bubT > 0 && (bubT -= dt) <= 0) $('bubble').hidden = true;

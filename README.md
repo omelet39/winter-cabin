@@ -11,6 +11,7 @@ python3 -m http.server 8000
 - `scene.js`：像素場景與角色
 - `themes.js`：季節與節日主題，照日期自動切換。季節的兩版每週一輪流，節日的兩版每天輪流；網址加 `?theme=` 可以手動預覽
 - 電腦版 Chrome／Edge 的「小視窗」：把場景搬進置頂視窗（Document Picture-in-Picture），程式在 `app.js`
+- 打開大門後，門口會出現「辦公室」木牌，連到作者放在 claude.ai 的日光辦公室（私人頁面，其他人打不開）
 - `audio.js`：即時合成的音樂與音效。手機上會把曲子算成音檔再播，切到別的 App 時才不會停（番茄鐘設定裡可以關）
 - `tube.js`：YouTube IFrame API 播放器
 - `app.js`：互動、番茄鐘、備忘錄、歌單捷徑
