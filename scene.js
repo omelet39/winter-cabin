@@ -436,7 +436,7 @@ const Scene = (() => {
   const cat = S.cat; Object.assign(cat, { x: 420, y: 252, dir: -1, pose: 'sleep', at: 'floor', path: [], cb: null, rest: 14, jump: null, f: 0 });
   const catPose = (p, sec, dir) => () => { cat.pose = p; cat.rest = sec; if (dir) cat.dir = dir; };
   // 規劃路線：先從跳台下來，沿最前排地板走，再到目的地（where 是 floor 座標或跳台層）
-  const PERCH = { desk: { from: [98, 214], pt: [68, 161], dir: -1 }, bed: { from: [500, 240], pt: [551, 224], dir: -1 } }; // 不在跳台上的高處
+  const PERCH = { desk: { from: [98, 214], pt: [68, 161], dir: -1 }, bed: { from: [500, 240], pt: [551, 224], dir: -1 }, nest: { from: [473, 250], pt: [473, 227], dir: -1 } }; // 不在跳台上的高處
   function catGo(where, cb) {
     const p0 = PERCH[cat.jump ? cat.jump.at : cat.at], p1 = PERCH[where];
     if (p0 && p0 === p1) return cb && cb();
@@ -459,13 +459,14 @@ const Scene = (() => {
     const n = Math.random(), old = cat.last;
     const acts = {
       nap: () => catGo([420, 252], catPose('sleep', rr(22, 40), -1)), fire: () => catGo([412, 212], catPose('sit', rr(7, 14), -1)),
-      stroll: () => catGo([Math.random() < .6 ? rr(10, 225) : rr(440, 640), rr(236, 272)], catPose('sit', rr(4, 8))), door: () => catGo([-40, 206], catPose('sit', rr(5, 9), -1)), window: () => catGo([112, 222], catPose('lick', rr(5, 8), 1)),
+      stroll: () => catGo(Math.random() < .6 ? [rr(10, 225), rr(236, 272)] : [rr(440, 640), rr(254, 272)], catPose('sit', rr(4, 8))), door: () => catGo([-40, 206], catPose('sit', rr(5, 9), -1)), window: () => catGo([112, 222], catPose('lick', rr(5, 8), 1)),
       top: () => catGo('top', catPose(Math.random() < .6 ? 'sleep' : 'sit', rr(16, 30), -1)), mid: () => catGo('mid', catPose('lick', rr(5, 9), -1)),
-      scratch: () => catGo([142, 216], catPose('scratch', rr(4, 6), 1)), play: () => catGo([128, 216], catPose('play', rr(6, 10), 1))
+      scratch: () => catGo([142, 216], catPose('scratch', rr(4, 6), 1)), play: () => catGo([128, 216], catPose('play', rr(6, 10), 1)),
+      nest: () => catGo('nest', catPose('sleep', rr(40, 75), -1))
     };
     const near = { work: ['desk', () => catGo('desk', catPose(Math.random() < .5 ? 'sleep' : 'sit', rr(18, 35), -1))], sleep: ['bed', () => catGo('bed', catPose('sleep', rr(40, 80), -1))], read: ['lap', () => catGo([262, 272], catPose('sleep', rr(30, 55), 1))] }[S.p.pose]; // 你在哪，牠就想待在哪
     if (near && old !== near[0] && Math.random() < .35) { cat.last = near[0]; return near[1](); }
-    const w = [['nap', .16], ['fire', .1], ['stroll', .18], ['door', .06], ['window', .08], ['top', .16], ['mid', .08], ['scratch', .08], ['play', .1]].filter(e => e[0] !== old);
+    const w = [['nest', S.day < .5 ? .3 : .16], ['nap', .1], ['fire', .1], ['stroll', .18], ['door', .06], ['window', .08], ['top', .16], ['mid', .08], ['scratch', .08], ['play', .1]].filter(e => e[0] !== old);
     let k = n * w.reduce((a, e) => a + e[1], 0); const e = w.find(e => (k -= e[1]) <= 0) || w[0]; cat.last = e[0]; acts[e[0]]();
   }
   // 被叫住：在半空中就先落地，然後乖乖坐好
@@ -505,6 +506,23 @@ const Scene = (() => {
       else { const lick = pose === 'lick' && !still && Math.sin(t * 6) > 0, sw = still ? 0 : Math.round(Math.sin(t * (happy ? 4 : 1.8)) * 2); R(c, -7, -12, 13, 12, a); R(c, 1, -10, 5, 10, w); R(c, -9, -8, 4, 8, a); mark(-7, K.patch ? -11 : -11, K.patch ? 5 : 3, K.patch ? 4 : 1, 0); mark(-7, -8, K.patch ? 0 : 3, 1, 1); R(c, -14, -3 + Math.min(0, sw), 7, 3, d); R(c, -15, -8 + sw, 3, 6, d);
         head(-2, -22 + (lick ? 2 : 0), happy || pose === 'lick' || t % 5 < .2 ? 'shut' : 'open'); band(-1, -13, 8); if (pose === 'lick') R(c, 5, -15 + (lick ? 1 : 0), 4, 6, K.sock || a); if (pose === 'play') { const u = Math.sin(t * 7) > 0; R(c, 5, u ? -16 : -9, 7, 3, a); R(c, 11, u ? -17 : -9, 3, 4, w); } }
   }
+  /* 貓窩：藤編籃裡塞一圈厚被子，前面留開口。前後兩層先畫好，貓夾在中間 */
+  const NEST = { x: 473, y: 233 }, nestArt = [0, 1].map(front => {
+    const [cv2, c] = mk(60, 36), X = 30, Y = 30, o = '#2b1420', arc = k => Math.sqrt(Math.max(0, 1 - k * k));
+    const cols = (w, top, bot, col) => { for (let i = -w; i <= w; i++) { const a = Math.round(top(i / w)), b = Math.round(bot(i / w)); for (let y = a; y < b; y++) R(c, X + i, y, 1, 1, col(i, y - a, y)); } };
+    if (front) { // 籃子前緣
+      const tp = k => Y - 13 + 7 * arc(k), bt = k => Y + 1 - 3 * k ** 4; cols(27, tp, bt, () => o);
+      cols(26, tp, k => bt(k) - 1, (i, u, y) => u < 2 ? (((i + 60) >> 1) % 2 ? '#edbd7a' : '#d49a58') : (((i + 60) / 3 | 0) + ((y + 30) >> 1)) % 2 ? '#b87a42' : '#94592f'); return cv2;
+    }
+    R(c, X - 27, Y - 1, 54, 4, 'rgba(30,12,20,.4)'); disc(c, X, Y - 12, 27, 7, o); disc(c, X, Y - 12, 26, 6, '#c98d4e');
+    const SEAM = [-19, -7, 7, 19], bump = i => { const m = Math.min(...SEAM.map(q => Math.abs(i - q))); return m < 1 ? 2 : m < 3 ? 1 : 0; }; // 縫線之間一格一格鼓起來
+    const top = k => Y - 24 + 7 * Math.abs(k) ** 3.2 + bump(Math.round(k * 25)), bot = () => Y - 5;
+    cols(26, k => top(Math.max(-1, Math.min(1, k * 1.04))) - 1, bot, () => o);
+    cols(25, top, bot, (i, u) => u < 11 && SEAM.some(v => Math.abs(i - Math.round(v * (1 - u * .012))) < 1) ? (u < 1 ? '#dda56a' : '#e6b67c') : u < 4 ? '#fff6e0' : u < 8 ? '#fde6c0' : Math.abs(i) > 21 ? '#eebf86' : '#fbdcae');
+    cols(16, k => Y - 5 - 10 * arc(k), bot, (i, u) => u < 1 ? '#a8703f' : u < 3 ? '#cf9558' : u < 5 ? '#eebf86' : '#ffe3ae'); return cv2; // 睡出來的凹窩
+  });
+  const inNest = () => cat.at === 'nest' || cat.jump && cat.jump.at === 'nest';
+  function drawNest() { nestArt.forEach((a, front) => { if (front && inNest()) drawCat(); g.drawImage(a, NEST.x - 30, NEST.y - 30); }); }
   function drawCat() {
     const t = S.t, { x, y } = cat, happy = cat.awake > 0, pose = happy ? 'happy' : cat.pose;
     if (cat.at === 'floor' && !cat.jump) R(g, x - 13, y - 1, 26, 3, 'rgba(30,12,20,.4)');
@@ -520,6 +538,7 @@ const Scene = (() => {
     const t = S.t, fl = still ? 1 : 1 + Math.sin(t * 11) * .02 + Math.sin(t * 6.3) * .03; const f = (.5 + S.fire * .5) * S.glow * (TH.fire ? .55 + TH.fire * .45 : .42), [f1, f2] = TH.fireGlow || (TH.fire ? ['#ff9a4a', '#ffb868'] : ['#ffc890', '#ffdcae']);
     l.globalCompositeOperation = 'source-over'; l.fillStyle = mix(TH.amb || [107, 98, 144], TH.ambD || [228, 214, 202], S.day); l.fillRect(-PAD, -TOP, CW, H); l.globalCompositeOperation = 'lighter';
     glow(355, 178, 250 * fl * (.75 + f * .25), f1, .62 * f, .8); glow(355, 170, 105 * fl, f2, .75 * f, .85);
+    glow(NEST.x, NEST.y - 8, 40, '#ffb870', .42, .8);
     if (S.lamp) { glow(22, 148, 66, '#ffc878', .8); glow(56, 150, 32, '#a8c8e0', .4); }
     if (S.tree) { glow(228, 108, 82, TH.slotGlow || '#e89a78', .5, 1.1); if (!TH.slot) glow(228, 44, 24, '#ffd890', .6); }
     glow(66, 128, 84, '#e0a070', .5); for (const x of [-120, -46]) { glow(x, 78, 78, '#f0b070', .72, 1.15); glow(x, 72, 30, '#ffe2ae', .7); } glow(-83, 128, 74, '#f0b070', .5, 1.1); glow(538, 84, 92, '#e8a468', .62); glow(540, 178, 74, '#e0a070', .5); glow(602, 118, 66, '#e0a070', .42); glow(324, 98, 30, '#ffc070', .4); glow(385, 98, 24, '#ffc070', .35);
@@ -549,7 +568,7 @@ const Scene = (() => {
   function render() {
     g.drawImage(bg, -PAD, -TOP); drawWindow(); drawDoor(); wires(); drawClock(); at(g, 'fire', () => { drawFlame(); drawWood(); }); at(g, 'gram', () => { drawBoard(); drawGram(); }); at(g, 'shelf', drawBooks); at(g, 'jars', drawStars); drawCalendar();
     const p = S.p, q = [];
-    q.push([200, () => at(g, 'desk', drawSeat)], [181, () => at(g, 'tree', drawTree)], [234, () => { drawBed(); if (p.pose === 'sleep') drawPerson(); }], [214, () => at(g, 'cattree', drawCatTree)], [cat.at === 'desk' || cat.jump && cat.jump.at === 'desk' ? 199 : cat.at === 'bed' || cat.jump && cat.jump.at === 'bed' ? 235 : cat.at !== 'floor' || cat.jump ? 215 : Math.max(cat.y, 214.5), drawCat], [255, () => at(g, 'table', drawTable)], [254, () => at(g, 'chair', () => { drawChairBack(); if (p.pose === 'read') drawPerson(); drawChairFront(); })]);
+    q.push([200, () => at(g, 'desk', drawSeat)], [181, () => at(g, 'tree', drawTree)], [234, () => { drawBed(); if (p.pose === 'sleep') drawPerson(); }], [214, () => at(g, 'cattree', drawCatTree)], [NEST.y, drawNest], [cat.at === 'desk' || cat.jump && cat.jump.at === 'desk' ? 199 : cat.at === 'bed' || cat.jump && cat.jump.at === 'bed' ? 235 : cat.at !== 'floor' || cat.jump ? 215 : Math.max(cat.y, 214.5), () => inNest() || drawCat()], [255, () => at(g, 'table', drawTable)], [254, () => at(g, 'chair', () => { drawChairBack(); if (p.pose === 'read') drawPerson(); drawChairFront(); })]);
     if (p.pose === 'work') q.push([201, () => at(g, 'desk', drawPerson)]); else if (p.pose !== 'sleep' && p.pose !== 'read') q.push([p.y, drawPerson]);
     q.sort((a, c) => a[0] - c[0]).forEach(e => e[1]()); light(); emissive(); drawDraft();
   }
