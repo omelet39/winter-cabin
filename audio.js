@@ -1,13 +1,14 @@
 // 內建音樂由程式即時演奏，樂器用 samples/ 裡的真實取樣（出處見 samples/CREDITS.md）；環境音與音效是 Web Audio 合成。
 const Sound = (() => {
   let ac, bus = {}, verb, trackGain, timer = 0, next = 0, bar = 0, cur = null, el, noise;
-  const vol = { music: .6, fire: .5, wind: .25 }; let ambience = false, draft = 0;
+  const vol = { music: .6, fire: .5, wind: .25, rain: 0, page: 0, purr: 0, chime: 0, cricket: 0 }; let ambience = false, draft = 0, fade = 1; // fade：睡前模式整體慢慢變小
+  const EXTRA = ['rain', 'page', 'purr', 'chime', 'cricket'], LEVEL = { rain: .9, page: 1, purr: 1.1, chime: 1.4, cricket: 1 };
   const f = m => 440 * 2 ** ((m - 69) / 12), pick = a => a[Math.floor(Math.random() * a.length)];
   function init() {
     if (ac) { ac.resume(); return; }
     ac = new (window.AudioContext || window.webkitAudioContext)();
     const comp = ac.createDynamicsCompressor(); comp.connect(ac.destination);
-    for (const k of ['music', 'fire', 'wind', 'fx']) { bus[k] = ac.createGain(); bus[k].gain.value = 0; bus[k].connect(comp); }
+    for (const k of ['music', 'fire', 'wind', 'fx', ...EXTRA]) { bus[k] = ac.createGain(); bus[k].gain.value = 0; bus[k].connect(comp); }
     bus.fx.gain.value = .5; bus.music.gain.value = vol.music;
     const sr = ac.sampleRate, ir = ac.createBuffer(2, sr * 2.6, sr);
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < d.length; i++) { const x = i / d.length; lp += ((Math.random() * 2 - 1) - lp) * (.55 - .4 * x); d[i] = lp * 1.7 * (1 - x) ** 3; } } // 越後面高音越少，像木造房間的殘響
@@ -24,7 +25,26 @@ const Sound = (() => {
     loop(noise).connect(wf); wf.connect(wg); wg.connect(bus.wind); applyVol();
   }
   const loop = b => { const s = ac.createBufferSource(); s.buffer = b; s.loop = true; s.start(); return s; };
-  function applyVol() { if (!ac) return; if (file) fileVol(); const t = ac.currentTime; bus.music.gain.setTargetAtTime(vol.music, t, .05); bus.fire.gain.setTargetAtTime(ambience ? vol.fire * 1.3 : 0, t, .2); bus.wind.gain.setTargetAtTime(ambience ? vol.wind * (1 + draft * 1.4) : 0, t, .2); }
+  function applyVol() {
+    if (!ac) return; if (file) fileVol(); const t = ac.currentTime, A = ambience ? fade : 0;
+    bus.music.gain.setTargetAtTime(vol.music * fade, t, .05); bus.fire.gain.setTargetAtTime(vol.fire * 1.3 * A, t, .2); bus.wind.gain.setTargetAtTime(vol.wind * (1 + draft * 1.4) * A, t, .2);
+    for (const k of EXTRA) { if (vol[k] && ambience && !made[k]) { made[k] = 1; make[k](); } bus[k].gain.setTargetAtTime(vol[k] * LEVEL[k] * A, t, .2); }
+  }
+  // 可調配的環境音：第一次用到才做。雨、呼嚕、蟲鳴是循環的聲音，翻書和風鈴隔一陣子響一次
+  const made = {}, buf = (sec, fill) => { const n = Math.round(ac.sampleRate * sec), b = ac.createBuffer(1, n, ac.sampleRate); fill(b.getChannelData(0), ac.sampleRate, n); return b; };
+  const filt = (type, hz, q = .7) => { const x = ac.createBiquadFilter(); x.type = type; x.frequency.value = hz; x.Q.value = q; return x; }, chain = (...a) => { a.reduce((p, c) => (p.connect(c), c)); };
+  const now = k => ambience && vol[k] && fade > .02 && ac.state === 'running', every = (a, b, f) => { const go = () => setTimeout(() => { f(); go(); }, (a + Math.random() * (b - a)) * 1000); go(); };
+  const swish = (t, d, v, hz, to) => { const s = ac.createBufferSource(), q = filt('bandpass', hz, .8), g = ac.createGain(); s.buffer = noise; q.frequency.setValueAtTime(hz * .7, t); q.frequency.linearRampToValueAtTime(hz * 1.5, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + d * .35); g.gain.linearRampToValueAtTime(0, t + d); chain(s, q, g, to); s.start(t, Math.random()); s.stop(t + d + .05); };
+  const make = {
+    rain() {
+      const g = ac.createGain(); g.gain.value = .16; chain(loop(noise), filt('highpass', 900), filt('lowpass', 5200), g, bus.rain); // 遠處的沙沙聲
+      loop(buf(9, (d, sr, n) => { for (let k = 0; k < 420; k++) { const at = Math.floor(Math.random() * n), hz = 900 + Math.random() * 2400, amp = .02 + Math.random() ** 3 * .16, len = sr * (.012 + Math.random() * .03); for (let i = 0; i < len; i++) d[(at + i) % n] += Math.sin(i / sr * hz * 6.283) * amp * Math.exp(-i / len * 5); } })).connect(bus.rain); // 打在窗上的雨滴
+    },
+    purr() { loop(buf(3.2, (d, sr, n) => { let lp = 0; for (let i = 0; i < n; i++) { const t = i / sr, out = t >= 1.7, k = out ? (t - 1.7) / 1.5 : t / 1.7, env = Math.sin(k * Math.PI) ** .6 * (out ? .75 : 1), p = (t * (out ? 23.33333 : 26.4706)) % 1; lp += ((Math.random() * 2 - 1) - lp) * .11; d[i] = env * (lp * 1.5 * Math.exp(-p * 3.2) + Math.sin(p * 6.283) * .1); } })).connect(bus.purr); },
+    cricket() { loop(buf(7, (d, sr, n) => { for (const [hz, gap, amp, off] of [[4300, .5, .16, 0], [3700, .875, .1, .21], [4900, 1.4, .06, .5]]) for (let t0 = off; t0 < 7 - .2; t0 += gap) for (let c = 0; c < 4; c++) { const at = Math.floor((t0 + c * .036) * sr), len = Math.floor(.024 * sr); for (let i = 0; i < len; i++) d[(at + i) % n] += Math.sin(i / sr * hz * 6.283) * Math.sin(i / len * Math.PI) * amp; } })).connect(bus.cricket); },
+    page() { const f1 = () => { if (!now('page')) return; const t = ac.currentTime + .05; swish(t, .22, .22, 2600, bus.page); swish(t + .2, .16, .34, 3800, bus.page); }; setTimeout(f1, 400); every(14, 34, f1); },
+    chime() { const f1 = () => { if (!now('chime')) return; let t = ac.currentTime + .05; for (let i = 0, n = 1 + Math.floor(Math.random() * 4); i < n; i++) { const hz = f(pick([84, 86, 88, 91, 93, 96])), v = .05 + Math.random() * .06; tone('sine', hz, t, 2.6, v, { to: bus.chime, wet: 0, a: .002 }); tone('sine', hz * 2.76, t, 1.1, v * .35, { to: bus.chime, wet: 0, a: .001 }); t += .12 + Math.random() * .5; } }; setTimeout(f1, 300); every(5, 15, f1); }
+  };
 
   /* 樂器 */
   function tone(type, freq, t, dur, v, { a = .005, wet = .3, lp = 0, to = trackGain, det = 0 } = {}) {
@@ -191,7 +211,8 @@ const Sound = (() => {
     }; await Promise.all([work(), work()]); return ok() ? pcm : null;
   }
   let ir2 = null; const halfIr = () => ir2 ||= (async () => { const r = SR / 2, o = new OfflineAudioContext(2, Math.ceil(2.6 * r), r), q = o.createBufferSource(); q.buffer = verb.buffer; q.connect(o.destination); q.start(); return o.startRendering(); })();
-  const fileVol = () => { if (settable) { file.volume = Math.min(1, vol.music); return; } if (!song || !song.pcm) return; clearTimeout(volTimer); volTimer = setTimeout(() => { if (!song || !song.pcm || song.k === vol.music) return; song.k = vol.music; swap(wav(song.pcm, GAIN * song.k), file.currentTime); }, 250); };
+  const loud = () => vol.music * (settable ? fade : fade > .8 ? 1 : fade > .5 ? .6 : fade > .25 ? .3 : .12); // iPhone 要重做檔案才能變小聲，所以只分四段
+  const fileVol = () => { if (settable) { file.volume = Math.min(1, loud()); return; } if (!song || !song.pcm || song.k === loud()) return; clearTimeout(volTimer); volTimer = setTimeout(() => { if (!song || !song.pcm || song.k === loud()) return; song.k = loud(); swap(wav(song.pcm, GAIN * song.k), file.currentTime); }, 250); };
   function swap(url, at) { // 換檔案但接著同一個位置
     const old = file.dataset.url; file.dataset.url = url; file.src = url; file.onloadedmetadata = () => { if (at) try { file.currentTime = at % (file.duration || 1e9); } catch { } }; if (old && old !== cur?.url && old.startsWith('blob:') && file.dataset.own !== '1') URL.revokeObjectURL(old); file.dataset.own = '';
     return playing ? file.play() : Promise.resolve();
@@ -210,13 +231,13 @@ const Sound = (() => {
   function playFile() {
     const id = ++seq, tr = cur, hidden = document.hidden; mkFile();
     const mine = () => id === seq && playing && cur === tr;
-    if (tr.url) { song = { tr }; file.loop = repeat; if (settable) file.volume = vol.music; if (file.dataset.url !== tr.url) { swap(tr.url).catch(() => { }); file.dataset.own = '1'; } else file.play().catch(() => { }); file.onerror = () => { if (mine()) { playing = false; cb('error'); } }; return meta(); }
+    if (tr.url) { song = { tr }; file.loop = repeat; if (settable) file.volume = loud(); if (file.dataset.url !== tr.url) { swap(tr.url).catch(() => { }); file.dataset.own = '1'; } else file.play().catch(() => { }); file.onerror = () => { if (mine()) { playing = false; cb('error'); } }; return meta(); }
     file.onerror = null; file.loop = true;
     if (song && song.tr === tr && song.pcm) { fileVol(); file.play().catch(() => { }); return meta(); }
     if (!hidden) { if (!song || !song.quiet) { song = { tr: null, quiet: 1 }; swap(quiet()).catch(() => { }); } live(); } // 先放無聲檔取得播放權，同時即時演奏
     meta();
     need(tr).then(() => mine() ? render(tr, mine) : null).then(async pcm => {
-      if (!pcm || !mine()) return; const k = vol.music, url = wav(pcm, settable ? GAIN : GAIN * k); song = { tr, pcm, k }; if (settable) file.volume = k;
+      if (!pcm || !mine()) return; const k = loud(), url = wav(pcm, settable ? GAIN : GAIN * k); song = { tr, pcm, k }; if (settable) file.volume = k;
       const at = trackGain ? Math.max(0, ac.currentTime - live0) : 0;
       try { await swap(url, at); if (!mine()) return; if (trackGain) { const d = ac.currentTime - live0; if (tr.bar.len && Math.abs(d % file.duration - file.currentTime) > .06) file.currentTime = d % file.duration; } stopLive(); cb('ready'); } catch { song = null; } // 換不過去就維持即時演奏
       meta();
@@ -255,5 +276,5 @@ const Sound = (() => {
     if (k === 'page') n(t, .22, .25, 3800, 'highpass'); if (k === 'pour') for (let i = 0; i < 12; i++) tone('sine', 420 + i * 28 + Math.random() * 90, t + i * .07, .08, .08, { to: tg, wet: 0 });
     if (k === 'click') tone('square', 880, t, .04, .04, { to: tg, wet: 0 });
   }
-  return { init, play, pause, bell, fx, vol, applyVol, list, own, get idx() { return idx; }, set idx(v) { idx = v; }, get playing() { return playing; }, get cur() { return list()[idx]; }, get ambience() { return ambience; }, set ambience(v) { if (v) init(); ambience = v; applyVol(); }, set draft(v) { draft = v; applyVol(); }, get repeat() { return repeat; }, set repeat(v) { repeat = v; if (el) el.loop = v; if (file && cur?.url) file.loop = v; }, set bg(v) { setBg(v); }, get bg() { return bg; }, get bgReady() { return !!(song && song.tr === cur && file && !file.paused); }, setInfo(t, art) { info = t; if (art) artUrl = art; meta(); }, onchange: h => cb = h, removeOwn(i) { const o = own[i - tracks.length]; if (!o) return; if (idx === i) { pause(); idx = 0; } else if (idx > i) idx--; own.splice(i - tracks.length, 1); URL.revokeObjectURL(o.url); cb(); }, builtin: tracks.length };
+  return { init, play, EXTRA, get fade() { return fade; }, set fade(v) { fade = v; applyVol(); }, pause, bell, fx, vol, applyVol, list, own, get idx() { return idx; }, set idx(v) { idx = v; }, get playing() { return playing; }, get cur() { return list()[idx]; }, get ambience() { return ambience; }, set ambience(v) { if (v) init(); ambience = v; applyVol(); }, set draft(v) { draft = v; applyVol(); }, get repeat() { return repeat; }, set repeat(v) { repeat = v; if (el) el.loop = v; if (file && cur?.url) file.loop = v; }, set bg(v) { setBg(v); }, get bg() { return bg; }, get bgReady() { return !!(song && song.tr === cur && file && !file.paused); }, setInfo(t, art) { info = t; if (art) artUrl = art; meta(); }, onchange: h => cb = h, removeOwn(i) { const o = own[i - tracks.length]; if (!o) return; if (idx === i) { pause(); idx = 0; } else if (idx > i) idx--; own.splice(i - tracks.length, 1); URL.revokeObjectURL(o.url); cb(); }, builtin: tracks.length };
 })();

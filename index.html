@@ -3,7 +3,7 @@
 <title>小木屋</title>
 <meta name="claude:search" content="小木屋：像素風的掛機陪伴網頁，可切換白天與夜晚，還有會自己散步、爬貓跳台的橘貓，用來讀書、工作、休息。角色在小木屋裡烤火，可以點房間裡的書桌、扶手椅、床、壁爐、貓、唱機等物品互動。內建番茄鐘、備忘錄、合成的 lo-fi 音樂與爐火風雪聲，也能放自己的音檔，或用捷徑開啟 YT Music 歌單；角色可切換男生或女生。Cozy pixel-art cabin, lofi study room, pomodoro timer, ambient focus companion.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="fonts.css?v=20261225f"><link rel="stylesheet" href="style.css?v=20261225f"></head>
+<link rel="stylesheet" href="fonts.css?v=20261226a"><link rel="stylesheet" href="style.css?v=20261226a"></head>
 <body>
 <main id="app">
   <section id="stage" aria-label="小木屋">
@@ -21,6 +21,7 @@
       <div id="tools"><button id="when"></button>
       <button id="weather"></button>
       <button id="look">換裝</button>
+      <button id="nightBtn">睡前</button>
       <button id="recBtn">紀錄</button>
       <button id="pipBtn" hidden>小視窗</button>
       <button id="dockBtn" aria-expanded="true" aria-controls="dock">收起面板</button></div></div>
@@ -40,7 +41,7 @@
         <button id="rep" aria-pressed="true">單曲循環</button></div>
       <div class="pick"><label class="sr" for="track">曲目</label><select id="track"></select><button id="del" hidden>移除</button><label class="btn" for="file">加入音檔</label><input id="file" type="file" accept="audio/*" multiple class="sr"></div>
       <div class="mix"><label for="v-music">音樂</label><input id="v-music" type="range" min="0" max="100"><label for="v-fire">爐火</label><input id="v-fire" type="range" min="0" max="100"><label for="v-wind">風雪</label><input id="v-wind" type="range" min="0" max="100"></div>
-      <div id="ytRow"><button id="amb" aria-pressed="false">環境音：關</button><button id="ytBtn">YT Music</button><div id="ytBar" role="group" aria-label="切換 YT Music 歌單"></div></div>
+      <div id="ytRow"><button id="amb" aria-pressed="false">環境音：關</button><button id="mixBtn">調配</button><button id="ytBtn">YT Music</button><div id="ytBar" role="group" aria-label="切換 YT Music 歌單"></div></div>
     </div>
     <div class="pane" id="notes"><h2 class="sr">備忘錄</h2>
       <form id="add"><label class="sr" for="draft">新的備忘</label><input id="draft" maxlength="300" placeholder="寫一張便條…" autocomplete="off"><button class="main">貼上</button></form>
@@ -74,12 +75,42 @@
 <dialog id="rec" aria-labelledby="recT"><form method="dialog"><h2 id="recT">專注紀錄</h2>
   <div class="recTop"><button type="button" id="recPrev" aria-label="上個月">◀</button><span id="recM" aria-live="polite"></span><button type="button" id="recNext" aria-label="下個月">▶</button></div>
   <div id="recGrid"></div><p id="recSum"></p>
+  <div class="row trio"><button type="button" id="weekBtn">一週小結</button><button type="button" id="mailBtn">信件</button><button type="button" id="bakBtn">備份</button></div>
   <div class="row"><button class="main">關閉</button></div></form></dialog>
+<dialog id="gift" aria-labelledby="giftT"><form method="dialog"><h2 id="giftT">玻璃罐</h2>
+  <p id="bondTxt"></p><div class="bar" aria-hidden="true"><i id="bondFill"></i></div>
+  <div id="giftGrid"></div><p id="giftSay" class="tip" aria-live="polite"></p>
+  <div class="row"><button class="main">關閉</button></div></form></dialog>
+<dialog id="mail" aria-labelledby="mailT"><form method="dialog"><h2 id="mailT">信件</h2>
+  <article id="letter"><p id="letText"></p><p id="letFrom"></p></article>
+  <div class="recTop"><button type="button" id="mailPrev" aria-label="上一封">◀</button><span id="mailN" aria-live="polite"></span><button type="button" id="mailNext" aria-label="下一封">▶</button></div>
+  <div class="row"><button class="main">收好</button></div></form></dialog>
+<dialog id="night" aria-labelledby="nightT"><form method="dialog"><h2 id="nightT">睡前模式</h2>
+  <p>音樂慢慢變小，燈暗下來，時間到就全部安靜。</p>
+  <div id="nightMin" class="seg four" role="group" aria-label="多久以後安靜"></div>
+  <label for="nightMix" class="chk"><input id="nightMix" type="checkbox">換成睡前環境音（雨聲和呼嚕）</label>
+  <div class="row"><button type="button" id="nightGo" class="main">晚安</button><button>先不要</button></div></form></dialog>
+<dialog id="week" aria-labelledby="weekT"><form method="dialog"><h2 id="weekT">一週小結</h2>
+  <div class="recTop"><button type="button" id="weekPrev" aria-label="前一週">◀</button><span id="weekM" aria-live="polite"></span><button type="button" id="weekNext" aria-label="後一週">▶</button></div>
+  <canvas id="card" width="720" height="900" role="img"></canvas>
+  <div class="row"><button type="button" id="weekSave" class="main">存成圖片</button><button>關閉</button></div></form></dialog>
+<dialog id="bak" aria-labelledby="bakT"><form method="dialog"><h2 id="bakT">備份</h2>
+  <p>紀錄、便條、貓咪、信件和設定，都只存在這個瀏覽器。存一份檔案，換手機或清掉瀏覽器資料時就能搬回來。</p>
+  <p class="tip">自己加入的音檔不在備份裡。便條的內容會在檔案裡，別隨便傳給別人。</p>
+  <div class="row"><button type="button" id="bakOut" class="main">存一份備份</button><label class="btn" for="bakFile">讀取備份</label><input id="bakFile" type="file" accept=".json,application/json" class="sr"></div>
+  <div id="bakAsk" hidden><p id="bakSay" role="alert"></p><div class="row"><button type="button" id="bakYes" class="main">換成備份的內容</button><button type="button" id="bakNo">取消</button></div></div>
+  <p id="bakErr" role="alert" hidden></p>
+  <div class="row last"><button>關閉</button></div></form></dialog>
+<dialog id="mixer" aria-labelledby="mixT"><form method="dialog"><h2 id="mixT">環境音調配</h2>
+  <div id="mixSet" class="row" role="group" aria-label="組合"></div>
+  <div id="mixRows" class="mix one"></div>
+  <div id="mixAdd"><label class="sr" for="mixName">組合名稱</label><input id="mixName" maxlength="8" placeholder="替現在的組合取名" autocomplete="off"><button type="button" id="mixSave">存起來</button></div>
+  <div class="row"><button class="main">完成</button></div></form></dialog>
 <dialog id="yt" aria-labelledby="ytT"><h2 id="ytT">YT Music 捷徑</h2>
   <form id="ytFind"><label class="sr" for="ytQ">搜尋 YT Music</label><input id="ytQ" placeholder="搜尋歌曲、歌手、歌單" autocomplete="off"><a id="ytGo" class="btn main" target="_blank" rel="noopener" href="https://music.youtube.com/">開啟</a></form>
   <ul id="ytList"></ul>
   <form id="ytAdd"><p>把常聽的歌單存成捷徑</p><label class="sr" for="ytName">名稱</label><input id="ytName" maxlength="40" placeholder="名稱，例如：讀書歌單" autocomplete="off"><label class="sr" for="ytUrl">連結</label><input id="ytUrl" placeholder="貼上 YT Music 或 YouTube 連結" autocomplete="off"><p id="ytErr" role="alert" hidden>這不是 YT Music 或 YouTube 的連結。</p><button class="main">存成捷徑</button></form>
   <p class="tip" id="ytTip">音樂會在新分頁播放，暫停和切歌請在那邊操作。木屋的爐火和風雪聲會繼續。</p>
   <button id="ytClose">關閉</button></dialog>
-<script src="themes.js?v=20261225f"></script><script src="scene.js?v=20261225f"></script><script src="audio.js?v=20261225f"></script><script src="tube.js?v=20261225f"></script><script src="app.js?v=20261225f"></script>
+<script src="themes.js?v=20261226a"></script><script src="story.js?v=20261226a"></script><script src="scene.js?v=20261226a"></script><script src="audio.js?v=20261226a"></script><script src="tube.js?v=20261226a"></script><script src="app.js?v=20261226a"></script>
 </body></html>

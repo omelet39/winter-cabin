@@ -94,3 +94,13 @@ dialog input[type=number]{width:90px;min-height:44px;background:var(--deep);bord
 .pip #tools{max-height:calc(100vh - 118px);overflow-y:auto}@media(max-width:380px){#pipNext{display:none}#pipBar output{font-size:17px}}
 .pip #tools button,.pip #menuBtn{min-height:34px;padding-block:2px;font-size:16px}.pip .open #tools{gap:4px}.pip #corner{gap:5px;top:6px;right:8px}
 .pip #bubble{display:none}.pip #menuBtn{min-height:28px;font-size:14px;padding-inline:9px}
+
+.seg.four{grid-template-columns:repeat(4,1fr);margin:14px 0 8px}#night p{margin-bottom:4px}.trio{margin-bottom:10px}.trio button{flex:1;padding-inline:4px}
+#gift,#week{width:min(440px,92vw)}#giftGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:14px 0 0}#giftGrid button{display:grid;justify-items:center;gap:4px;padding:8px 2px 6px;font-size:15px;line-height:1.2;white-space:normal;align-content:start}#giftGrid canvas{width:48px;height:48px;image-rendering:pixelated}#giftGrid .no{color:var(--soft);background:var(--deep);box-shadow:none}#giftSay{min-height:3em;white-space:pre-line}#bondTxt{white-space:pre-line;margin-bottom:10px}
+#letter{background:var(--paper);color:#3b1d20;padding:20px 18px;box-shadow:0 4px 0 #b98458;margin-bottom:18px;min-height:190px;display:flex;flex-direction:column;justify-content:space-between;gap:16px}#letText{white-space:pre-line;line-height:1.7}#letFrom{text-align:right}
+#card{display:block;width:100%;max-height:62vh;object-fit:contain;margin-bottom:12px}
+#bak .tip{margin:10px 0}#bakAsk{border-top:2px solid var(--plank);margin-top:12px;padding-top:12px}#bakAsk p{margin-bottom:10px}#bakErr{color:#ffb39a;margin-top:10px}#bak .last{margin-top:12px}
+.mix.one{grid-template-columns:auto minmax(0,1fr);margin:14px 0}#mixSet span{display:inline-flex}#mixSet .x{padding:0 10px;margin-left:2px}#mixAdd{display:flex;gap:8px;margin-bottom:14px}#mixAdd input{flex:1;min-width:0;min-height:44px;background:var(--deep);border:0;padding:4px 12px;border-radius:0}
+#mixer .row,#week .row,#bak .row{align-items:center}
+@media(max-width:640px){.open #tools{display:grid;grid-template-columns:auto auto;justify-content:end}.open #tools button{width:132px;padding-inline:4px}}
+.pip .open #tools{grid-template-columns:1fr 1fr}

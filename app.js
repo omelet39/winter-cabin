@@ -14,8 +14,9 @@
     read: () => Scene.go(312, 238, () => { S.p.pose = 'read'; S.p.swap = 0; Sound.fx('page'); }),
     rest: () => Scene.go(380, 261, () => S.p.pose = 'warm')
   };
+  const tell = []; let night = null; // 睡前模式進行中才有值
   let home = 'rest';
-  const settle = h => { home = h; idle = 0; seat[h](); };
+  const settle = h => { wake(); home = h; idle = 0; seat[h](); };
   const visit = (x, y, pose, fn, stay = 5) => Scene.go(x, y, () => { S.p.pose = pose; idle = stay; fn(); });
   const POEMS = ['柴門聞犬吠，風雪夜歸人。\n劉長卿《逢雪宿芙蓉山主人》', '晚來天欲雪，能飲一杯無？\n白居易《問劉十九》', '夜深知雪重，時聞折竹聲。\n白居易《夜雪》', '寒夜客來茶當酒，竹爐湯沸火初紅。\n杜耒《寒夜》', '溪柴火軟蠻氈暖，我與狸奴不出門。\n陸游《十一月四日風雨大作》', '忽如一夜春風來，千樹萬樹梨花開。\n岑參《白雪歌送武判官歸京》', '孤舟蓑笠翁，獨釣寒江雪。\n柳宗元《江雪》', '梅須遜雪三分白，雪卻輸梅一段香。\n盧梅坡《雪梅》'];
   let cabin = load('name', '') || '小木屋'; if (cabin === '冬夜小木屋') cabin = '小木屋'; // 舊的預設名稱
@@ -44,18 +45,19 @@
     ['shelf', '書櫃：抽一本書', 262, 60, 38, 130, () => visit(284, 204, 'reach', () => { Sound.fx('page'); say(pick(Scene.theme().poems || POEMS), 9); }, 9)],
     ['fire', '壁爐：添柴', 330, 122, 50, 68, () => visit(355, 204, 'reach', () => { S.fire = 1; S.glow = 1.18; Sound.fx('log'); say(pick(Scene.theme().log || ['添了柴，火又旺起來了。'])); })],
     ['cal', '月曆：專注紀錄', 587, 50, 29, 37, () => openRec()],
-    ['jars', '玻璃罐：紙星星', 506, 72, 64, 24, () => say(S.total ? `罐子裡有 ${S.total} 顆紙星星，一顆番茄折一顆。` : '空的罐子。完成一顆番茄，就折一顆星星放進去。')],
+    ['jars', '玻璃罐：星星和小禮物', 506, 72, 64, 24, () => openGift()],
+    ['mail', '信：打開看看', -82, 168, 26, 20, () => visit(-50, 206, 'reach', () => { S.p.dir = -1; Sound.fx('page'); openMail(); }, 3)],
     ['chair', '扶手椅：讀書', 254, 186, 54, 70, () => { setAct('read'); say(T.run ? '翻到剛剛那一頁。' : '書翻開了，按「開始」就專心。'); }],
     ['pot', '茶壺：倒熱可可', 324, 218, 30, 38, () => { const sip = () => { Sound.fx('pour'); say(pick(Scene.theme().tea?.[1] || ['熱可可，加兩顆棉花糖。', '好燙，慢慢喝。', '手也暖起來了。'])); }; if (S.p.pose === 'read') { S.p.sip = 6; sip(); } else visit(376, 250, 'drink', () => { S.p.dir = -1; sip(); }, 7); }],
     ['rug', '地毯：烤火', 360, 226, 40, 38, () => { setAct('rest'); say(pick(Scene.theme().rest || ['把手伸近一點，好暖。'])); }],
     ['cattree', '貓跳台：叫貓來玩', 138, 132, 52, 84, () => { const top = Math.random() < .5; Scene.catGo(top ? 'top' : [128, 216], Scene.catPose(top ? 'sit' : 'play', 12, top ? -1 : 1)); visit(100, 218, 'stand', () => { S.p.dir = 1; say(top ? `${kitty.name || '喵喵'}，跳上去！` : '看，紅色的球球！', 4); }, 8); }],
     ['nest', '貓窩：叫貓回窩', 446, 209, 54, 27, () => { const at = S.cat.at === 'nest'; if (!at) Scene.catGo('nest', Scene.catPose('sleep', 60, -1)); visit(436, 226, 'stand', () => { S.p.dir = 1; say(at ? '噓…睡得正香。' : pick([`${kitty.name || '喵喵'}，回窩睡覺囉！`, '被子拍鬆了，快來躺。']), 4); }, 8); }],
-    ['cat', '貓：摸摸', 296, 212, 34, 28, () => { const [x, y, at] = Scene.catHold(20), bed = at === 'nest' || at === 'bed', up = at !== 'floor' && !bed, left = !up && x > 200; visit(bed ? at === 'bed' ? 492 : 436 : up ? 100 : x + (left ? -31 : 31), bed ? at === 'bed' ? 216 : 226 : up ? 218 : Math.max(206, Math.min(272, y - 2)), 'stand', () => { S.p.dir = up || left ? 1 : -1; S.cat.dir = -S.p.dir; S.cat.awake = 6; Sound.fx('cat'); say(pick(bed ? ['睡眼惺忪地抬起頭，呼嚕呼嚕…', '暖呼呼的，剛睡醒。'] : up ? [kitty.name ? `${kitty.name}在上面當國王。` : '牠在上面當國王。', '伸手才摸得到，呼嚕呼嚕…'] : ['呼嚕呼嚕…', `${kitty.name || '牠'}把頭靠過來蹭了蹭。`, catName() + '說：喵。']), 4); }); }],
+    ['cat', '貓：摸摸', 296, 212, 34, 28, () => { const [x, y, at] = Scene.catHold(20), bed = at === 'nest' || at === 'bed', up = at !== 'floor' && !bed, left = !up && x > 200; visit(bed ? at === 'bed' ? 492 : 436 : up ? 100 : x + (left ? -31 : 31), bed ? at === 'bed' ? 216 : 226 : up ? 218 : Math.max(206, Math.min(272, y - 2)), 'stand', () => { S.p.dir = up || left ? 1 : -1; S.cat.dir = -S.p.dir; S.cat.awake = 6; Sound.fx('cat'); love(1, 'pet'); say(pick(bed ? ['睡眼惺忪地抬起頭，呼嚕呼嚕…', '暖呼呼的，剛睡醒。'] : up ? [kitty.name ? `${kitty.name}在上面當國王。` : '牠在上面當國王。', '伸手才摸得到，呼嚕呼嚕…'] : ['呼嚕呼嚕…', `${kitty.name || '牠'}把頭靠過來蹭了蹭。`, catName() + '說：喵。']), 4); }); }],
     ['gram', '唱機：播放音樂', 436, 106, 50, 84, () => visit(460, 204, 'reach', () => { if (Tube.cur) { const was = Tube.playing; toggleMusic(); say(was ? '唱針抬起來了。' : '繼續放。'); return; } const y = ytOn; toggleMusic(); say(y && !Sound.playing ? '唱針抬起來了。YT Music 要到它的分頁暫停。' : Sound.playing ? `正在放〈${Sound.cur.name}〉` : '唱針抬起來了。'); })],
     ['board', '備忘板：寫便條', 436, 58, 52, 44, () => { openDock(); $('draft').focus({ preventScroll: innerWidth > 899 }); visit(462, 204, 'reach', () => { const n = notes.filter(x => !x.done).length; say(n ? `板子上還有 ${n} 張便條。` : '板子是空的，真清爽。'); }); }],
     ['tree', '聖誕樹：燈飾', 196, 34, 64, 146, () => visit(207, 204, 'reach', () => { S.tree = !S.tree; save('tree', S.tree); Sound.fx('click'); say(S.tree ? '燈亮了，真漂亮。' : '燈關了，先休息一下。'); })]
   ];
-  for (const [id, name, x, y, w, h, fn] of items) { const b = document.createElement('button'), s = document.createElement('span'); b.id = 'spot-' + id; s.textContent = name; b.append(s); b.style.cssText = `left:${(x + Scene.PAD) / Scene.CW * 100}%;top:${(y + Scene.TOP) / Scene.H * 100}%;width:${w / Scene.CW * 100}%;height:${h / Scene.H * 100}%`; if (id === 'tree') s.style.bottom = '80%'; b.onclick = e => { e.stopPropagation(); if (!drag.moved) { pan = 0; b.classList.add('hit'); fn(); } }; b.onpointerleave = b.onblur = () => b.classList.remove('hit'); $('spots').append(b); }
+  for (const [id, name, x, y, w, h, fn] of items) { const b = document.createElement('button'), s = document.createElement('span'); b.id = 'spot-' + id; s.textContent = name; b.append(s); b.style.cssText = `left:${(x + Scene.PAD) / Scene.CW * 100}%;top:${(y + Scene.TOP) / Scene.H * 100}%;width:${w / Scene.CW * 100}%;height:${h / Scene.H * 100}%`; if (id === 'tree') s.style.bottom = '80%'; b.onclick = e => { e.stopPropagation(); if (!drag.moved) { pan = 0; b.classList.add('hit'); wake(); fn(); } }; b.onpointerleave = b.onblur = () => b.classList.remove('hit'); $('spots').append(b); }
 
   /* ===== 鏡頭 ===== */
   let sc = 1, cam = null, camY = null, pan = 0, drag = { on: false, moved: false };
@@ -70,16 +72,17 @@
   w.addEventListener('keyup', e => { delete keys[e.key]; }); w.addEventListener('blur', () => { delete keys.ArrowLeft; delete keys.ArrowRight; });
   w.addEventListener('pointerdown', e => { if (!$('corner').contains(e.target)) menu(false); }); w.addEventListener('keydown', e => { if (e.key === 'Escape' && $('corner').classList.contains('open')) { menu(false); $('menuBtn').focus(); } });
   };
-  world.addEventListener('click', e => { if (drag.moved) return; const r = world.getBoundingClientRect(), x = (e.clientX - r.left) / sc - Scene.PAD, y = (e.clientY - r.top) / sc - Scene.TOP; if (y > 168) { pan = 0; Scene.go(Math.max(-160, Math.min(Scene.XR - 25, x)), Scene.LANE, () => idle = 40); } });
+  world.addEventListener('click', e => { if (drag.moved) return; const r = world.getBoundingClientRect(), x = (e.clientX - r.left) / sc - Scene.PAD, y = (e.clientY - r.top) / sc - Scene.TOP; if (y > 168) { pan = 0; wake(); Scene.go(Math.max(-160, Math.min(Scene.XR - 25, x)), Scene.LANE, () => idle = 40); } });
   const keys = {};
   const typing = e => /INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName) || e.target.isContentEditable || $('set').open || $('yt').open || e.target.ownerDocument.querySelector('dialog[open]');
   const catSpot = $('spot-cat').style;
   Scene.onFrame(dt => {
     catSpot.left = (S.cat.x - 17 + Scene.PAD) / Scene.CW * 100 + '%'; catSpot.top = (S.cat.y - 26 + Scene.TOP) / Scene.H * 100 + '%'; // 熱區跟著貓走
-    if (keys.ArrowLeft || keys.ArrowRight) { const d = keys.ArrowLeft ? -1 : 1, x = Math.max(-160, Math.min(Scene.XR - 25, S.p.x + d * 10)); pan = 0; Scene.go(x, Scene.LANE, () => idle = 40); }
+    if (keys.ArrowLeft || keys.ArrowRight) { const d = keys.ArrowLeft ? -1 : 1, x = Math.max(-160, Math.min(Scene.XR - 25, S.p.x + d * 10)); pan = 0; wake(); Scene.go(x, Scene.LANE, () => idle = 40); }
     if (S.glow > 1) S.glow = Math.max(1, S.glow - dt * .05);
     if (['stand', 'reach', 'drink'].includes(S.p.pose)) { idle -= dt; if (idle <= 0) seat[home](); }
     if (bubT > 0 && (bubT -= dt) <= 0) $('bubble').hidden = true;
+    if (tell.length && bubT <= 0 && !night && !bringing) tell.shift()(); // 排隊等著說的話
     // 鏡頭用畫布座標（含左右延伸）。寬螢幕整個房間置中；窄螢幕跟著角色走
     const [px, py] = Scene.anchor(), P = Scene.PAD, ay = py + Scene.TOP, ax = px + P, vw = stage.clientWidth / sc, vh = stage.clientHeight / sc;
     const my = Math.max(0, Scene.H - vh), wide = vw >= 480;
@@ -112,7 +115,7 @@
   }
   function finish(skipped) {
     const was = T.mode, run = cfg.auto && !(skipped && !T.run);
-    if (was === 'focus') { if (!skipped) { record(Math.round(T.total / 60)); T.round++; } setMode(!skipped && T.round % cfg.every === 0 ? 'long' : 'short', run); settle('rest'); if (!skipped) { Sound.bell(true); say('一顆番茄完成！\n' + gain(), 8); } }
+    if (was === 'focus') { if (!skipped) { record(Math.round(T.total / 60)); T.round++; } setMode(!skipped && T.round % cfg.every === 0 ? 'long' : 'short', run); settle('rest'); if (!skipped) { Sound.bell(true); say('一顆番茄完成！\n' + gain(), 8); reward(); } }
     else { setMode('focus', run); settle(act); if (!skipped) { Sound.bell(false); say('休息夠了，回到位子上。', 8); } }
   }
   function draw() {
@@ -131,7 +134,7 @@
   $('set').addEventListener('click', e => { if (e.target === $('set')) $('set').close(); });
 
   /* ===== 音樂 ===== */
-  Object.assign(Sound.vol, load('vol', {})); Sound.repeat = load('rep', true); Sound.idx = Math.min(load('track', 0), Sound.builtin - 1);
+  for (const [k, v] of Object.entries(load('vol', {}))) if (k in Sound.vol && v >= 0 && v <= 1) Sound.vol[k] = v; Sound.repeat = load('rep', true); Sound.idx = Math.min(load('track', 0), Sound.builtin - 1);
   let ytOn = false; // 使用者剛從捷徑開了 YT Music；只影響唱機動畫，無法得知那邊的播放狀態
   const toggleMusic = () => { if (Tube.cur) Tube.toggle(); else if (ytOn && !Sound.playing) { ytOn = false; drawMusic(); } else if (Sound.playing) Sound.pause(); else Sound.play(); };
   let told = false;
@@ -150,6 +153,19 @@
   $('play').onclick = () => Tube.cur ? Tube.toggle() : Sound.playing ? Sound.pause() : Sound.play(); $('prev').onclick = () => Tube.cur ? Tube.prev() : Sound.play(Sound.idx - 1); $('next').onclick = () => Tube.cur ? Tube.next() : Sound.play(Sound.idx + 1); $('track').onchange = e => { if (e.target.value !== 'yt') Sound.play(+e.target.value); };
   $('rep').onclick = () => { if (Tube.cur) { Tube.repeat = !Tube.repeat; drawMusic(); return; } Sound.repeat = !Sound.repeat; save('rep', Sound.repeat); drawMusic(); }; $('amb').onclick = () => { Sound.ambience = !Sound.ambience; drawMusic(); };
   for (const k of ['music', 'fire', 'wind']) { const e = $('v-' + k); e.value = Sound.vol[k] * 100; e.oninput = () => { Sound.vol[k] = e.value / 100; if (k !== 'music' && !Sound.ambience) { Sound.ambience = true; drawMusic(); } Sound.applyVol(); if (k === 'music') Tube.volume(Sound.vol.music); save('vol', Sound.vol); }; }
+  // 環境音調配：每種聲音各自調，也可以存成組合
+  const MIXN = { fire: '爐火', wind: '風雪', rain: '雨聲', page: '翻書', purr: '貓呼嚕', chime: '風鈴', cricket: '蟲鳴' }, MIXK = Object.keys(MIXN);
+  const MIX0 = [['讀書', { fire: .4, wind: .1, rain: .2, page: .5 }], ['睡前', { fire: .25, rain: .4, purr: .35 }], ['下雨天', { fire: .3, wind: .15, rain: .8 }], ['夏夜', { wind: .1, chime: .35, cricket: .4 }]];
+  let mixes = load('mix', []); const sameMix = m => MIXK.every(k => Math.abs((m[k] || 0) - Sound.vol[k]) < .006), nowMix = () => Object.fromEntries(MIXK.map(k => [k, Sound.vol[k]]));
+  const drawMix = () => {
+    for (const k of MIXK) { $('m-' + k).value = Sound.vol[k] * 100; if ($('v-' + k)) $('v-' + k).value = Sound.vol[k] * 100; }
+    $('mixSet').replaceChildren(...[...MIX0, ...mixes].map(([n, m], i) => { const s = document.createElement('span'), b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.setAttribute('aria-pressed', sameMix(m)); b.onclick = () => setMix(m); s.append(b); if (i >= MIX0.length) { const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.textContent = '×'; x.setAttribute('aria-label', '刪除組合：' + n); x.onclick = () => { mixes.splice(i - MIX0.length, 1); save('mix', mixes); drawMix(); }; s.append(x); } return s; }));
+    $('mixSave').disabled = mixes.length >= 8;
+  };
+  const setMix = (m, keepIt = true) => { for (const k of MIXK) Sound.vol[k] = m[k] || 0; Sound.ambience = true; if (keepIt) save('vol', Sound.vol); drawMusic(); drawMix(); };
+  for (const k of MIXK) { const l = document.createElement('label'), e = document.createElement('input'); l.htmlFor = e.id = 'm-' + k; l.textContent = MIXN[k]; e.type = 'range'; e.min = 0; e.max = 100; e.oninput = () => { Sound.vol[k] = e.value / 100; if (!Sound.ambience) Sound.ambience = true; Sound.applyVol(); save('vol', Sound.vol); drawMusic(); drawMix(); }; $('mixRows').append(l, e); }
+  $('mixBtn').onclick = () => { $('mixRows').querySelector('label[for=m-wind]').textContent = document.querySelector('label[for=v-wind]').textContent; drawMix(); $('mixer').showModal(); };
+  $('mixSave').onclick = () => { const n = $('mixName').value.trim() || '我的組合'; if (mixes.length >= 8) return; mixes.push([n, nowMix()]); save('mix', mixes); $('mixName').value = ''; drawMix(); }; $('mixName').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('mixSave').click(); } };
   // 自己的音檔存在這個瀏覽器的 IndexedDB
   let idb = null; const store = m => idb && idb.transaction('songs', m).objectStore('songs');
   const addSong = (name, blob, key) => { const o = { name, url: URL.createObjectURL(blob), key }; Sound.own.push(o); return o; };
@@ -263,7 +279,7 @@
   $('catName').value = kitty.name || ''; nameCat();
   $('catName').oninput = () => { kitty.name = $('catName').value.trim(); save('kitty', kitty); nameCat(); };
   $('catName').onchange = () => { if (kitty.name) { Sound.fx('cat'); say(`${kitty.name}，這是你的新名字。`); } };
-  $('look').onclick = () => $('wear').showModal(); for (const d of ['wear', 'rec']) $(d).addEventListener('click', e => { if (e.target === $(d)) $(d).close(); });
+  $('look').onclick = () => $('wear').showModal(); for (const d of ['wear', 'rec', 'gift', 'mail', 'night', 'week', 'bak', 'mixer']) $(d).addEventListener('click', e => { if (e.target === $(d)) $(d).close(); });
 
   /* ===== 專注紀錄 ===== */
   let month = 0;
@@ -280,6 +296,105 @@
   }
   const openRec = () => { month = 0; drawRec(); $('rec').showModal(); }; $('recBtn').onclick = openRec; $('recPrev').onclick = () => { month--; drawRec(); }; $('recNext').onclick = () => { month++; drawRec(); };
 
+  /* ===== 貓咪的心情和小禮物 =====
+     p 是親近程度，只會增加不會減少。摸摸一天最多算 5 次。 */
+  const bond = Object.assign({ p: 0, d: '', pet: 0, wait: 0, gifts: {} }, load('bond', {})), LV = [[0, '剛認識'], [15, '熟悉了'], [45, '好朋友'], [100, '家人']];
+  const lv = () => LV.filter(l => bond.p >= l[0]).length - 1; S.bond = lv();
+  const petToday = () => { if (bond.d !== day()) { bond.d = day(); bond.pet = 0; } return bond.pet; };
+  function love(n, why) {
+    if (why === 'pet') { if (petToday() >= 5) return; bond.pet++; } const was = lv(); bond.p += n; S.bond = lv(); save('bond', bond);
+    if (S.bond > was) tell.push(() => say([, `${catName()}開始會自己跑來蹭你了。`, `${catName()}把你當成好朋友了。`, `${catName()}決定了，這裡就是牠的家。`][S.bond], 7));
+  }
+  let bringing = null;
+  function bring() { // 叼一個小禮物走到你旁邊。收藏先存好，走過來只是表演
+    const k = themeKey.split('-')[0] || 'winter', all = Story.GIFTS.filter(q => !q.season || q.season === k || { newyear: 'winter', dragon: 'summer', moon: 'autumn', halloween: 'autumn' }[k] === q.season), fresh = all.filter(q => !bond.gifts[q.id]);
+    const q = pick(fresh.length && Math.random() < .75 ? fresh : all), first = !bond.gifts[q.id]; (bond.gifts[q.id] ||= { n: 0, d: day() }).n++; bond.wait = 0; save('bond', bond);
+    tell.push(() => {
+      const p = S.p, at = { warm: [412, 263], read: [262, 272], work: [78, 214] }[p.pose] || [p.x + (p.x > 400 ? -30 : 30), Math.max(212, Math.min(272, p.y + 2))]; bringing = { q, first };
+      Scene.catGo(at, () => { S.carry = null; S.cat.dir = p.x > S.cat.x ? 1 : -1; S.cat.awake = 6; }); S.carry = q.id;
+    });
+  }
+  Scene.onFrame(() => { if (!bringing || S.carry) return; const { q, first } = bringing; bringing = null; say(`${catName()}叼來一個${q.name}。\n${first ? q.say : '又一個，牠好像很喜歡。'}`, 7); });
+  function reward() { // 完成一顆番茄：貓更親近，有時帶禮物；當天第一顆會收到信
+    love(3); const none = !Object.keys(bond.gifts).length; bond.wait++; if (none || bond.wait >= 4 || Math.random() < .3 + S.bond * .05) bring(); else save('bond', bond);
+    if (post.d !== day()) { const id = Story.nextLetter(themeKey, post.box.map(x => x.i)); post.box = [...post.box.filter(x => x.i !== id), { i: id, d: day() }]; post.d = day(); post.fresh = 1; save('mail', post); tell.push(() => { mailSpot(); Sound.fx('knock'); say('有人從門縫塞了一封信進來。', 7); }); }
+  }
+  const openGift = () => {
+    const c = S.cat, l = lv(), nx = LV[l + 1], got = Story.GIFTS.filter(q => bond.gifts[q.id]).length, mood = c.pose === 'sleep' ? '正在睡覺，別吵牠。' : petToday() >= 5 ? '今天被摸得很滿足。' : today().n ? '看你這麼認真，牠也很開心。' : '想要你摸摸牠。';
+    $('bondTxt').textContent = `${S.total ? `紙星星 ${S.total} 顆，一顆番茄折一顆。` : '完成一顆番茄，就會折一顆紙星星放進來。'}\n${catName()}和你：${LV[l][1]}\n心情：${mood}`; $('bondFill').style.width = (nx ? (bond.p - LV[l][0]) / (nx[0] - LV[l][0]) * 100 : 100) + '%';
+    $('giftGrid').replaceChildren(...Story.GIFTS.map(q => { const h = bond.gifts[q.id], b = document.createElement('button'), v = document.createElement('canvas'); b.type = 'button'; v.width = v.height = 8; if (h) Story.paint(v.getContext('2d'), q.id); else { b.className = 'no'; const x = v.getContext('2d'); x.fillStyle = '#5a2f2a'; for (const [a, c2, w] of [[2, 1, 4], [5, 2, 1], [4, 3, 2], [3, 4, 1], [3, 6, 1]]) x.fillRect(a, c2, w, 1); } b.append(v, h ? q.name : '還沒有'); b.onclick = () => { $('giftSay').textContent = h ? `${q.name}，${h.n} 個。第一次是 ${h.d.replace(/^\d+-(\d+)-(\d+)$/, '$1 月 $2 日')}。\n${q.say}` : q.season ? `要等${{ spring: '春天', summer: '夏天', autumn: '秋天', winter: '冬天' }[q.season]}才找得到。` : '牠還沒找到這個。'; }; return b; }));
+    $('giftSay').textContent = `${catName()}帶回來 ${got} 種小禮物，共有 ${Story.GIFTS.length} 種。\n專心的時候，牠會去找新的。`; $('gift').showModal();
+  };
+
+  /* ===== 信件 ===== */
+  const post = Object.assign({ box: [], d: '', fresh: 0 }, load('mail', {})); post.box = post.box.filter(x => x && Story.letter(x.i)); let mailAt = 0;
+  const mailSpot = () => { S.mail = post.fresh; $('spot-mail').hidden = !post.fresh; }; mailSpot();
+  const drawMail = () => { const n = post.box.length, x = post.box[mailAt], l = x && Story.letter(x.i); $('letText').textContent = l ? l.text : '還沒有信。\n每天完成第一顆番茄，就會有一封信塞進門縫。'; $('letFrom').textContent = l ? l.from : ''; $('mailN').textContent = l ? `${String(x.d).replace(/^\d+-(\d+)-(\d+)$/, '$1 月 $2 日')}，第 ${mailAt + 1}／${n} 封` : ''; $('mailPrev').disabled = mailAt <= 0; $('mailNext').disabled = mailAt >= n - 1; };
+  const openMail = () => { mailAt = Math.max(0, post.box.length - 1); if (post.fresh) { post.fresh = 0; save('mail', post); mailSpot(); } drawMail(); $('mail').showModal(); };
+  $('mailPrev').onclick = () => { mailAt--; drawMail(); }; $('mailNext').onclick = () => { mailAt++; drawMail(); }; $('mailBtn').onclick = () => { $('rec').close(); openMail(); };
+
+  /* ===== 睡前模式 ===== */
+  let nightMin = load('nightMin', 30); if (![15, 30, 45, 60].includes(nightMin)) nightMin = 30;
+  const drawNight = () => $('nightMin').replaceChildren(...[15, 30, 45, 60].map(n => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n + ' 分'; b.setAttribute('aria-pressed', n === nightMin); b.onclick = () => { nightMin = n; save('nightMin', n); drawNight(); }; return b; }));
+  $('nightMix').checked = load('nightMix', true); $('nightMix').onchange = e => save('nightMix', e.target.checked);
+  $('nightBtn').onclick = () => { if (night) { wake(); seat.rest(); return; } menu(false); drawNight(); $('night').showModal(); };
+  $('nightGo').onclick = () => {
+    $('night').close(); if (T.run) { T.left = Math.max(1, remain()); T.run = false; keep(); draw(); }
+    const mix = nowMix(), amb = Sound.ambience, ms = nightMin * 60000; Sound.init();
+    Scene.go(492, 216, () => { S.p.pose = 'sleep'; idle = 1e9; }); if (S.cat.at !== 'nest') Scene.catGo('nest', Scene.catPose('sleep', nightMin * 60, -1)); else S.cat.rest = nightMin * 60;
+    night = { at: Date.now(), ms, mix, amb, lamp: S.lamp }; if ($('nightMix').checked) setMix(MIX0[1][1], false); S.lamp = false; S.dimTo = .45; sky(); $('nightBtn').textContent = '起床'; say(`晚安。${nightMin} 分鐘後會全部安靜下來。`, 6);
+  };
+  function nightTick() {
+    if (!night || night.done) return; const k = Math.min(1, (Date.now() - night.at) / night.ms); S.dimTo = .45 + k * .55; Sound.fade = 1 - k ** 1.6; if (Tube.cur) Tube.volume(Sound.vol.music * Sound.fade);
+    if (k >= 1) { night.done = 1; if (Sound.playing) Sound.pause(); if (Tube.cur && Tube.playing) Tube.toggle(); Sound.ambience = false; drawMusic(); setTimeout(unfade, 2500); } // 等聲音收乾淨再把音量還原
+  }
+  const unfade = () => { if (night && !night.done) return; Sound.fade = 1; if (Tube.cur) Tube.volume(Sound.vol.music); };
+  function wake() { // 點任何東西、走動或開始計時都會起床
+    if (!night) return; const n = night; night = null; S.lamp = n.lamp; S.dimTo = 0; Object.assign(Sound.vol, n.mix); if (!n.done) { Sound.ambience = n.amb; unfade(); } drawMusic(); drawMix(); sky(); $('nightBtn').textContent = '睡前'; say(n.done ? '睡得好嗎？' : '起來走走。', 3);
+  }
+  setInterval(nightTick, 1000);
+
+  /* ===== 存檔案：手機用分享選單，電腦直接下載 ===== */
+  async function giveFile(blob, name) {
+    const fl = new File([blob], name, { type: blob.type }); if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [fl] })) try { await navigator.share({ files: [fl] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+
+  /* ===== 一週小結 ===== */
+  let weekAt = 0; const hmText = t => t < 60 ? `${t} 分鐘` : `${Math.floor(t / 60)} 小時${t % 60 ? ` ${t % 60} 分` : ''}`;
+  const weekOf = k => { const n = new Date(), mon = n.getDate() - (n.getDay() + 6) % 7 + k * 7; return Array.from({ length: 7 }, (_, i) => { const d = new Date(n.getFullYear(), n.getMonth(), mon + i); return { d, ...(log[dkey(d)] || { n: 0, m: 0 }) }; }); };
+  async function drawWeek() {
+    try { await document.fonts.load('40px "Cubic 11"', '小木屋'); } catch { }
+    const W = weekOf(weekAt), prev = weekOf(weekAt - 1).reduce((a, x) => a + x.m, 0), sum = W.reduce((a, x) => a + x.m, 0), cnt = W.reduce((a, x) => a + x.n, 0), top = Math.max(...W.map(x => x.m)), best = W.findIndex(x => x.m === top), c = $('card'), x = c.getContext('2d'), md = d => `${d.getMonth() + 1}/${d.getDate()}`, DAY = '一二三四五六日';
+    const F = (s, px, py, size, col = '#fbead0', al = 'left', max) => { x.font = `${size}px "Cubic 11","PingFang TC","Microsoft JhengHei",sans-serif`; x.fillStyle = col; x.textAlign = al; x.fillText(s, px, py, max); }, B = (px, py, w, h, col) => { x.fillStyle = col; x.fillRect(px, py, w, h); };
+    x.imageSmoothingEnabled = false; B(0, 0, 720, 900, '#3b1d20'); x.drawImage($('scene'), 380, 48, 336, 148, 24, 24, 672, 296); for (const r of [[0, 0, 720, 8], [0, 892, 720, 8], [0, 0, 8, 900], [712, 0, 8, 900], [24, 320, 672, 6]]) B(...r, '#8f573d');
+    F(cabin, 40, 384, 40, '#fff0cc', 'left', 420); F(`${md(W[0].d)} 到 ${md(W[6].d)}`, 680, 382, 28, '#dcb797', 'right');
+    F(sum ? hmText(sum) : '還沒有紀錄', 40, 452, 52, '#ffb45e'); F(sum ? `${cnt} 顆番茄` : '', 680, 450, 32, '#fbead0', 'right');
+    const y0 = 690; B(40, y0, 640, 4, '#8f573d'); W.forEach((w, i) => { const px = 52 + i * 91, h = top ? Math.round(w.m / top * 176 / 8) * 8 : 0, now = dkey(w.d) === dkey(new Date()); if (w.m) { B(px, y0 - Math.max(8, h), 64, Math.max(8, h), i === best ? '#ff8a42' : '#a9522c'); B(px, y0 - Math.max(8, h), 64, 5, i === best ? '#ffc085' : '#d96f35'); F(w.m, px + 32, y0 - Math.max(8, h) - 10, 22, '#dcb797', 'center'); } F(DAY[i], px + 32, y0 + 38, 28, now ? '#a9d3ea' : '#dcb797', 'center'); });
+    const gifts = Story.GIFTS.filter(q => bond.gifts[q.id]).slice(-6), lines = sum ? [`最認真的是星期${DAY[best]}`, prev ? sum >= prev ? `比前一週多 ${hmText(sum - prev)}` : '比前一週悠閒一點' : `專心了 ${W.filter(w => w.n).length} 天`] : ['完成一顆番茄', '這裡就會長出一根柱子'];
+    F(lines[0], 178, 794, 28); F(lines[1], 178, 836, 28, '#dcb797'); const k = document.createElement('canvas'); k.width = k.height = 34; Scene.paintCat(k, kitty.coat, nk()); x.drawImage(k, 34, 748, 136, 136); gifts.forEach((q, i) => Story.paint(x, q.id, 640 - (i % 3) * 52, 764 + Math.floor(i / 3) * 52, 5));
+    c.setAttribute('aria-label', `${md(W[0].d)} 到 ${md(W[6].d)}，專注 ${hmText(sum)}，${cnt} 顆番茄。${lines.join('，')}。`); $('weekM').textContent = weekAt ? weekAt === -1 ? '上週' : `${-weekAt} 週前` : '這週'; $('weekNext').disabled = weekAt >= 0;
+  }
+  $('weekBtn').onclick = () => { weekAt = 0; $('rec').close(); drawWeek(); $('week').showModal(); }; $('weekPrev').onclick = () => { weekAt--; drawWeek(); }; $('weekNext').onclick = () => { weekAt++; drawWeek(); };
+  $('weekSave').onclick = () => $('card').toBlob(b => b && giveFile(b, `小木屋-一週小結-${dkey(weekOf(weekAt)[0].d)}.png`), 'image/png');
+
+  /* ===== 備份 ===== */
+  const obj = v => v && typeof v === 'object' && !Array.isArray(v), str = v => typeof v === 'string', num = v => Number.isFinite(v), bool = v => typeof v === 'boolean', arr = Array.isArray;
+  const KEEP = { // 每一項都要長得對才收
+    name: str, act: v => ['work', 'read'].includes(v), look: v => ['boy', 'girl'].includes(v), when: v => v in WHEN, weather: v => [0, 1, 2].includes(v), lamp: bool, tree: bool, rep: bool, track: v => Number.isInteger(v) && v >= 0, cur: v => v === null || str(v), wear: obj, kitty: v => obj(v) && Scene.coats().some(c => c[0] === v.coat) && (v.name === undefined || str(v.name)),
+    cfg: v => obj(v) && ['focus', 'short', 'long', 'every'].every(k => v[k] === undefined || num(v[k]) && v[k] > 0 && v[k] <= 180), stat: v => obj(v) && (v.n === undefined || num(v.n) && num(v.m)), log: v => obj(v) && Object.entries(v).every(([k, r]) => /^\d+-\d+-\d+$/.test(k) && obj(r) && num(r.n) && num(r.m)), vol: obj, mix: v => arr(v) && v.every(m => arr(m) && str(m[0]) && obj(m[1])),
+    notes: v => arr(v) && v.every(n => obj(n) && str(n.id) && str(n.text) && bool(n.done) && num(n.t)), yt: v => arr(v) && v.every(y => obj(y) && str(y.id) && str(y.name) && str(y.url)), bond: v => obj(v) && num(v.p) && obj(v.gifts) && Object.values(v.gifts).every(q => obj(q) && num(q.n) && str(q.d)), mail: v => obj(v) && arr(v.box) && v.box.every(q => obj(q) && str(q.i) && str(q.d)), nightMin: num, nightMix: bool, tvLeft: bool, tvW: num, tvMin: bool
+  };
+  const bakReset = () => { $('bakAsk').hidden = $('bakErr').hidden = true; back = null; }; let back = null;
+  $('bakBtn').onclick = () => { $('rec').close(); bakReset(); $('bak').showModal(); };
+  $('bakOut').onclick = () => { const data = {}; for (const k in KEEP) { const v = load(k, undefined); if (v !== undefined) data[k] = v; } giveFile(new Blob([JSON.stringify({ app: 'winter-cabin', v: 1, date: day(), data })], { type: 'application/json' }), `小木屋備份-${day()}.json`); };
+  $('bakFile').onchange = async e => {
+    const fl = e.target.files[0]; e.target.value = ''; bakReset(); if (!fl) return;
+    try { if (fl.size > 5e6) throw 0; const j = JSON.parse(await fl.text()); if (j.app !== 'winter-cabin' || !obj(j.data)) throw 0; const d = Object.entries(j.data).filter(([k, v]) => Object.hasOwn(KEEP, k) && KEEP[k](v)); if (!d.length) throw 0; back = Object.fromEntries(d); const n = Object.values(back.log || {}).reduce((a, r) => a + r.n, 0); $('bakSay').textContent = `這份備份${str(j.date) ? `是 ${j.date.slice(0, 10)} 存的，` : ''}有 ${n} 顆番茄、${(back.notes || []).length} 張便條。現在這裡的 ${S.total} 顆番茄和 ${notes.length} 張便條會被換掉。`; $('bakAsk').hidden = false; $('bakYes').focus(); } catch { $('bakErr').textContent = '這個檔案不是小木屋的備份，或是內容壞了。原本的資料沒有動。'; $('bakErr').hidden = false; }
+  };
+  $('bakNo').onclick = bakReset;
+  $('bakYes').onclick = () => { if (!back) return; const ks = [...Object.keys(KEEP), 'timer', 'dirty'].map(k => 'cabin.' + k), old = ks.map(k => localStorage.getItem(k)), put = vs => ks.forEach((k, i) => vs[i] == null ? localStorage.removeItem(k) : localStorage.setItem(k, vs[i])); try { put(ks.map(k => { const v = back[k.slice(6)]; return v === undefined ? null : JSON.stringify(v); })); } catch { put(old); $('bakErr').textContent = '這個瀏覽器存不下，原本的資料沒有動。'; $('bakErr').hidden = false; return; } if (pip) pip.close(); window.location.reload(); };
+
   /* ===== 螢幕不熄 ===== */
   let lock = null, asking = false;
   const awake = async () => { const want = T.run && cfg.awake !== false && document.visibilityState === 'visible'; if (!want) { lock?.release().catch(() => { }); lock = null; return; } if (lock || asking || !navigator.wakeLock) return; asking = true; try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => lock = null); } catch { } asking = false; };
@@ -291,10 +406,10 @@
     fox: () => { S.ev = { k: 'fox', t: 0 }; say('窗外有隻狐狸走過去了。'); }, deer: () => { S.ev = { k: 'deer', t: 0 }; say('噓…外面有一隻鹿。'); }, rabbit: () => { S.ev = { k: 'rabbit', t: 0 }; say('有隻兔子跳過去了！'); },
     star: () => { S.ev = { k: 'star', t: 0 }; say('流星！快許願。'); }, parcel: () => { if (S.doorTo) return EV.fox(); S.parcel = 1; Sound.fx('knock'); say('叩叩叩…門口好像有東西。', 7); }
   };
-  Scene.onFrame(dt => { if ((S.nextEv -= dt) > 0) return; S.nextEv = 240 + Math.random() * 300; const k = Object.keys(EV).filter(k => k !== 'star' || (!S.dayTo && S.weather !== 1)).filter(k => k !== 'parcel' || !S.parcel); EV[S.forceEv || pick(k)](); S.forceEv = null; });
+  Scene.onFrame(dt => { if (night || (S.nextEv -= dt) > 0) return; S.nextEv = 240 + Math.random() * 300; const k = Object.keys(EV).filter(k => k !== 'star' || (!S.dayTo && S.weather !== 1)).filter(k => k !== 'parcel' || !S.parcel); EV[S.forceEv || pick(k)](); S.forceEv = null; });
 
-  // 時間：夜晚／白天／自動（照裝置時鐘，6 點到 18 點算白天）
-  let when = load('when', 'night'); const WHEN = { night: '夜晚', day: '白天', auto: '自動' };
+  // 時間：夜晚／清晨／白天／黃昏／自動（照裝置時鐘，5 到 7 點是清晨、17 到 19 點是黃昏）
+  let when = load('when', 'night'); const WHEN = { night: '夜晚', dawn: '清晨', day: '白天', dusk: '黃昏', auto: '自動' };
   const wxText = a => a[S.weather < 2 ? S.weather : S.dayTo ? 2 : 3];
   const drawWeather = () => { $('weather').textContent = '天氣：' + wxText(Scene.theme().wx); };
   $('weather').onclick = () => { S.weather = (S.weather + 1) % 3; save('weather', S.weather); drawWeather(); say(wxText(Scene.theme().wsay)); };
@@ -302,19 +417,20 @@
   const menu = open => { $('corner').classList.toggle('open', open); $('menuBtn').setAttribute('aria-expanded', open); $('menuBtn').textContent = open ? '收起選單' : '選單'; };
   menu(false); $('menuBtn').onclick = () => menu(!$('corner').classList.contains('open'));
   input(window);
-  const sky = snap => { const h = new Date().getHours(); S.dayTo = when === 'day' || (when === 'auto' && h >= 6 && h < 18) ? 1 : 0; if (snap) S.day = S.dayTo; drawWeather(); };
+  const nowIs = () => { if (night) return 'night'; if (when !== 'auto') return when; const h = new Date().getHours(); return h < 5 || h >= 19 ? 'night' : h < 7 ? 'dawn' : h < 17 ? 'day' : 'dusk'; };
+  const sky = snap => { const k = nowIs(); S.dayTo = k === 'night' ? 0 : 1; S.twTo = k === 'dawn' || k === 'dusk' ? 1 : 0; if (S.twTo) { if (S.twK !== k && S.tw > .5) S.tw = .3; S.twK = k; } if (snap) { S.day = S.dayTo; S.tw = S.twTo; } drawWeather(); };
   const setWhen = (w, snap) => { when = w; save('when', w); $('when').textContent = '時間：' + WHEN[w]; sky(snap); };
   setWhen(WHEN[when] ? when : 'night', true); setInterval(sky, 60000, false);
-  $('when').onclick = () => { setWhen({ night: 'day', day: 'auto', auto: 'night' }[when]); say(when === 'auto' ? '照現在的時間，' + (S.dayTo ? '是白天。' : '是晚上。') : S.dayTo ? '天亮了，早安。' : Scene.theme().out ? '天黑了，晚安。' : '天黑了，把火生旺一點。'); };
+  $('when').onclick = () => { wake(); const ks = Object.keys(WHEN); setWhen(ks[(ks.indexOf(when) + 1) % ks.length]); const k = nowIs(); say(when === 'auto' ? `照現在的時間，是${k === 'night' ? '晚上' : WHEN[k]}。` : k === 'dawn' ? '天剛亮，還帶一點粉紅色。' : k === 'dusk' ? '夕陽照進來了，整間屋子都是橘色的。' : k === 'day' ? '太陽升高了，早安。' : Scene.theme().out ? '天黑了，晚安。' : '天黑了，把火生旺一點。'); };
 
   S.weather = load('weather', 0); S.lamp = load('lamp', true); S.tree = load('tree', true);
-  if (T.run && remain() <= 0) { const m = T.mode; if (m === 'focus') { record(Math.round(T.total / 60)); T.round++; } setMode(m === 'focus' ? 'short' : 'focus'); }
+  if (T.run && remain() <= 0) { const m = T.mode; if (m === 'focus') { record(Math.round(T.total / 60)); T.round++; setTimeout(reward); } setMode(m === 'focus' ? 'short' : 'focus'); }
   if (T.run && T.mode === 'focus') { home = act; const p = S.p; p.pose = act; if (act === 'read') p.x = 312; }
   drawMusic(); drawNotes(); draw(); const beat = () => { if (T.run && remain() <= 0) finish(false); else draw(); }; setInterval(beat, 250);
 
   /* ===== 置頂小視窗（電腦版 Chrome / Edge 的 Document Picture-in-Picture） =====
      把整個場景搬過去，原網頁留下番茄鐘、音樂和便條；關掉就搬回來。YouTube 播放器不搬，搬了會重新載入。 */
-  const PIP = window.documentPictureInPicture, away = $('away'), moved = ['door', 'wear', 'rec'];
+  const PIP = window.documentPictureInPicture, away = $('away'), moved = ['door', 'wear', 'rec', 'gift', 'mail', 'night', 'week', 'bak'];
   if (PIP && matchMedia('(pointer: fine)').matches) {
     $('pipBtn').hidden = false; let since = 0;
     const home2 = () => { // 搬回原網頁

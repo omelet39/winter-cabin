@@ -13,7 +13,13 @@ const Scene = (() => {
   const S = {
     t: 0, fire: 1, lamp: true, tree: true, weather: 0, music: false, logs: 0, papers: 2,
     p: { x: 380, y: 261, dir: 1, pose: 'warm', path: [], cb: null, f: 0, cozy: false, swap: 0, sip: 0, thirst: 40 },
-    cat: { awake: 0 }, glow: 1, day: 0, dayTo: 0, door: 0, doorTo: 0, total: 0, days: {}, ev: null, parcel: 0
+    cat: { awake: 0 }, glow: 1, day: 0, dayTo: 0, door: 0, doorTo: 0, total: 0, days: {}, ev: null, parcel: 0,
+    tw: 0, twTo: 0, twK: 'dusk', dim: 0, dimTo: 0, bond: 0, carry: null, mail: 0 // 晨昏、睡前變暗、貓的親近程度、貓叼著的東西、門口的信
+  };
+  // 清晨和黃昏：在白天的底子上換天色和光。amb 房間、beam 窗光、tint 蓋在風景上
+  const TWI = {
+    dawn: { sky: ['#7f8fc4', '#a99bcb', '#d3a9c6', '#f0b9b8', '#fbceb2', '#ffe3bd'], tint: '#f3a9a8', amb: [176, 154, 176], beam: [255, 196, 178] },
+    dusk: { sky: ['#4a4a86', '#7a5490', '#b8608a', '#e87a68', '#f9a155', '#ffcb72'], tint: '#e0653f', amb: [164, 122, 122], beam: [255, 158, 92] }
   };
   const WINTER = { name: '冬天', accent: '#b8453f', fire: 1, scarf: true, slotName: '聖誕樹：燈飾', wx: ['小雪', '風雪', '放晴', '極光'], wsay: ['雪慢慢地下。', '風雪變大了，還好在屋裡。', '雪停了，太陽出來了！', '雪停了，是極光！'] };
   let TH = WINTER; // 目前的主題，只記跟冬天不同的地方，見 themes.js
@@ -196,6 +202,7 @@ const Scene = (() => {
       g.drawImage(night, x, y);
     }
     if (dy > 0) { g.globalAlpha = dy; sky(TH.skyD || ['#6fb3df', '#86c2e6', '#9dd0ea', '#b6deef', '#cfe9f3', '#e4f2f5']); if (S.weather !== 2 && !(TH.out && !S.weather)) { g.globalAlpha = dy * (S.weather ? TH.out ? .3 : .75 : .3); R(g, x, y, w, h, '#b9c8d4'); g.globalAlpha = dy; } g.drawImage(dayImg, x, y); g.globalAlpha = 1; }
+    if (S.tw > 0) { const T = TWI[S.twK], k = S.weather === 1 ? .55 : 1; g.globalAlpha = S.tw * k; sky(T.sky); g.globalAlpha = S.tw; g.drawImage(dayImg, x, y); g.globalAlpha = S.tw * .3; R(g, x, y, w, h, T.tint); g.globalAlpha = 1; }
     scenery(x, y, w, h);
     TH.sky?.(g, x, y, w, t, S); particles(x, y, w, h);
     g.restore();
@@ -207,11 +214,11 @@ const Scene = (() => {
     if (fx === 'snow') { const v = k ? 2.1 : 1; for (let i = 0; i < (k ? 90 : 40); i++) { const q = f(i); put(mod(q[0] + Math.sin(t + q[3]) * 3 + (k ? t * 16 : 0), w), (q[1] * h / 66 + t * 22 * q[2] * v) % (h + 4) - 2, q[2] > .6 ? 2 : 1, q[2] > .6 ? 2 : 1, '#fff'); } }
     else if (fx === 'petal' || fx === 'leaf' || fx === 'wheat') { const cs = { petal: ['#ffe3ea', '#f7b6c9', '#fff'], leaf: ['#f59a45', '#d9552e', '#ffd46a'], wheat: ['#ffe9a0', '#f7c558', '#fff3c4'] }[fx], n = { petal: [22, 64], leaf: [13, 40], wheat: [12, 40] }[fx][k]; for (let i = 0; i < n; i++) { const q = f(i), fl = Math.sin(t * 3 + q[3]) > 0; put(mod(q[0] + Math.sin(t * .9 + q[3]) * 6 + t * (k ? 26 : 6), w), (q[1] * h / 66 + t * (fx === 'wheat' ? 4 : 10) * q[2] * (k ? 1.8 : 1)) % (h + 4) - 2, fl ? 2 : fx === 'leaf' ? 2 : 1, fl || fx !== 'leaf' ? 1 : 2, cs[i % 3]); } }
     else if (fx === 'rain') { const c = S.day > .5 ? 'rgba(235,246,250,.75)' : 'rgba(170,205,225,.6)'; for (let i = 0; i < (k ? 80 : 34); i++) { const q = f(i), py = (q[1] * h / 66 + t * (k ? 130 : 85) * (.6 + q[2] * .5)) % (h + 8) - 6; put(mod(q[0] - py * .14, w), py, 1, k ? 6 : 4, c); if (i % 5 === 0) { const u = (t * 2 + q[3]) % 1; put(q[0] - u * 2, h - 5 - q[2] * 10, 1 + u * 4, 1, c); } } }
-    else if (fx === 'firefly') { if (S.day < .6) for (let i = 0; i < 17; i++) { const q = f(i), a = Math.sin(t * 1.3 + q[3] * 3); if (a < 0) continue; const px = q[0] / 66 * w + Math.sin(t * .4 + q[3]) * 7, py = h * .55 + q[1] / 66 * h * .42 + Math.cos(t * .5 + q[3] * 2) * 5; g.globalAlpha = a * .35; put(px - 1, py - 1, 4, 4, '#d8ff7a'); g.globalAlpha = a; put(px, py, 2, 2, '#f4ffc0'); g.globalAlpha = 1; } }
+    else if (fx === 'firefly') { if (S.day < .6 || S.tw > .5 && S.twK === 'dusk') for (let i = 0; i < 17; i++) { const q = f(i), a = Math.sin(t * 1.3 + q[3] * 3); if (a < 0) continue; const px = q[0] / 66 * w + Math.sin(t * .4 + q[3]) * 7, py = h * .55 + q[1] / 66 * h * .42 + Math.cos(t * .5 + q[3] * 2) * 5; g.globalAlpha = a * .35; put(px - 1, py - 1, 4, 4, '#d8ff7a'); g.globalAlpha = a; put(px, py, 2, 2, '#f4ffc0'); g.globalAlpha = 1; } }
     else if (fx === 'gull') { if (S.day > .4) for (let i = 0; i < 3; i++) { const px = mod(i * 27 + t * (3 + i), w + 20) - 10, py = 8 + i * 6 + Math.sin(t + i) * 2, u = Math.sin(t * 5 + i) > 0 ? 1 : 0; put(px - 3, py - u, 3, 1, '#fff'); put(px, py, 1, 1, '#5a6a78'); put(px + 1, py - u, 3, 1, '#fff'); } }
     else if (fx === 'bat') { for (let i = 0; i < (k ? 13 : 4); i++) { const q = f(i), px = mod(q[0] * 2 + t * (7 + q[2] * 9) * (i % 2 ? 1 : -1), w + 20) - 10, py = 5 + q[1] * .5 + Math.sin(t * 2 + q[3]) * 4, u = Math.sin(t * 13 + q[3]) > 0 ? 2 : 0; put(px - 4, py - u, 3, 2, '#1c1226'); put(px - 1, py - 1, 3, 3, '#1c1226'); put(px + 2, py - u, 3, 2, '#1c1226'); } }
     else if (fx === 'ghost') { for (let i = 0; i < (k ? 6 : 2); i++) { const q = f(i); TK.ghost(g, Math.round(x + mod(q[0] + t * (4 + i), w + 24) - 12), Math.round(y + h * .45 + q[1] * .3 + Math.sin(t * 1.4 + i) * 4), .35 + .3 * Math.sin(t * .8 + i * 2) ** 2, 1); } }
-    else if (fx === 'skylantern') { if (S.day < .6) for (let i = 0; i < (k ? 18 : 7); i++) { const q = f(i), py = mod(q[1] * 1.2 - t * (1.2 + q[2] * 2), h * .75), px = mod(q[0] + Math.sin(t * .2 + q[3]) * 6, w), z = q[2] > .55 ? 1 : 0; g.globalAlpha = .25; put(px - 2, py - 2, 7 + z, 8 + z, '#ffb545'); g.globalAlpha = 1; put(px, py, 3 + z, 3 + z, '#ffc56a'); put(px, py + 3 + z, 3 + z, 1, '#fff0b0'); } }
+    else if (fx === 'skylantern') { if (S.day < .6 || S.tw > .5 && S.twK === 'dusk') for (let i = 0; i < (k ? 18 : 7); i++) { const q = f(i), py = mod(q[1] * 1.2 - t * (1.2 + q[2] * 2), h * .75), px = mod(q[0] + Math.sin(t * .2 + q[3]) * 6, w), z = q[2] > .55 ? 1 : 0; g.globalAlpha = .25; put(px - 2, py - 2, 7 + z, 8 + z, '#ffb545'); g.globalAlpha = 1; put(px, py, 3 + z, 3 + z, '#ffc56a'); put(px, py + 3 + z, 3 + z, 1, '#fff0b0'); } }
     else if (fx === 'cloud') { for (let i = 0; i < 5; i++) { const q = f(i), px = mod(q[0] + t * 2.4, w + 50) - 40, py = 8 + i * 6; g.globalAlpha = .5; put(px, py, 34, 4, '#8a9ab8'); put(px + 6, py - 2, 20, 2, '#a9b6cc'); g.globalAlpha = 1; } }
   }
   function snowman(x, y, n) { // 累計 3、6、10 顆番茄各多一段
@@ -438,6 +445,7 @@ const Scene = (() => {
   // 規劃路線：先從跳台下來，沿最前排地板走，再到目的地（where 是 floor 座標或跳台層）
   const PERCH = { desk: { from: [98, 214], pt: [68, 161], dir: -1 }, bed: { from: [500, 240], pt: [551, 224], dir: -1 }, nest: { from: [473, 250], pt: [473, 227], dir: -1 } }; // 不在跳台上的高處
   function catGo(where, cb) {
+    S.carry = null;
     const p0 = PERCH[cat.jump ? cat.jump.at : cat.at], p1 = PERCH[where];
     if (p0 && p0 === p1) return cb && cb();
     if (p0) { if (cat.jump) { cat.x = p0.pt[0]; cat.y = p0.pt[1]; cat.at = cat.jump.at; cat.jump = null; } const [fx, fy] = p0.from; [cat.x, cat.y, cat.at] = [fx, fy, 'floor']; catGo(where, cb); cat.path.unshift([fx, fy, 'floor']); [cat.x, cat.y] = p0.pt; cat.at = Object.keys(PERCH).find(k => PERCH[k] === p0); return; }
@@ -464,13 +472,13 @@ const Scene = (() => {
       scratch: () => catGo([142, 216], catPose('scratch', rr(4, 6), 1)), play: () => catGo([128, 216], catPose('play', rr(6, 10), 1)),
       nest: () => catGo('nest', catPose('sleep', rr(40, 75), -1))
     };
-    const near = { work: ['desk', () => catGo('desk', catPose(Math.random() < .5 ? 'sleep' : 'sit', rr(18, 35), -1))], sleep: ['bed', () => catGo('bed', catPose('sleep', rr(40, 80), -1))], read: ['lap', () => catGo([262, 272], catPose('sleep', rr(30, 55), 1))] }[S.p.pose]; // 你在哪，牠就想待在哪
-    if (near && old !== near[0] && Math.random() < .35) { cat.last = near[0]; return near[1](); }
+    const near = { work: ['desk', () => catGo('desk', catPose(Math.random() < .5 ? 'sleep' : 'sit', rr(18, 35), -1))], sleep: ['bed', () => catGo('bed', catPose('sleep', rr(40, 80), -1))], read: ['lap', () => catGo([262, 272], catPose('sleep', rr(30, 55), 1))], warm: S.bond && S.dim < .1 && ['foot', () => catGo([412, 263], () => { cat.dir = -1; cat.awake = 5; })] }[S.p.pose]; // 你在哪，牠就想待在哪
+    if (near && old !== near[0] && Math.random() < .35 + S.bond * .08) { cat.last = near[0]; return near[1](); }
     const w = [['nest', S.day < .5 ? .3 : .16], ['nap', .1], ['fire', .1], ['stroll', .18], ['door', .06], ['window', .08], ['top', .16], ['mid', .08], ['scratch', .08], ['play', .1]].filter(e => e[0] !== old);
     let k = n * w.reduce((a, e) => a + e[1], 0); const e = w.find(e => (k -= e[1]) <= 0) || w[0]; cat.last = e[0]; acts[e[0]]();
   }
   // 被叫住：在半空中就先落地，然後乖乖坐好
-  function catHold(sec) { if (cat.jump) { cat.x = cat.jump.x1; cat.y = cat.jump.y1; cat.at = cat.jump.at; cat.jump = null; } cat.path = []; cat.cb = null; if (cat.pose !== 'sleep') cat.pose = 'sit'; cat.rest = sec; return [cat.x, cat.y, cat.at]; }
+  function catHold(sec) { S.carry = null; if (cat.jump) { cat.x = cat.jump.x1; cat.y = cat.jump.y1; cat.at = cat.jump.at; cat.jump = null; } cat.path = []; cat.cb = null; if (cat.pose !== 'sleep') cat.pose = 'sit'; cat.rest = sec; return [cat.x, cat.y, cat.at]; }
   function catStep(dt) {
     if (cat.awake > 0) { cat.awake -= dt; if (cat.awake <= 0) { cat.pose = 'sit'; cat.rest = 4; } return; }
     if (cat.jump) { const j = cat.jump; j.k = Math.min(1, j.k + dt / .42); cat.x = j.x0 + (j.x1 - j.x0) * j.k; cat.y = j.y0 + (j.y1 - j.y0) * j.k - Math.sin(j.k * 3.14) * 13; if (j.k >= 1) { cat.x = j.x1; cat.y = j.y1; cat.at = j.at; cat.jump = null; } }
@@ -527,24 +535,25 @@ const Scene = (() => {
     const t = S.t, { x, y } = cat, happy = cat.awake > 0, pose = happy ? 'happy' : cat.pose;
     if (cat.at === 'floor' && !cat.jump) R(g, x - 13, y - 1, 26, 3, 'rgba(30,12,20,.4)');
     sprite(x, y, cat.dir, c => catArt(c, pose, coat, neck, { jump: !!cat.jump, f: cat.f, hat: TH.catHat }));
+    if (S.carry) Story.paint(g, S.carry, Math.round(x + cat.dir * 17 - 4), Math.round(y - 15));
     if (happy) for (let i = 0; i < 3; i++) { const q = (t * .5 + i / 3) % 1; g.globalAlpha = 1 - q; const X = x - 8 + i * 7, Y = y - 28 - q * 16; R(g, X, Y, 2, 2, '#ff6f6a'); R(g, X + 3, Y, 2, 2, '#ff6f6a'); R(g, X, Y + 1, 5, 2, '#ff6f6a'); R(g, X + 1, Y + 3, 3, 1, '#ff6f6a'); R(g, X + 2, Y + 4, 1, 1, '#ff6f6a'); g.globalAlpha = 1; }
   }
 
   /* ---------- 光 ---------- */
   const [lc, l] = mk(CW, H); l.translate(PAD, TOP);
-  function glow(x, y, rad, col, a, sq = 1) { if (focus && (x + rad * 1.3 < focus[0] || x - rad * 1.3 > focus[0] + focus[2])) return; l.fillStyle = col; const n = 20; for (let i = 0; i < n; i++) { l.globalAlpha = a * (1 - S.day * .6) / n * 1.5; l.beginPath(); const r = rad * (1 - i / n) ** 1.1; l.ellipse(x, y, r, r * sq, 0, 0, 7); l.fill(); } l.globalAlpha = 1; }
+  function glow(x, y, rad, col, a, sq = 1) { if (focus && (x + rad * 1.3 < focus[0] || x - rad * 1.3 > focus[0] + focus[2])) return; l.fillStyle = col; const n = 20; for (let i = 0; i < n; i++) { l.globalAlpha = a * (1 - S.day * .6 * (1 - S.tw * .55)) * (1 - S.dim * .45) / n * 1.5; l.beginPath(); const r = rad * (1 - i / n) ** 1.1; l.ellipse(x, y, r, r * sq, 0, 0, 7); l.fill(); } l.globalAlpha = 1; }
   const mix = (a, b, k) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * k))})`;
   function light() {
     const t = S.t, fl = still ? 1 : 1 + Math.sin(t * 11) * .02 + Math.sin(t * 6.3) * .03; const f = (.5 + S.fire * .5) * S.glow * (TH.fire ? .55 + TH.fire * .45 : .42), [f1, f2] = TH.fireGlow || (TH.fire ? ['#ff9a4a', '#ffb868'] : ['#ffc890', '#ffdcae']);
-    l.globalCompositeOperation = 'source-over'; l.fillStyle = mix(TH.amb || [107, 98, 144], TH.ambD || [228, 214, 202], S.day); l.fillRect(-PAD, -TOP, CW, H); l.globalCompositeOperation = 'lighter';
+    l.globalCompositeOperation = 'source-over'; l.fillStyle = S.tw ? mix(TH.ambD || [228, 214, 202], TWI[S.twK].amb, S.tw) : mix(TH.amb || [107, 98, 144], TH.ambD || [228, 214, 202], S.day); l.fillRect(-PAD, -TOP, CW, H); if (S.dim) { l.globalAlpha = S.dim * .5; l.fillStyle = '#0c0a1e'; l.fillRect(-PAD, -TOP, CW, H); l.globalAlpha = 1; } l.globalCompositeOperation = 'lighter';
     glow(355, 178, 250 * fl * (.75 + f * .25), f1, .62 * f, .8); glow(355, 170, 105 * fl, f2, .75 * f, .85);
     glow(NEST.x, NEST.y - 8, 40, '#ffb870', .42, .8);
     if (S.lamp) { glow(22, 148, 66, '#ffc878', .8); glow(56, 150, 32, '#a8c8e0', .4); }
     if (S.tree) { glow(228, 108, 82, TH.slotGlow || '#e89a78', .5, 1.1); if (!TH.slot) glow(228, 44, 24, '#ffd890', .6); }
     glow(66, 128, 84, '#e0a070', .5); for (const x of [-120, -46]) { glow(x, 78, 78, '#f0b070', .72, 1.15); glow(x, 72, 30, '#ffe2ae', .7); } glow(-83, 128, 74, '#f0b070', .5, 1.1); glow(538, 84, 92, '#e8a468', .62); glow(540, 178, 74, '#e0a070', .5); glow(602, 118, 66, '#e0a070', .42); glow(324, 98, 30, '#ffc070', .4); glow(385, 98, 24, '#ffc070', .35);
-    l.fillStyle = mix([111, 143, 192], [255, 240, 205], S.day); l.globalAlpha = .28 + S.day * (S.weather === 2 ? .3 : .08); l.beginPath(); l.moveTo(130, 114); l.lineTo(196, 114); l.lineTo(232, 290); l.lineTo(120, 290); l.fill(); l.globalAlpha = 1;
+    const beam = S.tw ? mix([255, 240, 205], TWI[S.twK].beam, S.tw) : mix([111, 143, 192], [255, 240, 205], S.day); l.fillStyle = beam; l.globalAlpha = .28 + S.day * (S.weather === 2 ? .3 : .08) + S.tw * .14; l.beginPath(); l.moveTo(130, 114); l.lineTo(196, 114); l.lineTo(232, 290); l.lineTo(120, 290); l.fill(); l.globalAlpha = 1;
     if (S.door > 0) { // 門外的光斜照進地板
-      const lw = leafW() + 2; l.fillStyle = mix([120, 150, 200], [255, 240, 205], S.day); l.globalAlpha = S.door * (.38 + S.day * .1); l.beginPath(); l.moveTo(DOOR.x + lw, 168); l.lineTo(-59, 168); l.lineTo(-22, 256); l.lineTo(-116 + lw, 256); l.fill(); l.globalAlpha = 1; l.fillStyle = '#fff'; l.fillRect(DOOR.x + lw, DOOR.y, DOOR.w - lw, DOOR.h);
+      const lw = leafW() + 2; l.fillStyle = S.tw ? beam : mix([120, 150, 200], [255, 240, 205], S.day); l.globalAlpha = S.door * (.38 + S.day * .1); l.beginPath(); l.moveTo(DOOR.x + lw, 168); l.lineTo(-59, 168); l.lineTo(-22, 256); l.lineTo(-116 + lw, 256); l.fill(); l.globalAlpha = 1; l.fillStyle = '#fff'; l.fillRect(DOOR.x + lw, DOOR.y, DOOR.w - lw, DOOR.h);
     }
     l.fillStyle = '#fff'; l.fillRect(WIN.x, WIN.y, WIN.w, WIN.h); l.fillRect(FP.ox + 82, FP.oy + 8, FP.ow - 4, FP.oh - 6);
     g.globalCompositeOperation = 'multiply'; g.drawImage(lc, -PAD, -TOP); g.globalCompositeOperation = 'source-over';
@@ -564,13 +573,17 @@ const Scene = (() => {
     at(g, 'tree', () => { drawBulbs(); if (S.tree && !TH.slot) { R(g, 430, 70, 5, 11, '#ffe08a'); R(g, 426, 74, 13, 3, '#ffe08a'); R(g, 431, 73, 3, 3, '#fff'); } }); g.restore();
   }
 
+  function drawMail() { // 門口地上的信
+    if (!S.mail) return; const x = -78, y = 176 - (still ? 0 : Math.max(0, Math.round(Math.sin(S.t * 2.4) * 1.4)));
+    R(g, x - 1, 185, 20, 2, 'rgba(30,12,20,.4)'); R(g, x - 1, y - 3, 20, 13, '#2b1420'); R(g, x, y - 2, 18, 11, '#fff6e0'); for (let i = 0; i < 7; i++) { R(g, x + 1 + i, y - 2 + i, 1, 1, '#d8b98a'); R(g, x + 16 - i, y - 2 + i, 1, 1, '#d8b98a'); } R(g, x + 7, y + 3, 4, 4, '#d2483f'); R(g, x + 8, y + 4, 1, 1, '#ff9d8a');
+  }
   let focus = null; // [x, y, 寬, 高]：小視窗只看得到這塊，其他地方不畫
   function render() {
     g.drawImage(bg, -PAD, -TOP); drawWindow(); drawDoor(); wires(); drawClock(); at(g, 'fire', () => { drawFlame(); drawWood(); }); at(g, 'gram', () => { drawBoard(); drawGram(); }); at(g, 'shelf', drawBooks); at(g, 'jars', drawStars); drawCalendar();
     const p = S.p, q = [];
-    q.push([200, () => at(g, 'desk', drawSeat)], [181, () => at(g, 'tree', drawTree)], [234, () => { drawBed(); if (p.pose === 'sleep') drawPerson(); }], [214, () => at(g, 'cattree', drawCatTree)], [NEST.y, drawNest], [cat.at === 'desk' || cat.jump && cat.jump.at === 'desk' ? 199 : cat.at === 'bed' || cat.jump && cat.jump.at === 'bed' ? 235 : cat.at !== 'floor' || cat.jump ? 215 : Math.max(cat.y, 214.5), () => inNest() || drawCat()], [255, () => at(g, 'table', drawTable)], [254, () => at(g, 'chair', () => { drawChairBack(); if (p.pose === 'read') drawPerson(); drawChairFront(); })]);
+    q.push([200, () => at(g, 'desk', drawSeat)], [181, () => at(g, 'tree', drawTree)], [234, () => { drawBed(); if (p.pose === 'sleep') drawPerson(); }], [214, () => at(g, 'cattree', drawCatTree)], [NEST.y, drawNest], [180, drawMail], [cat.at === 'desk' || cat.jump && cat.jump.at === 'desk' ? 199 : cat.at === 'bed' || cat.jump && cat.jump.at === 'bed' ? 235 : cat.at !== 'floor' || cat.jump ? 215 : Math.max(cat.y, 214.5), () => inNest() || drawCat()], [255, () => at(g, 'table', drawTable)], [254, () => at(g, 'chair', () => { drawChairBack(); if (p.pose === 'read') drawPerson(); drawChairFront(); })]);
     if (p.pose === 'work') q.push([201, () => at(g, 'desk', drawPerson)]); else if (p.pose !== 'sleep' && p.pose !== 'read') q.push([p.y, drawPerson]);
-    q.sort((a, c) => a[0] - c[0]).forEach(e => e[1]()); light(); emissive(); drawDraft();
+    q.sort((a, c) => a[0] - c[0]).forEach(e => e[1]()); light(); emissive(); drawDraft(); if (S.dim > 0) { g.globalAlpha = S.dim * .34; R(g, -PAD, -TOP, CW, H, '#0a0716'); g.globalAlpha = 1; }
   }
 
   /* ---------- 走動 ---------- */
@@ -582,6 +595,7 @@ const Scene = (() => {
   }
   function step(dt) {
     const p = S.p; S.t += dt; S.fire = Math.max(.3, S.fire - dt / 900); catStep(dt); if (S.ev && (S.ev.t += dt) > 10) S.ev = null; if (S.door !== S.doorTo) S.door = still ? S.doorTo : S.door < S.doorTo ? Math.min(1, S.door + dt * 1.3) : Math.max(0, S.door - dt * 1.6); if (S.day !== S.dayTo) S.day = S.day < S.dayTo ? Math.min(S.dayTo, S.day + dt * .7) : Math.max(S.dayTo, S.day - dt * .7);
+    for (const [k, v] of [['tw', 1.2], ['dim', .35]]) { const to = S[k + 'To']; if (S[k] !== to) S[k] = S[k] < to ? Math.min(to, S[k] + dt * v) : Math.max(to, S[k] - dt * v); }
     if (p.pose === 'read' && (p.swap -= dt) <= 0) { p.cozy = Math.random() < .5; p.swap = 45 + Math.random() * 75; }
     if (p.pose !== 'read') p.sip = 0; else if (p.sip > 0) p.sip -= dt; else if ((p.thirst -= dt) <= 0) { p.sip = 4; p.thirst = 60 + Math.random() * 90; } // 伸手拿小桌上的可可喝一口
     // 讀書時偶爾蓋上或拿開被子
