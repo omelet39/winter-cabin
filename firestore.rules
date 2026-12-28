@@ -1,0 +1,14 @@
+rules_version = '2';
+// 小木屋的雲端存取規則：每個人只讀得到、改得到自己的那一份。
+// 改了這份要到 Firebase 主控台的 Firestore →「規則」貼上並發布才會生效。
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /cabins/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['v', 'data', 'at']) && request.resource.data.keys().hasAll(['v', 'data', 'at'])
+        && request.resource.data.v == 1 && request.resource.data.at == request.time
+        && request.resource.data.data is string && request.resource.data.data.size() < 900000;
+    }
+  }
+}

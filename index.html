@@ -3,7 +3,7 @@
 <title>小木屋</title>
 <meta name="claude:search" content="小木屋：像素風的掛機陪伴網頁，可切換白天與夜晚，還有會自己散步、爬貓跳台的橘貓，用來讀書、工作、休息。角色在小木屋裡烤火，可以點房間裡的書桌、扶手椅、床、壁爐、貓、唱機等物品互動。內建番茄鐘、備忘錄、合成的 lo-fi 音樂與爐火風雪聲，也能放自己的音檔，或用捷徑開啟 YT Music 歌單；角色可切換男生或女生。Cozy pixel-art cabin, lofi study room, pomodoro timer, ambient focus companion.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="fonts.css?v=20261226a"><link rel="stylesheet" href="style.css?v=20261226a"></head>
+<link rel="stylesheet" href="fonts.css?v=20261228a"><link rel="stylesheet" href="style.css?v=20261228a"></head>
 <body>
 <main id="app">
   <section id="stage" aria-label="小木屋">
@@ -22,6 +22,7 @@
       <button id="weather"></button>
       <button id="look">換裝</button>
       <button id="nightBtn">睡前</button>
+      <button id="loginBtn" hidden>登入</button>
       <button id="recBtn">紀錄</button>
       <button id="pipBtn" hidden>小視窗</button>
       <button id="dockBtn" aria-expanded="true" aria-controls="dock">收起面板</button></div></div>
@@ -101,6 +102,17 @@
   <div id="bakAsk" hidden><p id="bakSay" role="alert"></p><div class="row"><button type="button" id="bakYes" class="main">換成備份的內容</button><button type="button" id="bakNo">取消</button></div></div>
   <p id="bakErr" role="alert" hidden></p>
   <div class="row last"><button>關閉</button></div></form></dialog>
+<dialog id="acct" aria-labelledby="acctT"><form method="dialog"><h2 id="acctT">登入</h2>
+  <div id="acctOut"><p>登入後，手機和電腦會用同一份紀錄、便條、貓咪、信件和設定。不登入也能照常使用。</p>
+    <button type="button" id="acctGo" class="main wide">用 Google 帳號登入</button>
+    <p class="tip">會存到雲端的有：專注紀錄、便條內容、貓咪和禮物、信件、歌單捷徑、外觀與番茄鐘設定，以及 Google 給的名字、電子郵件和頭像網址。其他使用者看不到，但網站管理者技術上看得到，所以便條別寫密碼這類內容。自己加入的音檔不會上傳。你隨時可以在這裡刪除雲端資料。</p></div>
+  <div id="acctIn" hidden><p id="acctWho"></p><p id="acctState" class="tip" aria-live="polite"></p>
+    <div class="row"><button type="button" id="acctSync" class="main">立即同步</button><button type="button" id="acctBye">登出</button></div>
+    <p class="tip">登出後，這台裝置上的小木屋會清空，資料留在雲端。</p>
+    <button type="button" id="acctDel" class="wide">刪除雲端資料</button></div>
+  <div id="acctAsk" hidden><p id="acctAskT" role="alert"></p><div class="row"><button type="button" id="acctYes" class="main">確定</button><button type="button" id="acctNo">取消</button></div></div>
+  <p id="acctErr" role="alert" hidden></p>
+  <div class="row last"><button>關閉</button></div></form></dialog>
 <dialog id="mixer" aria-labelledby="mixT"><form method="dialog"><h2 id="mixT">環境音調配</h2>
   <div id="mixSet" class="row" role="group" aria-label="組合"></div>
   <div id="mixRows" class="mix one"></div>
@@ -112,5 +124,5 @@
   <form id="ytAdd"><p>把常聽的歌單存成捷徑</p><label class="sr" for="ytName">名稱</label><input id="ytName" maxlength="40" placeholder="名稱，例如：讀書歌單" autocomplete="off"><label class="sr" for="ytUrl">連結</label><input id="ytUrl" placeholder="貼上 YT Music 或 YouTube 連結" autocomplete="off"><p id="ytErr" role="alert" hidden>這不是 YT Music 或 YouTube 的連結。</p><button class="main">存成捷徑</button></form>
   <p class="tip" id="ytTip">音樂會在新分頁播放，暫停和切歌請在那邊操作。木屋的爐火和風雪聲會繼續。</p>
   <button id="ytClose">關閉</button></dialog>
-<script src="themes.js?v=20261226a"></script><script src="story.js?v=20261226a"></script><script src="scene.js?v=20261226a"></script><script src="audio.js?v=20261226a"></script><script src="tube.js?v=20261226a"></script><script src="app.js?v=20261226a"></script>
+<script src="themes.js?v=20261228a"></script><script src="story.js?v=20261228a"></script><script src="scene.js?v=20261228a"></script><script src="audio.js?v=20261228a"></script><script src="tube.js?v=20261228a"></script><script src="cloud.js?v=20261228a"></script><script src="app.js?v=20261228a"></script>
 </body></html>

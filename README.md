@@ -17,7 +17,11 @@ python3 -m http.server 8000
 - 改了任何 `.js` 或 `.css`，要把 `index.html` 裡的 `?v=` 一起換新，不然有人會拿到新網頁配舊程式而整頁壞掉
 - `app.js`：互動、番茄鐘、備忘錄、歌單捷徑
 
-備忘錄、歌單和設定都存在使用者自己的瀏覽器裡。
+- `cloud.js`、`firestore.rules`、`vendor/`：Google 登入與雲端同步（Firebase）
+
+資料存在使用者自己的瀏覽器裡；用 Google 登入的人，會另外同步一份到自己的雲端空間。
+
+Firebase JS SDK：Google LLC，Apache License 2.0。
 
 字型：俐方體11號（Cubic 11），SIL Open Font License 1.1，見 `OFL.txt`。
 

@@ -1,0 +1,64 @@
+// 雲端同步：Google 登入（Firebase Auth）＋每人一份資料（Firestore 的 cabins/{uid}）。
+// 沒填 CONFIG 就整個關閉，畫面上也不會出現登入按鈕。這組設定本來就是公開的，保護資料的是 firestore.rules。
+const Cloud = (() => {
+  const CONFIG = null;
+
+  /* ---------- 合併 ----------
+     base 是上次同步完的樣子。兩邊各自跟 base 比，就知道是誰改了什麼：
+     數字把兩邊增加的加起來；清單逐項比對，刪掉的不會又跑回來；其他設定以有改的那邊為準。
+     第一次登入沒有 base：數字取大的（避免用備份搬過的資料被算兩次），清單合在一起，設定以雲端為準。 */
+  const canon = v => Array.isArray(v) ? '[' + v.map(canon).join() + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join() + '}' : JSON.stringify(v) ?? 'null';
+  const eq = (a, b) => canon(a) === canon(b), own = (o, k) => !!o && Object.hasOwn(o, k);
+  const num = (b, l, r) => b === undefined ? Math.max(l || 0, r || 0) : Math.max(0, (r || 0) + (l || 0) - b);
+  const map = (has, b, l, r, both) => {
+    const o = {}; b ||= {}; l ||= {}; r ||= {};
+    for (const k of new Set([...Object.keys(r), ...Object.keys(l)])) {
+      const L = own(l, k), R = own(r, k), B = has && own(b, k);
+      if (L && R) o[k] = both ? both(B ? b[k] : undefined, l[k], r[k]) : B ? eq(l[k], b[k]) ? r[k] : l[k] : has ? l[k] : r[k];
+      else if (!B || !eq(L ? l[k] : r[k], b[k])) o[k] = L ? l[k] : r[k]; // 只有一邊有：新加的留著；另一邊刪掉而這邊沒動過，就是刪掉了
+    }
+    return o;
+  };
+  const byId = (a, f = x => x.id) => Object.fromEntries((a || []).map(x => ['#' + f(x), x]));
+  const late = (a, b) => { const n = d => String(d || '0-0-0').split('-').reduce((s, x) => s * 100 + +x, 0); return n(a) >= n(b) ? a : b; };
+  const DEF = { name: '小木屋', look: 'boy', wear: {}, kitty: { coat: 'orange' }, cfg: { focus: 25, short: 5, long: 15, every: 4, auto: true }, nightMin: 30, nightMix: true, cur: null };
+  function merge(base, l, r) {
+    const has = !!base, b = base || {}, o = {}, z = v => has ? v || 0 : undefined;
+    const list = (k, id, sort) => { const a = Object.values(map(has, byId(b[k], id), byId(l[k], id), byId(r[k], id))); return sort ? a.sort(sort) : a; };
+    o.log = map(has, b.log, l.log, r.log, (B, L, R) => ({ n: num(z(B?.n), L.n, R.n), m: num(z(B?.m), L.m, R.m) })); for (const k in o.log) if (!o.log[k].n) delete o.log[k];
+    const lb = l.bond || {}, rb = r.bond || {}, bb = b.bond || {}, d = late(lb.d, rb.d);
+    o.bond = { p: num(has ? bb.p || 0 : undefined, lb.p, rb.p), d: d || '', pet: Math.max(lb.d === d ? lb.pet || 0 : 0, rb.d === d ? rb.pet || 0 : 0), gifts: map(has, bb.gifts, lb.gifts, rb.gifts, (B, L, R) => ({ n: num(z(B?.n), L.n, R.n), d: late(L.d, R.d) === L.d ? R.d : L.d })) };
+    const lm = l.mail || {}, rm = r.mail || {}, bm = b.mail || {}, seen = byId([...(rm.box || []), ...(lm.box || [])], x => x.i);
+    o.mail = { box: Object.values(seen).sort((x, y) => x.d === y.d ? 0 : late(x.d, y.d) === x.d ? 1 : -1), d: late(lm.d, rm.d) || '', fresh: has ? (lm.fresh === bm.fresh ? rm.fresh : lm.fresh) || 0 : Math.max(lm.fresh || 0, rm.fresh || 0) };
+    o.notes = list('notes', undefined, (x, y) => x.t - y.t); o.yt = list('yt', undefined, (x, y) => x.t - y.t); o.mix = list('mix', canon).slice(0, 8);
+    for (const k of ['name', 'look', 'nightMin', 'nightMix', 'cur']) o[k] = l[k] === undefined ? r[k] : r[k] === undefined ? l[k] : has ? eq(l[k], b[k]) ? r[k] : l[k] : eq(r[k], DEF[k]) ? l[k] : r[k];
+    for (const k of ['wear', 'kitty', 'cfg']) o[k] = has ? map(true, b[k], l[k], r[k]) : !r[k] || eq(r[k], DEF[k]) ? l[k] || r[k] || DEF[k] : r[k];
+    return JSON.parse(JSON.stringify(o));
+  }
+
+  /* ---------- 連線 ---------- */
+  let F, auth, db, loading, user = null, hook = () => { };
+  const here = document.currentScript?.src;
+  const ready = () => loading ||= new Promise((ok, no) => {
+    const s = document.createElement('script'); s.src = new URL('vendor/firebase.min.js?v=1', here || location.href); s.onload = ok; s.onerror = () => { loading = null; s.remove(); no(new Error('offline')); }; document.head.append(s);
+  }).then(() => {
+    F = Firebase; const { emulator, ...conf } = CONFIG, app = F.initializeApp(conf);
+    auth = F.initializeAuth(app, { persistence: [F.indexedDBLocalPersistence, F.browserLocalPersistence], popupRedirectResolver: F.browserPopupRedirectResolver }); auth.languageCode = 'zh-TW'; db = F.getFirestore(app);
+    if (emulator) { F.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); F.connectFirestoreEmulator(db, '127.0.0.1', 8080); }
+    return new Promise(ok => F.onAuthStateChanged(auth, u => { user = u; hook(u); ok(); }));
+  });
+  const google = () => { const p = new F.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); return p; };
+  const login = () => F.signInWithPopup(auth, google()); // 要直接接在點擊後面，不然會被當成彈出視窗擋掉
+  const ref = () => F.doc(db, 'cabins', user.uid);
+  // 讀雲端、合併、有變才寫回去。整段是一個交易，兩台同時存也不會互相蓋掉
+  const sync = (base, local) => F.runTransaction(db, async tx => {
+    const s = await tx.get(ref()); if (!s.exists() && base) throw new Error('gone'); // 在別台刪掉了雲端資料，不要自動傳回去
+    let r = {}; if (s.exists()) { const v = s.data(); if (v.v !== 1) throw new Error('newer'); r = JSON.parse(v.data); }
+    const out = merge(base, local, r), text = JSON.stringify(out); if (new TextEncoder().encode(text).length > 880000) throw new Error('big');
+    if (!s.exists() || !eq(out, r)) tx.set(ref(), { v: 1, data: text, at: F.serverTimestamp() }); return out;
+  });
+  const wipe = async () => { await F.deleteDoc(ref()); await F.deleteUser(user); }; // 刪掉雲端資料和登入紀錄；太久沒登入會丟出 auth/requires-recent-login
+  const again = () => F.reauthenticateWithPopup(user, google());
+  return { on: !!CONFIG, merge, eq, ready, login, logout: () => F.signOut(auth), sync, wipe, again, get user() { return user; }, onuser: f => hook = f, get sdk() { return [F, auth]; } };
+})();
+if (typeof module !== 'undefined') module.exports = Cloud;

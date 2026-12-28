@@ -2,7 +2,8 @@
   let pip = null; // 置頂小視窗
   const $ = id => document.getElementById(id) || pip && pip.document.getElementById(id), S = Scene.S;
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem('cabin.' + k)); return v ?? d; } catch { return d; } };
-  const save = (k, v) => { try { localStorage.setItem('cabin.' + k, JSON.stringify(v)); } catch { } };
+  const save = (k, v) => { try { localStorage.setItem('cabin.' + k, JSON.stringify(v)); } catch { } touched(k); };
+  let touched = () => { }; // 登入後會接上雲端同步
   const day = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
   const pick = a => a[Math.floor(Math.random() * a.length)];
 
@@ -279,7 +280,7 @@
   $('catName').value = kitty.name || ''; nameCat();
   $('catName').oninput = () => { kitty.name = $('catName').value.trim(); save('kitty', kitty); nameCat(); };
   $('catName').onchange = () => { if (kitty.name) { Sound.fx('cat'); say(`${kitty.name}，這是你的新名字。`); } };
-  $('look').onclick = () => $('wear').showModal(); for (const d of ['wear', 'rec', 'gift', 'mail', 'night', 'week', 'bak', 'mixer']) $(d).addEventListener('click', e => { if (e.target === $(d)) $(d).close(); });
+  $('look').onclick = () => $('wear').showModal(); for (const d of ['wear', 'rec', 'gift', 'mail', 'night', 'week', 'bak', 'mixer', 'acct']) $(d).addEventListener('click', e => { if (e.target === $(d)) $(d).close(); });
 
   /* ===== 專注紀錄 ===== */
   let month = 0;
@@ -395,6 +396,65 @@
   $('bakNo').onclick = bakReset;
   $('bakYes').onclick = () => { if (!back) return; const ks = [...Object.keys(KEEP), 'timer', 'dirty'].map(k => 'cabin.' + k), old = ks.map(k => localStorage.getItem(k)), put = vs => ks.forEach((k, i) => vs[i] == null ? localStorage.removeItem(k) : localStorage.setItem(k, vs[i])); try { put(ks.map(k => { const v = back[k.slice(6)]; return v === undefined ? null : JSON.stringify(v); })); } catch { put(old); $('bakErr').textContent = '這個瀏覽器存不下，原本的資料沒有動。'; $('bakErr').hidden = false; return; } if (pip) pip.close(); window.location.reload(); };
 
+  /* ===== 帳號與雲端同步（合併規則在 cloud.js） =====
+     base：上次同步完的樣子，跟這一頁的記憶體是一對。另一個分頁同步過，就從 storage 事件接過來。 */
+  if (Cloud.on) {
+    const SYNC = ['log', 'bond', 'mail', 'notes', 'yt', 'mix', 'name', 'look', 'wear', 'kitty', 'cfg', 'nightMin', 'nightMix', 'cur'], clone = v => JSON.parse(JSON.stringify(v));
+    let base = load('base', null), timer = 0, busy = false, applying = false, last = 0, held = false, stop = ''; if (!base?.uid || !obj(base.data)) base = null;
+    const gather = () => { const { bg, ...c } = cfg; return clone({ log, bond: { p: bond.p, d: bond.d, pet: bond.pet, gifts: bond.gifts }, mail: post, notes, yt: yts.map(({ id, name, url, t }) => ({ id, name, url, t })), mix: mixes, name: cabin, look, wear, kitty, cfg: c, nightMin, nightMix: $('nightMix').checked, cur: curId }); };
+    const fill = (o, v) => { for (const k in o) delete o[k]; Object.assign(o, clone(v)); };
+    function apply(d) { // 換成合併後的內容；長得不對的項目不收
+      applying = true; const ok = k => d[k] !== undefined && KEEP[k](d[k]);
+      try {
+        if (ok('log')) { fill(log, d.log); const r = log[day()]; stat = { d: day(), n: r?.n || 0, m: r?.m || 0 }; save('stat', stat); save('log', log); trace(); }
+        if (ok('bond')) { Object.assign(bond, clone(d.bond)); S.bond = lv(); save('bond', bond); } if (ok('mail')) { Object.assign(post, clone(d.mail)); save('mail', post); mailSpot(); }
+        if (ok('notes')) { notes = clone(d.notes); save('notes', notes); } if (ok('cur')) { curId = d.cur; save('cur', curId); } if (ok('yt')) { yts = clone(d.yt); save('yt', yts); drawYt(); } if (ok('mix')) { mixes = clone(d.mix); save('mix', mixes); drawMix(); }
+        if (ok('name')) { cabin = d.name.slice(0, 12) || '小木屋'; save('name', cabin); drawPlate(); } if (ok('look')) look = d.look; if (ok('wear')) wear = clone(d.wear); setLook();
+        if (ok('kitty')) { fill(kitty, d.kitty); setKitty(); $('catName').value = kitty.name || ''; nameCat(); }
+        if (ok('cfg')) { const fresh = !T.run && T.left === T.total; Object.assign(cfg, clone(d.cfg)); save('cfg', cfg); if (fresh && T.total !== cfg[T.mode] * 60) setMode(T.mode); }
+        if ([15, 30, 45, 60].includes(d.nightMin)) { nightMin = d.nightMin; save('nightMin', nightMin); drawNight(); } if (ok('nightMix')) { $('nightMix').checked = d.nightMix; save('nightMix', d.nightMix); }
+        drawNotes(); draw();
+      } finally { applying = false; }
+    }
+    const hold = data => { base = { uid: Cloud.user?.uid || base.uid, data }; try { localStorage.setItem('cabin.base', JSON.stringify(base)); } catch { } };
+    const soon = (ms = 4000) => { clearTimeout(timer); timer = setTimeout(sync, ms); };
+    touched = k => { if (!applying && Cloud.user && SYNC.includes(k)) { held = true; soon(); } };
+    const WHY = { gone: '雲端的資料已經在別的裝置刪掉了。這台的資料還在，要重新同步就再登入一次。', newer: '雲端的資料是比較新的版本存的，重新整理網頁再試。', big: '資料太大，存不進雲端。清掉一些舊便條再試。' };
+    async function sync() {
+      clearTimeout(timer); if (busy) { held = true; return false; } if (!Cloud.user || stop) return false; if (base && base.uid !== Cloud.user.uid) { swapAsk(); return false; }
+      busy = true; held = false; paint('同步中…'); const was = gather(), first = !base;
+      try {
+        const out = await Cloud.sync(base?.data, was), now = gather(), end = Cloud.eq(now, was) ? out : Cloud.merge(was, now, out); // 等待的時候又改了什麼，也要算進去
+        if (!Cloud.eq(end, now)) apply(end); hold(out); last = Date.now(); if (!Cloud.eq(end, out)) held = true; if (first) say('同步好了，換一台登入也看得到。', 5); paint(); return true;
+      } catch (e) {
+        if (e.message === 'gone') { stop = WHY.gone; base = null; localStorage.removeItem('cabin.base'); await Cloud.logout().catch(() => { }); err(stop); say(stop, 9); stop = ''; } else { held = true; paint(WHY[e.message] || '現在連不上雲端，資料先存在這台，晚點會再試。'); if (!WHY[e.message]) soon(60000); }
+        return false;
+      } finally { busy = false; if (held && last && Date.now() - last < 2000) soon(); }
+    }
+    const err = t => { $('acctErr').textContent = t || ''; $('acctErr').hidden = !t; };
+    function paint(t) { // 沒指定文字就顯示上次同步的時間
+      const u = Cloud.user, d = new Date(last); $('loginBtn').textContent = u ? '帳號' : '登入'; $('acctT').textContent = u ? '帳號' : '登入'; $('acctOut').hidden = !!u; $('acctIn').hidden = !u; if (!u) return;
+      $('acctWho').textContent = u.email || u.displayName || '已登入'; $('acctState').textContent = t || (last ? `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')} 同步過了。` : '還沒同步。');
+    }
+    let yes = null; const ask = (t, f) => { yes = f; $('acctAskT').textContent = t; $('acctAsk').hidden = !t; }; $('acctNo').onclick = () => ask(''); $('acctYes').onclick = () => { const f = yes; ask(''); f?.(); };
+    const clearHere = () => { applying = true; for (const k of [...Object.keys(KEEP), 'timer', 'dirty', 'draft', 'ytGone', 'base']) localStorage.removeItem('cabin.' + k); window.location.reload(); };
+    const swapAsk = () => { paint('先停在這裡，等你決定。'); ask('這台裝置上是另一個帳號的資料。要換成現在這個帳號的話，這台的資料會清空。', clearHere); if (!$('acct').open) $('acct').showModal(); };
+    const prep = async () => { const b = $('acctGo'); b.disabled = true; try { await Cloud.ready(); b.disabled = false; } catch { err('登入需要的檔案載不到，檢查網路後再開一次。'); } };
+    $('loginBtn').hidden = false; $('loginBtn').onclick = () => { menu(false); err(); ask(''); paint(); $('acct').showModal(); prep(); };
+    $('acctGo').onclick = () => { err(); $('acctGo').disabled = true; Cloud.login().catch(e => { if (!/popup-closed|cancelled-popup/.test(e.code)) err({ 'auth/popup-blocked': '登入視窗被瀏覽器擋住了。允許彈出視窗，再按一次。', 'auth/network-request-failed': '連不上 Google，檢查網路後再試。', 'auth/unauthorized-domain': '這個網址還沒加進登入的允許清單，請網站管理者設定。' }[e.code] || '登入沒有成功，再試一次。'); }).finally(() => $('acctGo').disabled = false); };
+    $('acctSync').onclick = () => { err(); sync(); };
+    $('acctBye').onclick = async () => { err(); if (base && base.uid !== Cloud.user.uid) { ask(''); await Cloud.logout(); return; } while (busy) await new Promise(r => setTimeout(r, 100)); if (!await sync() || held) return err('還有資料沒傳到雲端，連上網路後再登出，才不會弄丟。'); applying = true; await Cloud.logout(); clearHere(); }; // 確定都上傳了才清空
+    $('acctDel').onclick = () => { err(); ask('雲端的資料和登入紀錄會永久刪除，救不回來。這台裝置上的資料會留著。', async () => { await erase(); }); };
+    async function erase() { stop = 'del'; clearTimeout(timer); while (busy) await new Promise(r => setTimeout(r, 100)); try { await Cloud.wipe(); base = null; localStorage.removeItem('cabin.base'); say('雲端資料刪掉了，這台的還在。', 6); stop = ''; } catch (e) { if (e.code === 'auth/requires-recent-login') ask('資料刪掉了。要連登入紀錄一起刪，Google 需要再確認一次是你。', () => Cloud.again().then(erase, () => err('沒有確認成功，再按一次「刪除雲端資料」。'))); else { stop = ''; err('沒有刪成功，檢查網路後再按一次。'); } } paint(stop && '雲端資料刪掉了，還剩登入紀錄。'); }
+    Cloud.onuser(u => { if (u) save('acct', 1); else localStorage.removeItem('cabin.acct'); paint(u ? '同步中…' : ''); if (u && !stop) sync(); });
+    if (base || load('acct', 0)) setTimeout(() => Cloud.ready().then(() => { if (!Cloud.user) say('登入過期了，按上面的「登入」再登入一次。', 7); }, () => { }), 1500); // 登入過的才載入
+    addEventListener('online', () => soon(1000)); document.addEventListener('visibilitychange', () => { if (document.hidden ? held : Date.now() - last > 60000) sync(); }); setInterval(() => { if (!document.hidden && Date.now() - last > 290000) sync(); }, 300000);
+    addEventListener('storage', e => { // 別的分頁同步過了
+      if (e.key !== 'cabin.base') return; if (!e.newValue) { if (base) window.location.reload(); return; } let n; try { n = JSON.parse(e.newValue); } catch { return; } if (!obj(n?.data)) return;
+      const now = gather(), end = Cloud.merge(base?.data, now, n.data); base = n; if (!Cloud.eq(end, now)) apply(end); if (!Cloud.user) Cloud.ready().catch(() => { }); if (!Cloud.eq(end, n.data)) { held = true; soon(); }
+    });
+  }
+
   /* ===== 螢幕不熄 ===== */
   let lock = null, asking = false;
   const awake = async () => { const want = T.run && cfg.awake !== false && document.visibilityState === 'visible'; if (!want) { lock?.release().catch(() => { }); lock = null; return; } if (lock || asking || !navigator.wakeLock) return; asking = true; try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => lock = null); } catch { } asking = false; };
@@ -435,7 +495,7 @@
     $('pipBtn').hidden = false; let since = 0;
     const home2 = () => { // 搬回原網頁
       if (!pip) return; const all = [stage, ...moved.map($)]; for (const d of all.slice(1)) if (d.open) d.close();
-      const app = document.getElementById('app'); app.prepend(stage); app.after(...all.slice(1)); pip = null; away.hidden = true; $('pipBtn').textContent = '小視窗'; $('dockBtn').hidden = false; menu(false); Scene.view(window); fit();
+      const app = document.getElementById('app'); app.prepend(stage); app.after(...all.slice(1)); pip = null; away.hidden = true; $('pipBtn').textContent = '小視窗'; $('dockBtn').hidden = false; $('loginBtn').hidden = !Cloud.on; menu(false); Scene.view(window); fit();
     };
     const bar = d => { // 小視窗底下那一條
       const el = d.createElement('div'), mk = (id, label, fn) => { const b = d.createElement('button'); b.id = id; if (label) b.setAttribute('aria-label', label); b.onclick = fn; el.append(b); return b; }; el.id = 'pipBar';
@@ -447,7 +507,7 @@
       if (pip) { pip.close(); return; } let w; try { w = await PIP.requestWindow({ width: 300, height: 346 }); } catch { say('小視窗打不開，再按一次試試。'); return; }
       const d = w.document, app = d.createElement('main'), ds = moved.map($); d.documentElement.lang = 'zh-Hant'; app.id = 'app'; app.className = 'closed pip';
       const css = [...document.querySelectorAll('link[rel=stylesheet]')].map(l => new Promise(ok => { const c = d.createElement('link'); c.rel = 'stylesheet'; c.href = l.href; c.onload = c.onerror = ok; d.head.append(c); }));
-      const [el, p] = bar(d); for (const x of ds) if (x.open) x.close(); menu(false); app.append(stage, el); d.body.append(app, ...ds); pip = w; paint = p; away.hidden = false; $('pipBtn').textContent = '收回小視窗'; $('dockBtn').hidden = true;
+      const [el, p] = bar(d); for (const x of ds) if (x.open) x.close(); menu(false); app.append(stage, el); d.body.append(app, ...ds); pip = w; paint = p; away.hidden = false; $('pipBtn').textContent = '收回小視窗'; $('dockBtn').hidden = $('loginBtn').hidden = true;
       w.addEventListener('pagehide', home2, { once: true }); w.addEventListener('resize', fit); input(w); Scene.view(w); fit(); await Promise.all(css); if (pip === w) fit();
     };
     $('pipBtn').onclick = openPip; $('awayBtn').onclick = () => pip && pip.close();

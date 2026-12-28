@@ -104,3 +104,4 @@ dialog input[type=number]{width:90px;min-height:44px;background:var(--deep);bord
 #mixer .row,#week .row,#bak .row{align-items:center}
 @media(max-width:640px){.open #tools{display:grid;grid-template-columns:auto auto;justify-content:end}.open #tools button{width:132px;padding-inline:4px}}
 .pip .open #tools{grid-template-columns:1fr 1fr}
+.wide{width:100%;margin-top:12px}#acctAsk{border-top:2px solid var(--plank);margin-top:12px;padding-top:12px}#acctAsk p{margin-bottom:10px}#acctErr{color:#ffb39a;margin-top:10px}#acct .last{margin-top:12px}#acctWho{overflow-wrap:anywhere}
