@@ -392,6 +392,7 @@ const Scene = (() => {
   }
   function torso(c, y, h = 12) { R(c, -7, y - h, 14, h, C.sw); R(c, 3, y - h, 4, h, C.swD); for (let i = -6; i < 6; i += 4) { R(c, i, y - h + 5, 2, 1, C.cream); R(c, i + 1, y - h + 6, 2, 1, C.hat); } R(c, -7, y - 2, 14, 2, C.swD); }
   const scarf = (c, y) => { if (!TH.scarf) { R(c, -5, y, 10, 2, C.swD); return; } R(c, -7, y - 1, 14, 4, C.hat); R(c, 2, y - 1, 5, 4, C.hatD); R(c, -5, y + 3, 4, 6, C.hat); R(c, -5, y + 8, 4, 1, C.cream); };
+  const arm = (c, d, y, up, col) => { const X = x => d < 0 ? x : -x - 4, o = Math.round(up / 2); R(c, X(-10), y, 4, 9, col); R(c, X(-10 - Math.min(2, o)), y - o, 4, o + 4, col); R(c, X(-10 - o), y - up, 4, up - o + 3, col); R(c, X(-10 - o), y - up - 3, 4, 3, C.skin); }; // 伸懶腰的手：手肘往外，不要畫太長
   const zed = (X, Y, z, a) => { g.globalAlpha = a; R(g, X, Y, z, 1, '#fff'); line(g, X + z - 1, Y + 1, X, Y + z - 1, '#fff'); R(g, X, Y + z, z, 1, '#fff'); g.globalAlpha = 1; }; // 睡著的 Z
   function drawPerson() {
     const p = S.p, t = S.t, blink = (t % 4.1) < .15, br = still ? 0 : (Math.sin(t * 2) > 0 ? 0 : 1);
@@ -405,9 +406,9 @@ const Scene = (() => {
         head(c, ay + 1, bk, blink); scarf(c, ay); });
       if (p.pose === 'drink') steam(p.x + 14 * p.dir, p.y - 34);
     } else if (p.pose === 'work') {
-      const A = p.act, up = A === 'stretch' ? Math.round(Math.min(1, (3.6 - p.actT) * 2.5, p.actT * 2.5) * 17) : 0, side = A === 'look' && p.actT > .4 && p.actT < 4.6 ? S.cat.x < 130 ? -1 : 1 : 0;
+      const A = p.act, up = A === 'stretch' ? Math.round(Math.min(1, (3.6 - p.actT) * 2.5, p.actT * 2.5) * 7) : 0, side = A === 'look' && p.actT > .4 && p.actT < 4.6 ? S.cat.x < 130 ? -1 : 1 : 0;
       if (A) { figure(130, 202, 1, c => {
-        torso(c, -12, 14); if (A === 'stretch') { for (const [x, col] of [[-12, C.sw], [8, C.swD]]) { R(c, x, -25 - up, 4, 9 + up, col); R(c, x, -28 - up, 4, 4, C.skin); } } else { R(c, -10, -25, 4, 9, C.sw); R(c, -9, -28, 3, 3, C.skin); R(c, 6, -25, 4, 9, C.swD); if (A === 'sip') { R(c, 9, -29, 3, 5, C.swD); R(c, 7, -33 + br, 6, 6, C.cream); R(c, 13, -31 + br, 1, 2, C.cream); R(c, 9, -29 + br, 3, 3, C.skin); } else R(c, 6, -28, 3, 3, C.skin); }
+        torso(c, -12, 14); if (A === 'stretch') { arm(c, -1, -25, up, C.sw); arm(c, 1, -25, up, C.swD); } else { R(c, -10, -25, 4, 9, C.sw); R(c, -9, -28, 3, 3, C.skin); R(c, 6, -25, 4, 9, C.swD); if (A === 'sip') { R(c, 9, -29, 3, 5, C.swD); R(c, 7, -33 + br, 6, 6, C.cream); R(c, 13, -31 + br, 1, 2, C.cream); R(c, 9, -29 + br, 3, 3, C.skin); } else R(c, 6, -28, 3, 3, C.skin); }
         if (side) { c.save(); c.scale(side, 1); head(c, -26 + br, false, blink, 1); c.restore(); if (TH.scarf) R(c, -7, -26 + br, 14, 3, C.hat); return; }
         head(c, -26 + br, true, false); if (TH.scarf) R(c, -7, -26 + br, 14, 3, C.hat); if (girl) R(c, -6, -23 + br, 12, 7, C.hair);
       }); if (A === 'sip') steam(146, 148); return; }
@@ -416,7 +417,7 @@ const Scene = (() => {
       figure(227, 243, 1, c => { R(c, -4, -18, 24, 5, C.pant); R(c, 16, -13, 7, 3, C.boot); torso(c, -14, 13); c.save(); c.translate(1, br); head(c, -26, false, true, 1); c.restore(); scarf(c, -27 + br); R(c, 0, -22, 8, 4, C.swD); R(c, 7, -21, 3, 3, C.skin); });
       for (let i = 0; i < 3; i++) { const q = (t * .3 + i / 3) % 1; zed(246 + q * 12, 184 - q * 22, 3 + Math.floor(q * 3), 1 - q); }
     } else if (p.pose === 'read') {
-      if (p.act === 'stretch') { const up = Math.round(Math.min(1, (3.6 - p.actT) * 2.5, p.actT * 2.5) * 17); figure(227, 243, 1, c => { R(c, -4, -18, 24, 5, C.pant); R(c, 16, -15, 4, 3, C.pantD); R(c, 16, -13, 7, 3, C.boot); R(c, -11, -24 - up, 4, 9 + up, C.swD); R(c, -11, -27 - up, 4, 4, C.skin); torso(c, -14, 13); head(c, -26 + br, false, true, 1); scarf(c, -27 + br); R(c, 8, -24 - up, 4, 9 + up, C.sw); R(c, 8, -27 - up, 4, 4, C.skin); R(c, 2, -19, 12, 2, C.book); R(c, 3, -20, 10, 1, C.cream); }); return; }
+      if (p.act === 'stretch') { const up = Math.round(Math.min(1, (3.6 - p.actT) * 2.5, p.actT * 2.5) * 7); figure(227, 243, 1, c => { R(c, -4, -18, 24, 5, C.pant); R(c, 16, -15, 4, 3, C.pantD); R(c, 16, -13, 7, 3, C.boot); arm(c, -1, -24, up, C.swD); torso(c, -14, 13); head(c, -26 + br, false, true, 1); scarf(c, -27 + br); arm(c, 1, -24, up, C.sw); R(c, 2, -19, 12, 2, C.book); R(c, 3, -20, 10, 1, C.cream); }); return; }
       figure(227, 243, 1, c => { R(c, -4, -18, 24, 5, C.pant); R(c, 16, -15, 4, 3, C.pantD); R(c, 16, -13, 7, 3, C.boot); torso(c, -14, 13); head(c, -26 + br, false, blink, 1); scarf(c, -27 + br); if (p.sip > 0) { R(c, 0, -24, 9, 4, C.swD); R(c, 7, -27 + br, 6, 6, C.cream); R(c, 13, -25 + br, 1, 2, C.cream); R(c, 7, -24 + br, 2, 3, C.skin); R(c, 2, -19, 12, 2, C.book); R(c, 3, -20, 10, 1, C.cream); return; } R(c, 0, -23, 8, 4, C.swD); R(c, 7, -29, 3, 11, C.book); R(c, 10, -28, 6, 9, C.cream); R(c, 10, -28, 6, 1, '#fff'); R(c, 16, -29, 1, 11, C.book); if (t % 9 < .5) R(c, 8, -30, 6, 9, '#fff'); R(c, 7, -22, 3, 3, C.skin); });
       if (p.sip > 0) steam(242, 199);
     } else if (p.pose === 'pet') { // 蹲在貓旁邊摸臉頰，手上下動一格
