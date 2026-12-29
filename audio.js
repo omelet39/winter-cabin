@@ -33,7 +33,7 @@ const Sound = (() => {
   const setWarm = k => { warm = k in warmG ? k : 'fire'; if (!ac) return; if (!warmG[warm]) { warmG[warm] = ac.createGain(); warmG[warm].gain.value = 0; warmG[warm].connect(bus.fire); make[warm](); } for (const q in warmG) warmG[q]?.gain.setTargetAtTime(q === warm ? 1 : 0, ac.currentTime, .4); };
   const real = async (k, sec, vol, layers, fallback) => {
     try {
-      const q = await fetch(`samples/${k}.mp3?v=1`); if (!q.ok) throw 0; const b = await ac.decodeAudioData(await q.arrayBuffer());
+      const q = await fetch(`samples/${k}.mp3?v=2`); if (!q.ok) throw 0; const b = await ac.decodeAudioData(await q.arrayBuffer());
       const out = ac.createGain(); out.gain.setValueAtTime(0, ac.currentTime); out.gain.linearRampToValueAtTime(vol, ac.currentTime + 1.5); out.connect(k in warmG ? warmG[k] : bus[k === 'night' ? 'cricket' : k]);
       layers.forEach(([rate, at, v], i) => {
         const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.loop = true; s.loopStart = .2; s.loopEnd = .2 + sec; s.playbackRate.value = rate; g.gain.value = v; s.connect(g); s.start(0, .2 + at);
@@ -85,7 +85,7 @@ const Sound = (() => {
   const make = {
     fire: () => real('fire', 23.4922449, .9, [[1, 0, 1], [.93, 11, .4]], synth.fire),
     fan: () => real('fan', 24, .9, [[1, 0, 1]], synth.fan),
-    cicada: () => real('cicada', 24, .9, [[1, 0, 1], [.94, 11, .45]], synth.cicada),
+    cicada: () => real('cicada', 36, 1, [[1, 0, 1]], synth.cicada),
     wind: () => real('wind', 12.2946032, .5, [[1, 0, .75], [.79, 6, .7]], synth.wind),
     rain: () => real('rain', 35, .78, [[1, 0, .75], [.91, 17, .6]], synth.rain),
     cricket: () => real('night', 28, .6, [[1, 0, 1]], synth.cricket),
