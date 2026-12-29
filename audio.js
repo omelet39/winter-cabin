@@ -1,8 +1,8 @@
-// 內建音樂由程式即時演奏，樂器用 samples/ 裡的真實取樣（出處見 samples/CREDITS.md）；環境音與音效是 Web Audio 合成。
+// 內建音樂由程式即時演奏，樂器用 samples/ 裡的真實取樣（出處見 samples/CREDITS.md）；雨、風、爐火、蟲鳴是實地錄音，貓呼嚕、翻書、風鈴和音效是程式做的。
 const Sound = (() => {
   let ac, bus = {}, verb, trackGain, timer = 0, next = 0, bar = 0, cur = null, el, noise;
   const vol = { music: .6, fire: .5, wind: .25, rain: 0, page: 0, purr: 0, chime: 0, cricket: 0 }; let ambience = false, draft = 0, fade = 1; // fade：睡前模式整體慢慢變小
-  const EXTRA = ['rain', 'page', 'purr', 'chime', 'cricket'], LEVEL = { rain: .9, page: 1, purr: 1.1, chime: 1.4, cricket: 1 };
+  const EXTRA = ['rain', 'page', 'purr', 'chime', 'cricket'], LEVEL = { rain: .9, page: 1.7, purr: .7, chime: 2, cricket: 1 };
   const f = m => 440 * 2 ** ((m - 69) / 12), pick = a => a[Math.floor(Math.random() * a.length)];
   function init() {
     if (ac) { ac.resume(); return; }
@@ -14,15 +14,7 @@ const Sound = (() => {
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < d.length; i++) { const x = i / d.length; lp += ((Math.random() * 2 - 1) - lp) * (.55 - .4 * x); d[i] = lp * 1.7 * (1 - x) ** 3; } } // 越後面高音越少，像木造房間的殘響
     verb = ac.createConvolver(); verb.buffer = ir; const vg = ac.createGain(); vg.gain.value = .5; verb.connect(vg); vg.connect(bus.music);
     noise = ac.createBuffer(1, sr * 2, sr); const nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-    // 爐火：低頻呼呼聲 + 隨機劈啪
-    const fb = ac.createBuffer(1, sr * 11, sr), fd = fb.getChannelData(0); let br = 0;
-    for (let i = 0; i < fd.length; i++) { br = (br + .02 * (Math.random() * 2 - 1)) / 1.02; fd[i] = br * .9; }
-    for (let k = 0; k < 150; k++) { const at = Math.floor(Math.random() * (fd.length - 3000)), amp = .1 + Math.random() ** 4 * .8, len = 60 + Math.random() * 700; for (let i = 0; i < len; i++) fd[at + i] += (Math.random() * 2 - 1) * amp * Math.exp(-i / len * 6); }
-    loop(fb).connect(bus.fire);
-    // 風
-    const wf = ac.createBiquadFilter(); wf.type = 'bandpass'; wf.frequency.value = 420; wf.Q.value = 1.4; const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = .07; lg.gain.value = 220; lfo.connect(lg); lg.connect(wf.frequency); lfo.start();
-    const wg = ac.createGain(); wg.gain.value = .6; const l2 = ac.createOscillator(), g2 = ac.createGain(); l2.frequency.value = .11; g2.gain.value = .3; l2.connect(g2); g2.connect(wg.gain); l2.start();
-    loop(noise).connect(wf); wf.connect(wg); wg.connect(bus.wind); applyVol();
+    make.fire(); make.wind(); applyVol();
   }
   const loop = b => { const s = ac.createBufferSource(); s.buffer = b; s.loop = true; s.start(); return s; };
   function applyVol() {
@@ -30,20 +22,72 @@ const Sound = (() => {
     bus.music.gain.setTargetAtTime(vol.music * fade, t, .05); bus.fire.gain.setTargetAtTime(vol.fire * 1.3 * A, t, .2); bus.wind.gain.setTargetAtTime(vol.wind * (1 + draft * 1.4) * A, t, .2);
     for (const k of EXTRA) { if (vol[k] && ambience && !made[k]) { made[k] = 1; make[k](); } bus[k].gain.setTargetAtTime(vol[k] * LEVEL[k] * A, t, .2); }
   }
-  // 可調配的環境音：第一次用到才做。雨、呼嚕、蟲鳴是循環的聲音，翻書和風鈴隔一陣子響一次
+  // 環境音第一次用到才載入或計算。翻書和風鈴隔一陣子響一次，其他是循環的
   const made = {}, buf = (sec, fill) => { const n = Math.round(ac.sampleRate * sec), b = ac.createBuffer(1, n, ac.sampleRate); fill(b.getChannelData(0), ac.sampleRate, n); return b; };
   const filt = (type, hz, q = .7) => { const x = ac.createBiquadFilter(); x.type = type; x.frequency.value = hz; x.Q.value = q; return x; }, chain = (...a) => { a.reduce((p, c) => (p.connect(c), c)); };
   const now = k => ambience && vol[k] && fade > .02 && ac.state === 'running', every = (a, b, f) => { const go = () => setTimeout(() => { f(); go(); }, (a + Math.random() * (b - a)) * 1000); go(); };
-  const swish = (t, d, v, hz, to) => { const s = ac.createBufferSource(), q = filt('bandpass', hz, .8), g = ac.createGain(); s.buffer = noise; q.frequency.setValueAtTime(hz * .7, t); q.frequency.linearRampToValueAtTime(hz * 1.5, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + d * .35); g.gain.linearRampToValueAtTime(0, t + d); chain(s, q, g, to); s.start(t, Math.random()); s.stop(t + d + .05); };
-  const make = {
+  /* 實地錄音。檔案是「一整圈再多接半秒」，所以從 .2 秒起取剛好一圈，頭尾一定接得上。
+     同一段再疊一層速度、位置不同的，兩層要很久才會重合，聽不出在重複。載不到（離線、file://）才用 synth。 */
+  const real = async (k, sec, vol, layers, fallback) => {
+    try {
+      const q = await fetch(`samples/${k}.mp3?v=1`); if (!q.ok) throw 0; const b = await ac.decodeAudioData(await q.arrayBuffer());
+      const out = ac.createGain(); out.gain.setValueAtTime(0, ac.currentTime); out.gain.linearRampToValueAtTime(vol, ac.currentTime + 1.5); out.connect(bus[k === 'night' ? 'cricket' : k]);
+      layers.forEach(([rate, at, v], i) => {
+        const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.loop = true; s.loopStart = .2; s.loopEnd = .2 + sec; s.playbackRate.value = rate; g.gain.value = v; s.connect(g); s.start(0, .2 + at);
+        if (i) { const sp = ac.createChannelSplitter(2), mg = ac.createChannelMerger(2); g.connect(sp); sp.connect(mg, 0, 1); sp.connect(mg, 1, 0); mg.connect(out); } else g.connect(out); // 第二層左右對調，空間感比較寬
+      });
+    } catch { fallback(); }
+  };
+  // 貓呼嚕：喉嚨每秒抖 24 到 27 下，經過身體共鳴；吸氣高一點、吐氣低一點，中間換氣
+  let purrs = null; const purrBuf = () => purrs ||= (() => {
+    const br = []; let len = 0; for (let i = 0; i < 8; i++) { const d = (i % 2 ? 1.75 : 1.4) + Math.random() * .3; br.push([len, d, (i % 2 ? 23.6 : 26.4) + Math.random(), i % 2 ? .8 : 1]); len += d; }
+    return buf(len, (d, sr, n) => {
+      const R = [[95, 26, .5], [185, 45, 1], [340, 80, 1], [620, 160, .8], [1150, 380, .5]].map(([hz, bw, g]) => { const r = Math.exp(-Math.PI * bw / sr); return [2 * r * Math.cos(6.2832 * hz / sr), -r * r, g * (1 - r) * 2 * Math.sin(6.2832 * hz / sr), 0, 0]; });
+      let ph = 0, hz = 25, amp = 1, b = 0, air = 0; for (let i = 0; i < n; i++) {
+        const t = i / sr; while (b < 7 && t >= br[b + 1][0]) b++; const [t0, dur, f0, v] = br[b], k = (t - t0) / dur, env = Math.min(1, k * 7, (1 - k) * 5); ph += hz / sr; if (ph >= 1) { ph -= 1; hz = f0 * (.97 + Math.random() * .06); amp = .75 + Math.random() * .5; }
+        const w = Math.random() * 2 - 1; air += (w - air) * .12; const x = (w * .9 + .22) * Math.exp(-ph * 9) * amp * Math.min(1, ph * 30) + air * .1; let y = 0; for (const q of R) { const z = q[0] * q[3] + q[1] * q[4] + x * q[2]; q[4] = q[3]; q[3] = z; y += z; } d[i] = y * Math.max(0, env) ** .7 * v;
+      } let e = 0; for (const y of d) e += y * y; e = .11 / Math.sqrt(e / n); for (let i = 0; i < n; i++) d[i] = Math.tanh(d[i] * e * 1.2) / 1.2;
+    });
+  })();
+  // 翻書：紙拿起來、劃過空氣、落下。做五種輪流用，細碎的沙沙聲是很多小摩擦疊起來的
+  let leaves = null; const leaf = (to, v) => {
+    leaves ||= Array.from({ length: 5 }, () => buf(.95, (d, sr, n) => {
+      const T = .42 + Math.random() * .14; let l1 = 0, b1 = 0; for (let i = 0; i < n; i++) { const t = i / sr, k = t / T, hz = 500 + 1500 * Math.sin(Math.min(1, k) * 2.6), c = 2 * Math.sin(Math.PI * hz / sr), w = Math.random() * 2 - 1; l1 += c * b1; b1 += c * (w - l1 - 1.1 * b1); if (k < 1) d[i] = b1 * Math.sin(k * Math.PI) ** 2 * .16; }
+      for (let g = 0; g < 190; g++) { const u = Math.random(), at = u < .35 ? Math.random() ** 1.5 * .16 : u < .6 ? .1 + Math.random() * T * .8 : T * .85 + Math.random() ** 1.6 * .25, len = sr * (.0015 + Math.random() * .007), a = (.02 + Math.random() ** 4 * .3) * (u < .35 ? .7 : 1), s = .25 + Math.random() * .45; let lp = 0, hp = 0; for (let i = 0; i < len; i++) { const p = Math.floor(at * sr + i); if (p >= n) break; lp += (Math.random() * 2 - 1 - lp) * s; hp += (lp - hp) * .12; d[p] += (lp - hp) * a * Math.sin(i / len * Math.PI); } }
+      let l2 = 0; for (let i = 0; i < sr * .09; i++) { const p = Math.floor((T + .03) * sr) + i; l2 += (Math.random() * 2 - 1 - l2) * .035; if (p < n) d[p] += l2 * .5 * Math.exp(-i / sr * 45) * Math.min(1, i / sr * 400); }
+    }));
+    const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = pick(leaves); s.playbackRate.value = .88 + Math.random() * .22; g.gain.value = v; chain(s, g, to); s.start();
+  };
+  const synth = { // 錄音載不到時的替代
+    fire() {
+      const sr = ac.sampleRate;
+    const fb = ac.createBuffer(1, sr * 11, sr), fd = fb.getChannelData(0); let br = 0;
+    for (let i = 0; i < fd.length; i++) { br = (br + .02 * (Math.random() * 2 - 1)) / 1.02; fd[i] = br * .9; }
+    for (let k = 0; k < 150; k++) { const at = Math.floor(Math.random() * (fd.length - 3000)), amp = .1 + Math.random() ** 4 * .8, len = 60 + Math.random() * 700; for (let i = 0; i < len; i++) fd[at + i] += (Math.random() * 2 - 1) * amp * Math.exp(-i / len * 6); }
+    loop(fb).connect(bus.fire);
+    },
+    wind() {
+    const wf = ac.createBiquadFilter(); wf.type = 'bandpass'; wf.frequency.value = 420; wf.Q.value = 1.4; const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = .07; lg.gain.value = 220; lfo.connect(lg); lg.connect(wf.frequency); lfo.start();
+    const wg = ac.createGain(); wg.gain.value = .6; const l2 = ac.createOscillator(), g2 = ac.createGain(); l2.frequency.value = .11; g2.gain.value = .3; l2.connect(g2); g2.connect(wg.gain); l2.start();
+    loop(noise).connect(wf); wf.connect(wg); wg.connect(bus.wind);
+    },
     rain() {
       const g = ac.createGain(); g.gain.value = .16; chain(loop(noise), filt('highpass', 900), filt('lowpass', 5200), g, bus.rain); // 遠處的沙沙聲
       loop(buf(9, (d, sr, n) => { for (let k = 0; k < 420; k++) { const at = Math.floor(Math.random() * n), hz = 900 + Math.random() * 2400, amp = .02 + Math.random() ** 3 * .16, len = sr * (.012 + Math.random() * .03); for (let i = 0; i < len; i++) d[(at + i) % n] += Math.sin(i / sr * hz * 6.283) * amp * Math.exp(-i / len * 5); } })).connect(bus.rain); // 打在窗上的雨滴
     },
-    purr() { loop(buf(3.2, (d, sr, n) => { let lp = 0; for (let i = 0; i < n; i++) { const t = i / sr, out = t >= 1.7, k = out ? (t - 1.7) / 1.5 : t / 1.7, env = Math.sin(k * Math.PI) ** .6 * (out ? .75 : 1), p = (t * (out ? 23.33333 : 26.4706)) % 1; lp += ((Math.random() * 2 - 1) - lp) * .11; d[i] = env * (lp * 1.5 * Math.exp(-p * 3.2) + Math.sin(p * 6.283) * .1); } })).connect(bus.purr); },
-    cricket() { loop(buf(7, (d, sr, n) => { for (const [hz, gap, amp, off] of [[4300, .5, .16, 0], [3700, .875, .1, .21], [4900, 1.4, .06, .5]]) for (let t0 = off; t0 < 7 - .2; t0 += gap) for (let c = 0; c < 4; c++) { const at = Math.floor((t0 + c * .036) * sr), len = Math.floor(.024 * sr); for (let i = 0; i < len; i++) d[(at + i) % n] += Math.sin(i / sr * hz * 6.283) * Math.sin(i / len * Math.PI) * amp; } })).connect(bus.cricket); },
-    page() { const f1 = () => { if (!now('page')) return; const t = ac.currentTime + .05; swish(t, .22, .22, 2600, bus.page); swish(t + .2, .16, .34, 3800, bus.page); }; setTimeout(f1, 400); every(14, 34, f1); },
-    chime() { const f1 = () => { if (!now('chime')) return; let t = ac.currentTime + .05; for (let i = 0, n = 1 + Math.floor(Math.random() * 4); i < n; i++) { const hz = f(pick([84, 86, 88, 91, 93, 96])), v = .05 + Math.random() * .06; tone('sine', hz, t, 2.6, v, { to: bus.chime, wet: 0, a: .002 }); tone('sine', hz * 2.76, t, 1.1, v * .35, { to: bus.chime, wet: 0, a: .001 }); t += .12 + Math.random() * .5; } }; setTimeout(f1, 300); every(5, 15, f1); }
+    cricket() { loop(buf(7, (d, sr, n) => { for (const [hz, gap, amp, off] of [[4300, .5, .16, 0], [3700, .875, .1, .21], [4900, 1.4, .06, .5]]) for (let t0 = off; t0 < 7 - .2; t0 += gap) for (let c = 0; c < 4; c++) { const at = Math.floor((t0 + c * .036) * sr), len = Math.floor(.024 * sr); for (let i = 0; i < len; i++) d[(at + i) % n] += Math.sin(i / sr * hz * 6.283) * Math.sin(i / len * Math.PI) * amp; } })).connect(bus.cricket); }
+  };
+  const make = {
+    fire: () => real('fire', 23.4922449, .9, [[1, 0, 1], [.93, 11, .4]], synth.fire),
+    wind: () => real('wind', 12.2946032, .5, [[1, 0, .75], [.79, 6, .7]], synth.wind),
+    rain: () => real('rain', 35, .78, [[1, 0, .75], [.91, 17, .6]], synth.rain),
+    cricket: () => real('night', 28, .6, [[1, 0, 1]], synth.cricket),
+    purr() { loop(purrBuf()).connect(bus.purr); },
+    page() { const f1 = () => now('page') && leaf(bus.page, .8); setTimeout(f1, 400); every(14, 34, f1); },
+    chime() { // 一陣風吹過，相鄰的幾根管子輕輕相碰
+      const tube = [72, 74, 76, 79, 81, 84], hit = (i, t, v) => { const p = ac.createStereoPanner?.() || ac.createGain(); if (p.pan) p.pan.value = (i - 2.5) * .22; p.connect(bus.chime); for (const [r, a, d] of [[1, 1, 6.5], [2.756, .38, 3], [5.404, .1, 1.1]]) for (const c of [-.4 - Math.random() * .5, .3 + Math.random() * .5]) tone('sine', f(tube[i]) * r, t, d, v * a / 2, { to: p, wet: 0, a: .003, det: c }); const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = noise; g.gain.setValueAtTime(v * .5, t); g.gain.exponentialRampToValueAtTime(.0001, t + .03); chain(s, filt('bandpass', 1900, 1.2), g, p); s.start(t, Math.random()); s.stop(t + .04); setTimeout(() => p.disconnect(), (t - ac.currentTime + 14) * 1000); };
+      const f1 = () => { if (!now('chime')) return; let t = ac.currentTime + .05, i = Math.floor(Math.random() * 6); const n = 2 + Math.floor(Math.random() * 5); for (let k = 0; k < n; k++) { hit(i, t, (.05 + Math.random() * .07) * (1 - k / n * .5)); i = Math.max(0, Math.min(5, i + pick([-2, -1, 1, 1, 2]))); t += .09 + Math.random() ** 2 * .9; } }; setTimeout(f1, 300); every(7, 20, f1);
+    }
   };
 
   /* 樂器 */
@@ -270,10 +314,10 @@ const Sound = (() => {
   function fx(k) { // 小音效只在使用者已開聲音時播放
     if (!ac) return; const t = ac.currentTime, tg = bus.fx, n = (at, d, v, hz, ty) => { const s = ac.createBufferSource(), q = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; q.type = ty || 'bandpass'; q.frequency.value = hz; g.gain.setValueAtTime(v, at); g.gain.exponentialRampToValueAtTime(.001, at + d); s.connect(q); q.connect(g); g.connect(tg); s.start(at); s.stop(at + d); };
     if (k === 'log') { n(t, .2, .9, 300); for (let i = 0; i < 9; i++) n(t + .15 + Math.random() * .8, .04, .6, 2600); }
-    if (k === 'cat') for (let i = 0; i < 44; i++) n(t + i * .045, .035, .35 * (.6 + .4 * Math.sin(i / 5)), 110);
+    if (k === 'cat') { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = purrBuf(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1.1, t + .15); g.gain.setValueAtTime(1.1, t + 2); g.gain.linearRampToValueAtTime(0, t + 2.8); chain(s, g, tg); s.start(t); s.stop(t + 2.9); }
     if (k === 'door') { for (let i = 0; i < 7; i++) tone('sawtooth', 150 + Math.sin(i * 1.7) * 40 + i * 9, t + i * .075, .07, .035, { to: tg, wet: 0, lp: 900 }); n(t + .6, .16, .5, 170); }
     if (k === 'knock') for (const d of [0, .22, .44]) { tone('sine', 150, t + d, .09, .3, { to: tg, wet: 0, lp: 700 }); n(t + d, .03, .5, 260); }
-    if (k === 'page') n(t, .22, .25, 3800, 'highpass'); if (k === 'pour') for (let i = 0; i < 12; i++) tone('sine', 420 + i * 28 + Math.random() * 90, t + i * .07, .08, .08, { to: tg, wet: 0 });
+    if (k === 'page') leaf(tg, 1); if (k === 'pour') for (let i = 0; i < 12; i++) tone('sine', 420 + i * 28 + Math.random() * 90, t + i * .07, .08, .08, { to: tg, wet: 0 });
     if (k === 'click') tone('square', 880, t, .04, .04, { to: tg, wet: 0 });
   }
   return { init, play, EXTRA, get fade() { return fade; }, set fade(v) { fade = v; applyVol(); }, pause, bell, fx, vol, applyVol, list, own, get idx() { return idx; }, set idx(v) { idx = v; }, get playing() { return playing; }, get cur() { return list()[idx]; }, get ambience() { return ambience; }, set ambience(v) { if (v) init(); ambience = v; applyVol(); }, set draft(v) { draft = v; applyVol(); }, get repeat() { return repeat; }, set repeat(v) { repeat = v; if (el) el.loop = v; if (file && cur?.url) file.loop = v; }, set bg(v) { setBg(v); }, get bg() { return bg; }, get bgReady() { return !!(song && song.tr === cur && file && !file.paused); }, setInfo(t, art) { info = t; if (art) artUrl = art; meta(); }, onchange: h => cb = h, removeOwn(i) { const o = own[i - tracks.length]; if (!o) return; if (idx === i) { pause(); idx = 0; } else if (idx > i) idx--; own.splice(i - tracks.length, 1); URL.revokeObjectURL(o.url); cb(); }, builtin: tracks.length };

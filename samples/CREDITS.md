@@ -16,3 +16,16 @@
 | pluck | acoustic_guitar_nylon |
 | harp | orchestral_harp |
 | kalimba | kalimba |
+
+# 環境錄音的出處
+
+原始錄音取自 [Blanket](https://github.com/rafaelmardojai/blanket)（授權見它的 SOUNDS_LICENSING.md）。
+
+| 檔案 | 原作者 | 授權 |
+|---|---|---|
+| rain.mp3 | [alex36917](https://freesound.org/people/alex36917/sounds/524605/)，Porrumentzio 編輯 | [CC BY](https://creativecommons.org/licenses/by/4.0/) |
+| wind.mp3 | [felix.blume](https://freesound.org/people/felix.blume/sounds/217506/)，Porrumentzio 編輯 | CC0 |
+| fire.mp3 | [ezwa](https://soundbible.com/1543-Fireplace.html) | 公有領域 |
+| night.mp3 | [Lisa Redfern](https://soundbible.com/2083-Crickets-Chirping-At-Night.html) | 公有領域 |
+
+更動：剪取片段、頭尾交疊成循環、調整音色和音量、轉成 MP3；爐火另外壓低了背景雜訊。
