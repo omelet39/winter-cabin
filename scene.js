@@ -13,7 +13,7 @@ const Scene = (() => {
   const S = {
     t: 0, fire: 1, lamp: true, tree: true, weather: 0, music: false, logs: 0, papers: 2,
     p: { x: 380, y: 261, dir: 1, pose: 'warm', path: [], cb: null, f: 0, cozy: false, nap: false, act: '', actT: 0, gap: 60, swap: 0, sip: 0, thirst: 40 },
-    cat: { awake: 0 }, glow: 1, day: 0, dayTo: 0, door: 0, doorTo: 0, total: 0, days: {}, ev: null, parcel: 0, party: 0,
+    cat: { awake: 0 }, glow: 1, day: 0, dayTo: 0, door: 0, doorTo: 0, robe: 0, robeTo: 0, total: 0, days: {}, ev: null, parcel: 0, party: 0,
     tw: 0, twTo: 0, twK: 'dusk', dim: 0, dimTo: 0, bond: 0, carry: null, mail: 0 // 晨昏、睡前變暗、貓的親近程度、貓叼著的東西、門口的信
   };
   // 清晨和黃昏：在白天的底子上換天色和光。amb 房間、beam 窗光、tint 蓋在風景上
@@ -151,20 +151,27 @@ const Scene = (() => {
     R(b, 490, 92, 62, 4, '#c58a59'); R(b, 490, 96, 62, 1, '#4a2824'); R(b, 496, 97, 3, 5, '#4a2824'); R(b, 543, 97, 3, 5, '#4a2824');
     JARS.forEach(([c, h], i) => { const x = 495 + i * 14; R(b, x, 92 - h, 10, h, '#8fb0b4'); R(b, x + 1, 93 - h, 8, h - 2, '#5d5560'); R(b, x - 1, 90 - h, 12, 3, c); R(b, x - 1, 90 - h, 12, 1, 'rgba(255,245,220,.5)'); });
   }
-  function bakeRobe() { // 床旁邊的衣櫃：一年四季都一樣（使用者要求，取代滑雪板和各季的擺設）
-    const x = 579, y = 95, w = 47, W = '#8a5236', L = '#c58a59', D = '#5e3428', K = '#2b1420', open = S.nb === 'B';
+  /* 床旁邊的衣櫃：一年四季都一樣（使用者要求，取代滑雪板和各季的擺設）。平常關著，換裝時才打開 */
+  const RX = 579, RY = 95, robeDoor = (c, X, n, right) => { // n：看得到的門寬，全關是 19
+    const D = '#5e3428', L = '#c58a59', E = '#b5764e', y = RY; R(c, X - 1, y + 7, n + 2, 60, D); R(c, X, y + 8, n, 58, '#9c6040'); R(c, X, y + 8, n, 1, L); R(c, X, y + 8, 1, 58, E);
+    if (n > 8) for (const [a, h] of [[12, 22], [38, 24]]) { R(c, X + 3, y + a, n - 6, h, D); R(c, X + 4, y + a + 1, n - 7, h - 1, '#84503a'); R(c, X + 4, y + a + h - 1, n - 7, 1, E); }
+    const k = right ? 1 : n - 3; R(c, X + k, y + 34, 2, 4, '#e9c27c'); R(c, X + k, y + 38, 2, 1, '#8a5a30');
+  };
+  function bakeRobe() {
+    const x = RX, y = RY, w = 47, W = '#8a5236', L = '#c58a59', D = '#5e3428', K = '#2b1420';
     R(b, x - 3, 187, w + 8, 4, 'rgba(30,12,20,.4)');
     R(b, x - 3, y - 1, w + 6, 6, K); R(b, x - 2, y, w + 4, 4, L); R(b, x - 2, y, w + 4, 1, '#e8b684'); R(b, x - 2, y + 3, w + 4, 1, '#8f573d'); // 頂板
     R(b, x - 1, y + 5, w + 2, 84, K); R(b, x, y + 5, w, 83, W); R(b, x, y + 5, w, 1, D); R(b, x, y + 5, 1, 83, '#a86a45'); R(b, x + w - 2, y + 5, 2, 83, D);
     for (const a of [2, w - 7]) { R(b, x + a - 1, y + 88, 7, 5, K); R(b, x + a, y + 88, 5, 4, D); } // 矮腳
-    const door = (X, n, k) => { R(b, X - 1, y + 7, n + 2, 60, D); R(b, X, y + 8, n, 58, '#9c6040'); R(b, X, y + 8, n, 1, L); R(b, X, y + 8, 1, 58, '#b5764e'); for (const [a, h] of [[12, 22], [38, 24]]) { R(b, X + 3, y + a, n - 6, h, D); R(b, X + 4, y + a + 1, n - 7, h - 1, '#84503a'); R(b, X + 4, y + a + h - 1, n - 7, 1, '#b5764e'); } R(b, X + k, y + 34, 2, 4, '#e9c27c'); R(b, X + k, y + 38, 2, 1, '#8a5a30'); };
-    door(x + 3, 19, 16);
-    if (open) { // 右半開著，看得到掛著的衣服
-      R(b, x + 24, y + 7, 20, 60, '#2b1518'); R(b, x + 24, y + 11, 20, 1, '#c9a06c');
-      for (const [a, n, h, c, d, l] of [[25, 6, 30, '#c8443f', '#99303a', '#e4705f'], [31, 6, 36, '#3f6f77', '#2f545c', '#5f97a0'], [37, 6, 27, '#e3a548', '#bd7d35', '#f3c477']]) { R(b, x + a + 2, y + 12, 1, 2, '#c9a06c'); R(b, x + a + 1, y + 14, n - 2, 1, l); R(b, x + a, y + 15, n, h, c); R(b, x + a, y + 15, 1, h, l); R(b, x + a + n - 1, y + 15, 1, h, d); R(b, x + a, y + 13 + h, n, 1, d); }
-      R(b, x + 25, y + 61, 9, 5, '#cfe6ee'); R(b, x + 25, y + 63, 9, 1, '#8fb0c4'); R(b, x + 35, y + 60, 8, 6, '#f0dcc0'); R(b, x + 35, y + 63, 8, 1, '#c9a98a');
-    } else door(x + 25, 19, 1);
+    robeDoor(b, x + 3, 19, false); robeDoor(b, x + 25, 19, true);
     R(b, x + 2, y + 70, w - 4, 15, D); R(b, x + 3, y + 71, w - 6, 13, '#9c6040'); R(b, x + 3, y + 71, w - 6, 1, L); for (const a of [12, 33]) R(b, x + a, y + 77, 3, 2, '#e9c27c'); // 抽屜
+  }
+  function drawRobe() { // 打開的時候才蓋在背景上面畫
+    if (!S.robe) return; const x = RX, y = RY, n = Math.round(19 - 15 * S.robe);
+    R(g, x + 2, y + 7, 43, 60, '#2b1518'); R(g, x + 2, y + 11, 43, 1, '#c9a06c');
+    for (const [a, h, c, d, l] of [[8, 30, '#c8443f', '#99303a', '#e4705f'], [15, 37, '#3f6f77', '#2f545c', '#5f97a0'], [22, 27, '#e3a548', '#bd7d35', '#f3c477'], [29, 34, '#7d4a6a', '#5c3450', '#a56c90'], [35, 29, '#f0dcc0', '#c9a98a', '#fff6e0']]) { R(g, x + a + 2, y + 12, 1, 2, '#c9a06c'); R(g, x + a + 1, y + 14, 4, 1, l); R(g, x + a, y + 15, 6, h, c); R(g, x + a, y + 15, 1, h, l); R(g, x + a + 5, y + 15, 1, h, d); R(g, x + a, y + 13 + h, 6, 1, d); }
+    R(g, x + 10, y + 61, 11, 5, '#cfe6ee'); R(g, x + 10, y + 63, 11, 1, '#8fb0c4'); R(g, x + 25, y + 60, 11, 6, '#e08a63'); R(g, x + 25, y + 63, 11, 1, '#b4603f');
+    robeDoor(g, x + 3, n, false); robeDoor(g, x + 44 - n, n, true);
   }
   function bakeAll() {
     seed = 7; bakeRoom(); bakeSides(); bakeWindow(); bakeNook(); bakeRug();
@@ -656,7 +663,7 @@ const Scene = (() => {
   }
   let focus = null; // [x, y, 寬, 高]：小視窗只看得到這塊，其他地方不畫
   function render() {
-    g.drawImage(bg, -PAD, -TOP); drawWindow(); drawDoor(); wires(); drawClock(); drawNotice(); at(g, 'fire', () => { drawFlame(); drawWood(); }); at(g, 'gram', () => { drawBoard(); drawGram(); }); at(g, 'shelf', drawBooks); at(g, 'jars', drawStars); drawCalendar();
+    g.drawImage(bg, -PAD, -TOP); drawWindow(); drawDoor(); wires(); drawClock(); drawNotice(); at(g, 'fire', () => { drawFlame(); drawWood(); }); at(g, 'gram', () => { drawBoard(); drawGram(); }); at(g, 'shelf', drawBooks); at(g, 'jars', drawStars); drawCalendar(); drawRobe();
     const p = S.p, q = [];
     q.push([200, () => at(g, 'desk', drawSeat)], [181, () => at(g, 'tree', drawTree)], [234, () => { drawBed(); if (p.pose === 'sleep') drawPerson(); }], [214, () => at(g, 'cattree', drawCatTree)], [NEST.y, drawNest], [180, drawMail], [cat.at === 'desk' || cat.jump && cat.jump.at === 'desk' ? 199 : cat.at === 'bed' || cat.jump && cat.jump.at === 'bed' ? 235 : cat.at === 'nest' || cat.jump && cat.jump.at === 'nest' ? NEST.y + 1 : cat.at !== 'floor' || cat.jump ? 215 : Math.max(cat.y, 214.5), () => inNest() || drawCat()], [255, () => at(g, 'table', drawTable)], [254, () => at(g, 'chair', () => { drawChairBack(); if (p.pose === 'read') drawPerson(); drawChairFront(); })]);
     if (p.pose === 'work') q.push([201, () => at(g, 'desk', drawPerson)]); else if (p.pose !== 'sleep' && p.pose !== 'read') q.push([p.y, drawPerson]);
@@ -670,7 +677,7 @@ const Scene = (() => {
     p.path = route(p.x, p.y, x, y); p.cb = cb || null; p.pose = 'walk';
   }
   function step(dt) {
-    const p = S.p; S.t += dt; S.fire = Math.max(.3, S.fire - dt / 900); catStep(dt); if (S.ev && (S.ev.t += dt) > 10) S.ev = null; if (S.door !== S.doorTo) S.door = still ? S.doorTo : S.door < S.doorTo ? Math.min(1, S.door + dt * 1.3) : Math.max(0, S.door - dt * 1.6); if (S.day !== S.dayTo) S.day = S.day < S.dayTo ? Math.min(S.dayTo, S.day + dt * .7) : Math.max(S.dayTo, S.day - dt * .7);
+    const p = S.p; S.t += dt; S.fire = Math.max(.3, S.fire - dt / 900); catStep(dt); if (S.ev && (S.ev.t += dt) > 10) S.ev = null; if (S.door !== S.doorTo) S.door = still ? S.doorTo : S.door < S.doorTo ? Math.min(1, S.door + dt * 1.3) : Math.max(0, S.door - dt * 1.6); if (S.robe !== S.robeTo) S.robe = still ? S.robeTo : S.robe < S.robeTo ? Math.min(1, S.robe + dt * 2.6) : Math.max(0, S.robe - dt * 2.6); if (S.day !== S.dayTo) S.day = S.day < S.dayTo ? Math.min(S.dayTo, S.day + dt * .7) : Math.max(S.dayTo, S.day - dt * .7);
     for (const [k, v] of [['tw', 1.2], ['dim', .35]]) { const to = S[k + 'To']; if (S[k] !== to) S[k] = S[k] < to ? Math.min(to, S[k] + dt * v) : Math.max(to, S[k] - dt * v); }
     if (p.pose !== 'read') p.nap = false; if (p.pose === 'read' && !p.nap && (p.swap -= dt) <= 0) { p.cozy = Math.random() < .5; p.swap = 45 + Math.random() * 75; }
     if (p.pose === 'warm') p.sip = Math.max(0, p.sip - dt); else if (p.pose !== 'read') p.sip = 0; else if (p.sip > 0) p.sip -= dt; else if (!p.nap && (p.thirst -= dt) <= 0) { p.sip = 4; p.thirst = 60 + Math.random() * 90; } // 伸手拿小桌上的可可喝一口

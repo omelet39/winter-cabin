@@ -53,7 +53,7 @@
     ['notice', '木牌：看公告', 14, 96, 32, 28, () => showNews()], // 不用走過去，坐著的人才不會被叫起來
     ['shelf', '書櫃：抽一本書', 262, 60, 38, 130, () => visit(284, 204, 'reach', () => { Sound.fx('page'); say(vary(Scene.theme().poems || POEMS), 9); }, 9)],
     ['fire', '壁爐：添柴', 330, 122, 50, 68, () => visit(355, 204, 'reach', () => { S.fire = 1; S.glow = 1.18; if (Sound.warm === 'fire') Sound.fx('log'); say(vary(Scene.theme().log || ['添了柴，火又旺起來了。'])); })],
-    ['robe', '衣櫃：換裝', 577, 94, 51, 94, () => $('wear').showModal()],
+    ['robe', '衣櫃：換裝', 577, 94, 51, 94, () => { Sound.fx('door'); openWear(450); }], // 門先打開，再跳出換裝
     ['cal', '月曆：專注紀錄', 587, 50, 29, 37, () => openRec()],
     ['jars', '玻璃罐：星星和小禮物', 506, 72, 64, 24, () => openGift()],
     ['mail', '信：打開看看', -82, 168, 26, 20, () => visit(-50, 206, 'reach', () => { S.p.dir = -1; Sound.fx('page'); openMail(); }, 3)],
@@ -320,7 +320,9 @@
   $('catName').value = kitty.name || ''; nameCat();
   $('catName').oninput = () => { kitty.name = $('catName').value.trim(); save('kitty', kitty); nameCat(); };
   $('catName').onchange = () => { if (kitty.name) { Sound.fx('cat'); say(`${kitty.name}，這是你的新名字。`); } };
-  $('look').onclick = () => $('wear').showModal(); for (const d of ['wear', 'rec', 'gift', 'mail', 'night', 'week', 'bak', 'mixer', 'acct']) $(d).addEventListener('click', e => { if (e.target === $(d)) $(d).close(); });
+  // 換裝：衣櫃的門會打開，關掉換裝就跟著關上
+  const openWear = (ms = 0) => { S.robeTo = 1; setTimeout(() => { if (document.querySelector('dialog[open]')) { if (!$('wear').open) S.robeTo = 0; return; } $('wear').showModal(); }, ms); };
+  $('wear').addEventListener('close', () => S.robeTo = 0); $('look').onclick = () => openWear(); for (const d of ['wear', 'rec', 'gift', 'mail', 'night', 'week', 'bak', 'mixer', 'acct']) $(d).addEventListener('click', e => { if (e.target === $(d)) $(d).close(); });
 
   /* ===== 專注紀錄 ===== */
   let month = 0, recDay = 0; // recDay：在月曆上點了哪一天（0 是沒點）
