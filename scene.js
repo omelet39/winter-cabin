@@ -440,9 +440,26 @@ const Scene = (() => {
     box(396, 200, 24, 4, pl, hi);
     const sw = still ? 0 : Math.sin(S.t * (S.cat.pose === 'play' ? 7 : 1.3)) * (S.cat.pose === 'play' ? 4 : 1); line(g, 376, 222, 376 + sw, 233, '#5a3226'); R(g, 374 + sw, 233, 5, 5, '#d2483f'); R(g, 375 + sw, 234, 1, 1, '#ffb9a0');
   }
-  const cat = S.cat; Object.assign(cat, { x: 420, y: 252, dir: -1, pose: 'sleep', at: 'floor', path: [], cb: null, rest: 14, jump: null, f: 0 });
+  /* ---------- 走路：整片地板都能走，遇到家具就繞過去 ----------
+     SOLID：家具在地上佔的範圍 [左, 右, 上, 下]，已經留了身體的寬度。route 從家具轉角裡挑最短的路。 */
+  const FLOOR = [-165, XR - 23, 204, 290], SOLID = { me: [[127, 199, 209, 219], [243, 367, 212, 258], [440, 506, 214, 239], [500, 588, 100, 241]], cat: [[128, 202, 209, 217], [240, 370, 212, 257], [436, 512, 214, 239], [496, 592, 100, 239]] };
+  const inside = (x, y, [a, b, c, d]) => x > a && x < b && y > c && y < d, blocked = (x, y, who = 'me') => SOLID[who].some(r => inside(x, y, r));
+  const cross = (x0, y0, x1, y1, [a, b, c, d]) => { let s = 0, e = 1; for (const [p, q, lo, hi] of [[x0, x1 - x0, a, b], [y0, y1 - y0, c, d]]) { if (Math.abs(q) < 1e-6) { if (p <= lo || p >= hi) return false; continue; } const u = (lo - p) / q, v = (hi - p) / q; s = Math.max(s, Math.min(u, v)); e = Math.min(e, Math.max(u, v)); } return e - s > 1e-6; };
+  // 落在家具裡就移到最近的邊上
+  function free(x, y, who = 'me') { x = Math.max(FLOOR[0], Math.min(FLOOR[1], x)); y = Math.max(FLOOR[2], Math.min(FLOOR[3], y)); for (let i = 0; i < 4; i++) { const r = SOLID[who].find(r => inside(x, y, r)); if (!r) break; [x, y] = [[r[0] - 1, y], [r[1] + 1, y], [x, r[2] - 1], [x, r[3] + 1]].filter(p => p[1] >= FLOOR[2] && !blocked(...p, who)).sort((p, q) => Math.hypot(p[0] - x, p[1] - y) - Math.hypot(q[0] - x, q[1] - y))[0] || [x, r[3] + 1]; } return [x, y]; }
+  // 座位、床邊這些點本來就貼著家具，從那裡直直進出
+  const exits = (x, y, who) => { const r = SOLID[who].filter(r => inside(x, y, r)); if (!r.length) return [[x, y]]; return [Math.min(...r.map(q => q[2])) - 1, Math.max(...r.map(q => q[3])) + 1].filter(v => v >= FLOOR[2] && !blocked(x, v, who)).map(v => [x, v]); };
+  function route(x0, y0, x1, y1, who = 'me') {
+    const R0 = SOLID[who], A = exits(x0, y0, who), B = exits(x1, y1, who), N = [...A, ...B, ...R0.flatMap(([a, b, c, d]) => [[a - 1, c - 1], [b + 1, c - 1], [a - 1, d + 1], [b + 1, d + 1]]).filter(p => p[1] >= FLOOR[2] && !blocked(...p, who))], n = N.length;
+    const cost = N.map((p, i) => i < A.length ? Math.hypot(p[0] - x0, p[1] - y0) : 1e9), from = Array(n).fill(-1), done = Array(n).fill(false), tail = i => i >= A.length && i < A.length + B.length ? Math.hypot(N[i][0] - x1, N[i][1] - y1) : 1e9;
+    for (;;) { let k = -1; for (let i = 0; i < n; i++) if (!done[i] && cost[i] < 1e9 && (k < 0 || cost[i] < cost[k])) k = i; if (k < 0) break; done[k] = true; for (let i = 0; i < n; i++) if (!done[i] && !R0.some(r => cross(...N[k], ...N[i], r))) { const c = cost[k] + Math.hypot(N[k][0] - N[i][0], N[k][1] - N[i][1]); if (c < cost[i]) { cost[i] = c; from[i] = k; } } }
+    let e = -1; for (let i = A.length; i < A.length + B.length; i++) if (cost[i] < 1e9 && (e < 0 || cost[i] + tail(i) < cost[e] + tail(e))) e = i; const out = [[x1, y1]]; for (let i = e; i >= 0; i = from[i]) out.unshift(N[i]); return out.filter((p, i) => Math.hypot(p[0] - (i ? out[i - 1][0] : x0), p[1] - (i ? out[i - 1][1] : y0)) > .5 || i === out.length - 1);
+  }
+  // 隨便挑一個走得到、不會太近也不會太遠的地方
+  function spot(x, y, who = 'me', near = 70, reach = 280) { for (let i = 0; i < 40; i++) { const p = [-150 + Math.random() * 805, 210 + Math.random() * 76], d = Math.hypot(p[0] - x, p[1] - y); if (d > near && d < reach && !blocked(...p, who)) return p; } return free(x, y, who); }
+  const cat = S.cat; Object.assign(cat, { x: 420, y: 252, dir: -1, pose: 'sleep', at: 'floor', path: [], cb: null, rest: 14, jump: null, f: 0, tour: 0 });
   const catPose = (p, sec, dir) => () => { cat.pose = p; cat.rest = sec; if (dir) cat.dir = dir; };
-  // 規劃路線：先從跳台下來，沿最前排地板走，再到目的地（where 是 floor 座標或跳台層）
+  // 規劃路線：先從跳台下來，繞過家具，再到目的地（where 是 floor 座標或跳台層）
   const PERCH = { desk: { from: [98, 214], pt: [68, 161], dir: -1 }, bed: { from: [500, 240], pt: [551, 224], dir: -1 }, nest: { from: [473, 250], pt: [473, 227], dir: -1 } }; // 不在跳台上的高處
   function catGo(where, cb) {
     S.carry = null;
@@ -457,24 +474,25 @@ const Scene = (() => {
     else {
       if (at === 'top') hop('mid'); if (at === 'mid') hop('floor');
       const [tx, ty] = onTree ? CT.floor : where;
-      if (Math.abs(tx - x) > 4) { if (Math.abs(y - 278) > 2) q.push([x, 278]); q.push([tx, 278]); } q.push([tx, ty]);
+      q.push(...route(x, y, tx, ty, 'cat'));
       if (onTree) { q.push([...CT.mid, 'mid']); if (onTree === 'top') q.push([...CT.top, 'top']); }
     }
     cat.path = q; cat.cb = cb; cat.awake = 0; cat.pose = 'walk';
   }
   const rr = (a, b) => a + Math.random() * (b - a);
   function catDecide() {
+    if (cat.tour > 0 && cat.at === 'floor') { cat.tour--; return catGo(spot(cat.x, cat.y, 'cat'), catPose(Math.random() < .75 ? 'sit' : 'lick', rr(1.2, 4))); } // 還沒逛完
     const n = Math.random(), old = cat.last;
     const acts = {
       nap: () => catGo([420, 252], catPose('sleep', rr(22, 40), -1)), fire: () => catGo([412, 212], catPose('sit', rr(7, 14), -1)),
-      stroll: () => catGo(Math.random() < .6 ? [rr(10, 225), rr(236, 272)] : [rr(440, 640), rr(254, 272)], catPose('sit', rr(4, 8))), door: () => catGo([-40, 206], catPose('sit', rr(5, 9), -1)), window: () => catGo([112, 222], catPose('lick', rr(5, 8), 1)),
+      stroll: () => { cat.tour = 1 + Math.floor(Math.random() * 4); catGo(spot(cat.x, cat.y, 'cat'), catPose('sit', rr(1.5, 4))); }, door: () => catGo([-40, 206], catPose('sit', rr(5, 9), -1)), window: () => catGo([112, 222], catPose('lick', rr(5, 8), 1)),
       top: () => catGo('top', catPose(Math.random() < .6 ? 'sleep' : 'sit', rr(16, 30), -1)), mid: () => catGo('mid', catPose('lick', rr(5, 9), -1)),
       scratch: () => catGo([142, 216], catPose('scratch', rr(4, 6), 1)), play: () => catGo([128, 216], catPose('play', rr(6, 10), 1)),
       nest: () => catGo('nest', catPose('sleep', rr(40, 75), -1))
     };
     const near = { work: ['desk', () => catGo('desk', catPose(Math.random() < .5 ? 'sleep' : 'sit', rr(18, 35), -1))], sleep: ['bed', () => catGo('bed', catPose('sleep', rr(40, 80), -1))], read: ['lap', () => catGo([262, 272], catPose('sleep', rr(30, 55), 1))], warm: S.bond && S.dim < .1 && ['foot', () => catGo([412, 263], () => { cat.dir = -1; cat.awake = 5; })] }[S.p.pose]; // 你在哪，牠就想待在哪
     if (near && old !== near[0] && Math.random() < .35 + S.bond * .08) { cat.last = near[0]; return near[1](); }
-    const w = [['nest', S.day < .5 ? .3 : .16], ['nap', .1], ['fire', .1], ['stroll', .18], ['door', .06], ['window', .08], ['top', .16], ['mid', .08], ['scratch', .08], ['play', .1]].filter(e => e[0] !== old);
+    const w = [['nest', S.day < .5 ? .3 : .16], ['nap', .08], ['fire', .08], ['stroll', .4], ['door', .08], ['window', .08], ['top', .16], ['mid', .08], ['scratch', .08], ['play', .1]].filter(e => e[0] !== old);
     let k = n * w.reduce((a, e) => a + e[1], 0); const e = w.find(e => (k -= e[1]) <= 0) || w[0]; cat.last = e[0]; acts[e[0]]();
   }
   // 被叫住：在半空中就先落地，然後乖乖坐好
@@ -587,11 +605,10 @@ const Scene = (() => {
   }
 
   /* ---------- 走動 ---------- */
-  function go(x, y, cb) {
+  function go(x, y, cb) { // 座位和家具旁的點可以直接給；隨意的地點先用 free 移出家具
     const p = S.p;
     if (p.pose === 'sleep') { p.x = 492; p.y = 216; } else if (p.pose === 'work') { p.x = 44; p.y = LANE; } else if (p.pose === 'read') { p.x = 312; p.y = 238; }
-    const far = x > 500 || p.x > 500, ln = far ? 242 : LANE; if (x > 500 && y === LANE) y = ln; // 過床尾時走前排，才不會穿過床
-    p.path = []; if (Math.abs(p.x - x) > 3) { if (Math.abs(p.y - ln) > 2) p.path.push([p.x, ln]); p.path.push([x, ln]); } p.path.push([x, y]); p.cb = cb || null; p.pose = 'walk';
+    p.path = route(p.x, p.y, x, y); p.cb = cb || null; p.pose = 'walk';
   }
   function step(dt) {
     const p = S.p; S.t += dt; S.fire = Math.max(.3, S.fire - dt / 900); catStep(dt); if (S.ev && (S.ev.t += dt) > 10) S.ev = null; if (S.door !== S.doorTo) S.door = still ? S.doorTo : S.door < S.doorTo ? Math.min(1, S.door + dt * 1.3) : Math.max(0, S.door - dt * 1.6); if (S.day !== S.dayTo) S.day = S.day < S.dayTo ? Math.min(S.dayTo, S.day + dt * .7) : Math.max(S.dayTo, S.day - dt * .7);
@@ -618,5 +635,5 @@ const Scene = (() => {
     const dt = Math.min(.2, (now - last) / 1000); last = now; step(dt); if (focus) for (const c of [g, l]) { c.save(); c.beginPath(); c.rect(...focus); c.clip(); } render(); if (focus) { g.restore(); l.restore(); } hooks.forEach(f => f(dt)); }
   // 換裝視窗裡的貓：畫在傳進來的小畫布上
   const paintCat = (cv2, k, nk) => { const [t1, c1] = mk(34, 34), [t2, c2] = mk(34, 34), c = cv2.getContext('2d'); c1.translate(17, 31); const t = S.t; S.t = 1; catArt(c1, 'sit', COATS[k], nk, { f: 0 }); S.t = t; c2.drawImage(t1, 0, 0); c2.globalCompositeOperation = 'source-in'; c2.fillStyle = '#2b1420'; c2.fillRect(0, 0, 34, 34); c.clearRect(0, 0, 34, 34); for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) c.drawImage(t2, x, y); c.drawImage(t1, 0, 0); };
-  return { S, setLook, setCat, paintCat, coats: () => Object.entries(COATS).map(([k, v]) => [k, v.name]), setTheme, theme: () => TH, themes: () => Object.entries(TK.T).map(([k, t]) => [k, t.name]), catGo, catHold, catPose, PAD, TOP, XR, CW, H, LANE, go, anchor, onFrame: f => hooks.push(f), tick: step, view, start: () => view(window), set focus(r) { focus = r; } };
+  return { S, setLook, setCat, paintCat, coats: () => Object.entries(COATS).map(([k, v]) => [k, v.name]), setTheme, theme: () => TH, themes: () => Object.entries(TK.T).map(([k, t]) => [k, t.name]), catGo, catHold, catPose, free, blocked, spot, FLOOR, PAD, TOP, XR, CW, H, LANE, go, anchor, onFrame: f => hooks.push(f), tick: step, view, start: () => view(window), set focus(r) { focus = r; } };
 })();

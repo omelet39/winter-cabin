@@ -16,6 +16,7 @@
     read: () => Scene.go(312, 238, () => { S.p.pose = 'read'; S.p.swap = 0; Sound.fx('page'); }),
     rest: () => Scene.go(380, 261, () => S.p.pose = 'warm')
   };
+  let roam = [], restless = 25; // 散步還沒走完的站、坐著多久後想起來走走
   const tell = []; let night = null; // 睡前模式進行中才有值
   let home = 'rest';
   const settle = h => { wake(); home = h; idle = 0; seat[h](); };
@@ -54,12 +55,24 @@
     ['rug', '地毯：烤火', 360, 226, 40, 38, () => { setAct('rest'); say(pick(Scene.theme().rest || ['把手伸近一點，好暖。'])); }],
     ['cattree', '貓跳台：叫貓來玩', 138, 132, 52, 84, () => { const top = Math.random() < .5; Scene.catGo(top ? 'top' : [128, 216], Scene.catPose(top ? 'sit' : 'play', 12, top ? -1 : 1)); visit(100, 218, 'stand', () => { S.p.dir = 1; say(top ? `${kitty.name || '喵喵'}，跳上去！` : '看，紅色的球球！', 4); }, 8); }],
     ['nest', '貓窩：叫貓回窩', 446, 209, 54, 27, () => { const at = S.cat.at === 'nest'; if (!at) Scene.catGo('nest', Scene.catPose('sleep', 60, -1)); visit(436, 226, 'stand', () => { S.p.dir = 1; say(at ? '噓…睡得正香。' : pick([`${kitty.name || '喵喵'}，回窩睡覺囉！`, '被子拍鬆了，快來躺。']), 4); }, 8); }],
-    ['cat', '貓：摸摸', 296, 212, 34, 28, () => { const [x, y, at] = Scene.catHold(20), bed = at === 'nest' || at === 'bed', up = at !== 'floor' && !bed, left = !up && x > 200; visit(bed ? at === 'bed' ? 492 : 436 : up ? 100 : x + (left ? -31 : 31), bed ? at === 'bed' ? 216 : 226 : up ? 218 : Math.max(206, Math.min(272, y - 2)), 'stand', () => { S.p.dir = up || left ? 1 : -1; S.cat.dir = -S.p.dir; S.cat.awake = 6; Sound.fx('cat'); love(1, 'pet'); say(pick(bed ? ['睡眼惺忪地抬起頭，呼嚕呼嚕…', '暖呼呼的，剛睡醒。'] : up ? [kitty.name ? `${kitty.name}在上面當國王。` : '牠在上面當國王。', '伸手才摸得到，呼嚕呼嚕…'] : ['呼嚕呼嚕…', `${kitty.name || '牠'}把頭靠過來蹭了蹭。`, catName() + '說：喵。']), 4); }); }],
+    ['cat', '貓：摸摸', 296, 212, 34, 28, () => { const [x, y, at] = Scene.catHold(20), bed = at === 'nest' || at === 'bed', up = at !== 'floor' && !bed, left = !up && x > 200; visit(bed ? at === 'bed' ? 492 : 436 : up ? 100 : x + (left ? -31 : 31), bed ? at === 'bed' ? 216 : 226 : up ? 218 : Math.max(206, Math.min(288, y - 2)), 'stand', () => { S.p.dir = up || left ? 1 : -1; S.cat.dir = -S.p.dir; S.cat.awake = 6; Sound.fx('cat'); love(1, 'pet'); say(pick(bed ? ['睡眼惺忪地抬起頭，呼嚕呼嚕…', '暖呼呼的，剛睡醒。'] : up ? [kitty.name ? `${kitty.name}在上面當國王。` : '牠在上面當國王。', '伸手才摸得到，呼嚕呼嚕…'] : ['呼嚕呼嚕…', `${kitty.name || '牠'}把頭靠過來蹭了蹭。`, catName() + '說：喵。']), 4); }); }],
     ['gram', '唱機：播放音樂', 436, 106, 50, 84, () => visit(460, 204, 'reach', () => { if (Tube.cur) { const was = Tube.playing; toggleMusic(); say(was ? '唱針抬起來了。' : '繼續放。'); return; } const y = ytOn; toggleMusic(); say(y && !Sound.playing ? '唱針抬起來了。YT Music 要到它的分頁暫停。' : Sound.playing ? `正在放〈${Sound.cur.name}〉` : '唱針抬起來了。'); })],
     ['board', '備忘板：寫便條', 436, 58, 52, 44, () => { openDock(); $('draft').focus({ preventScroll: innerWidth > 899 }); visit(462, 204, 'reach', () => { const n = notes.filter(x => !x.done).length; say(n ? `板子上還有 ${n} 張便條。` : '板子是空的，真清爽。'); }); }],
     ['tree', '聖誕樹：燈飾', 196, 34, 64, 146, () => visit(207, 204, 'reach', () => { S.tree = !S.tree; save('tree', S.tree); Sound.fx('click'); say(S.tree ? '燈亮了，真漂亮。' : '燈關了，先休息一下。'); })]
   ];
   for (const [id, name, x, y, w, h, fn] of items) { const b = document.createElement('button'), s = document.createElement('span'); b.id = 'spot-' + id; s.textContent = name; b.append(s); b.style.cssText = `left:${(x + Scene.PAD) / Scene.CW * 100}%;top:${(y + Scene.TOP) / Scene.H * 100}%;width:${w / Scene.CW * 100}%;height:${h / Scene.H * 100}%`; if (id === 'tree') s.style.bottom = '80%'; b.onclick = e => { e.stopPropagation(); if (!drag.moved) { pan = 0; b.classList.add('hit'); wake(); fn(); } }; b.onpointerleave = b.onblur = () => b.classList.remove('hit'); $('spots').append(b); }
+
+  /* ===== 散步：沒在專注時，坐一陣子就起來走走，再回座位 ===== */
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  function wander() {
+    restless = (22 + Math.random() * 35) * (pip ? 3 : 1); if (calm.matches || cam !== null && Math.abs(pan) > 8 && stage.clientWidth / sc < 480) return; // 手機上正拖著看別的地方，就別把鏡頭帶走
+    const look = (x, y, dir, pose, sec, lines) => () => Scene.go(x, y, () => { S.p.pose = pose; if (dir) S.p.dir = dir; idle = sec; if (lines && bubT <= 0 && Math.random() < .5) say(pick(lines), 3.5); });
+    const stops = [look(112, 224, 1, 'stand', 4, ['看看外面。', '發呆一下，眼睛休息休息。']), look(284, 204, 0, 'reach', 3, ['下一本要看什麼呢…']), look(-38, 212, -1, 'stand', 3, ['外面好安靜。']), look(408, 214, -1, 'stand', 4, ['靠近一點，好暖。']), look(616, 262, 1, 'stand', 3, ['伸個懶腰。']), look(462, 204, 0, 'stand', 3)];
+    const free = () => () => Scene.go(...Scene.spot(S.p.x, S.p.y), () => idle = .6 + Math.random() * 2.2);
+    roam = Array.from({ length: 2 + Math.floor(Math.random() * 3) }, () => Math.random() < .4 ? pick(stops) : free());
+    const c = S.cat; if (c.at === 'floor' && !c.jump && c.pose !== 'sleep' && Math.random() < .45 + S.bond * .1) roam.splice(1, 0, () => { const [x, y] = Scene.spot(S.p.x, S.p.y, 'me', 90, 260), dx = x > S.p.x ? -30 : 30; Scene.go(x, y, () => idle = 3); setTimeout(() => c.at === 'floor' && !c.jump && !S.carry && Scene.catGo(Scene.free(x + dx, y + 3, 'cat'), Scene.catPose('sit', 5, dx < 0 ? 1 : -1)), 500); }); // 貓跟在後面
+    roam.shift()();
+  }
 
   /* ===== 鏡頭 ===== */
   let sc = 1, cam = null, camY = null, pan = 0, drag = { on: false, moved: false };
@@ -70,19 +83,21 @@
   const input = w => { // 主視窗和小視窗都要接滑鼠與鍵盤
   w.addEventListener('pointermove', e => { if (!drag.on) return; const d = e.clientX - drag.x; if (Math.abs(d) > 8) drag.moved = true; if (drag.moved) { pan = drag.p - d / sc; } });
   w.addEventListener('pointerup', () => { drag.on = false; }); w.addEventListener('pointercancel', () => { drag.on = false; });
-  w.addEventListener('keydown', e => { if (typing(e)) return; if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { keys[e.key] = 1; e.preventDefault(); } if (e.key === ' ') { e.preventDefault(); $('go').click(); } });
-  w.addEventListener('keyup', e => { delete keys[e.key]; }); w.addEventListener('blur', () => { delete keys.ArrowLeft; delete keys.ArrowRight; });
+  w.addEventListener('keydown', e => { if (typing(e)) return; if (/^Arrow(Left|Right)$/.test(e.key) || /^Arrow(Up|Down)$/.test(e.key) && innerWidth > 899) { keys[e.key] = 1; e.preventDefault(); } if (e.key === ' ') { e.preventDefault(); $('go').click(); } });
+  w.addEventListener('keyup', e => { delete keys[e.key]; }); w.addEventListener('blur', () => { for (const k in keys) delete keys[k]; });
   w.addEventListener('pointerdown', e => { if (!$('corner').contains(e.target)) menu(false); }); w.addEventListener('keydown', e => { if (e.key === 'Escape' && $('corner').classList.contains('open')) { menu(false); $('menuBtn').focus(); } });
   };
-  world.addEventListener('click', e => { if (drag.moved) return; const r = world.getBoundingClientRect(), x = (e.clientX - r.left) / sc - Scene.PAD, y = (e.clientY - r.top) / sc - Scene.TOP; if (y > 168) { pan = 0; wake(); Scene.go(Math.max(-160, Math.min(Scene.XR - 25, x)), Scene.LANE, () => idle = 40); } });
+  world.addEventListener('click', e => { if (drag.moved) return; const r = world.getBoundingClientRect(), x = (e.clientX - r.left) / sc - Scene.PAD, y = (e.clientY - r.top) / sc - Scene.TOP; if (y > 168) { pan = 0; wake(); Scene.go(...Scene.free(x, y), () => idle = 40); } });
   const keys = {};
   const typing = e => /INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName) || e.target.isContentEditable || $('set').open || $('yt').open || e.target.ownerDocument.querySelector('dialog[open]');
   const catSpot = $('spot-cat').style;
   Scene.onFrame(dt => {
     catSpot.left = (S.cat.x - 17 + Scene.PAD) / Scene.CW * 100 + '%'; catSpot.top = (S.cat.y - 26 + Scene.TOP) / Scene.H * 100 + '%'; // 熱區跟著貓走
-    if (keys.ArrowLeft || keys.ArrowRight) { const d = keys.ArrowLeft ? -1 : 1, x = Math.max(-160, Math.min(Scene.XR - 25, S.p.x + d * 10)); pan = 0; wake(); Scene.go(x, Scene.LANE, () => idle = 40); }
+    const kx = (keys.ArrowRight || 0) - (keys.ArrowLeft || 0), ky = (keys.ArrowDown || 0) - (keys.ArrowUp || 0);
+    if (kx || ky) { pan = 0; wake(); const p = S.p, up = ['work', 'read', 'sleep'].includes(p.pose), F = Scene.FLOOR, ok = (x, y) => x > F[0] && x < F[1] && y > F[2] && y < F[3] && !Scene.blocked(x, y), t = up ? Scene.free(p.x + kx * 30, 262) : [[p.x + kx * 10, p.y + ky * 7], [p.x + kx * 10, p.y], [p.x, p.y + ky * 7]].find(q => (q[0] !== p.x || q[1] !== p.y) && ok(...q)); if (t) Scene.go(...t, () => idle = 40); } // 撞到家具就貼著邊滑過去
     if (S.glow > 1) S.glow = Math.max(1, S.glow - dt * .05);
-    if (['stand', 'reach', 'drink'].includes(S.p.pose)) { idle -= dt; if (idle <= 0) seat[home](); }
+    if (['stand', 'reach', 'drink'].includes(S.p.pose)) { idle -= dt; if (idle <= 0) roam.length ? roam.shift()() : seat[home](); }
+    else if (['warm', 'work', 'read'].includes(S.p.pose) && !night && !bringing && !(T.run && T.mode === 'focus')) { if ((restless -= dt) <= 0) wander(); } // 專注中就好好坐著
     if (bubT > 0 && (bubT -= dt) <= 0) $('bubble').hidden = true;
     if (tell.length && bubT <= 0 && !night && !bringing) tell.shift()(); // 排隊等著說的話
     // 鏡頭用畫布座標（含左右延伸）。寬螢幕整個房間置中；窄螢幕跟著角色走
@@ -336,7 +351,7 @@
   }
   const unfade = () => { if (night && !night.done) return; Sound.fade = 1; if (Tube.cur) Tube.volume(Sound.vol.music); };
   function wake() { // 點任何東西、走動或開始計時都會起床
-    if (!night) return; const n = night; night = null; S.lamp = n.lamp; S.dimTo = 0; Object.assign(Sound.vol, n.mix); if (!n.done) { Sound.ambience = n.amb; unfade(); } drawMusic(); drawMix(); sky(); $('nightBtn').textContent = '睡前'; say(n.done ? '睡得好嗎？' : '起來走走。', 3);
+    roam = []; if (!night) return; const n = night; night = null; S.lamp = n.lamp; S.dimTo = 0; Object.assign(Sound.vol, n.mix); if (!n.done) { Sound.ambience = n.amb; unfade(); } drawMusic(); drawMix(); sky(); $('nightBtn').textContent = '睡前'; say(n.done ? '睡得好嗎？' : '起來走走。', 3);
   }
   setInterval(nightTick, 1000);
 
