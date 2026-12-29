@@ -187,16 +187,23 @@
   // 環境音調配：每種聲音各自調，也可以存成組合
   const MIXN = { fire: '爐火', wind: '風雪', rain: '雨聲', page: '翻書', purr: '貓呼嚕', chime: '風鈴', cricket: '蟲鳴' }, MIXK = Object.keys(MIXN);
   const MIX0 = [['讀書', { fire: .4, wind: .1, rain: .2, page: .5 }], ['睡前', { fire: .25, rain: .4, purr: .35 }], ['下雨天', { fire: .3, wind: .15, rain: .8 }], ['夏夜', { wind: .1, chime: .35, cricket: .4 }]];
-  let mixes = load('mix', []); const sameMix = m => MIXK.every(k => Math.abs((m[k] || 0) - Sound.vol[k]) < .006), nowMix = () => Object.fromEntries(MIXK.map(k => [k, Sound.vol[k]]));
+  let mixes = load('mix', []), mix0 = load('mix0', {}), mixOn = -1, mixShown = ''; // mix0：改過的內建組合 { 第幾個: [名稱, 音量] }；mixOn：正在調的是哪一組
+  const sameMix = m => MIXK.every(k => Math.abs((m[k] || 0) - Sound.vol[k]) < .006), nowMix = () => Object.fromEntries(MIXK.map(k => [k, Sound.vol[k]])), allMix = () => [...MIX0.map((m, i) => mix0[i] || m), ...mixes];
   const drawMix = () => {
     for (const k of MIXK) { $('m-' + k).value = Sound.vol[k] * 100; if ($('v-' + k)) $('v-' + k).value = Sound.vol[k] * 100; }
-    $('mixSet').replaceChildren(...[...MIX0, ...mixes].map(([n, m], i) => { const s = document.createElement('span'), b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.setAttribute('aria-pressed', sameMix(m)); b.onclick = () => setMix(m); s.append(b); if (i >= MIX0.length) { const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.textContent = '×'; x.setAttribute('aria-label', '刪除組合：' + n); x.onclick = () => { mixes.splice(i - MIX0.length, 1); save('mix', mixes); drawMix(); }; s.append(x); } return s; }));
-    $('mixSave').disabled = mixes.length >= 8;
+    const L = allMix(); if (!L[mixOn]) mixOn = L.findIndex(m => sameMix(m[1])); const on = L[mixOn];
+    $('mixSet').replaceChildren(...L.map(([n, m], i) => { const s = document.createElement('span'), b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.setAttribute('aria-pressed', i === mixOn); b.onclick = () => { mixOn = i; mixShown = ''; setMix(m); }; s.append(b); if (i >= MIX0.length) { const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.textContent = '×'; x.setAttribute('aria-label', '刪除組合：' + n); x.onclick = () => { mixes.splice(i - MIX0.length, 1); mixOn = mixOn === i ? -1 : mixOn > i ? mixOn - 1 : mixOn; save('mix', mixes); drawMix(); }; s.append(x); } return s; }));
+    $('mixEdit').hidden = !on; if (on) { const id = mixOn + on[0]; if (mixShown !== id) { mixShown = id; $('mixTitle').value = on[0]; } mixState(); } else mixShown = '';
+    $('mixSave').disabled = mixes.length >= 8; $('nightMixT').textContent = `換成「${L[1][0]}」組合的聲音`;
   };
+  const mixState = () => { const on = allMix()[mixOn]; if (!on) return; const n = $('mixTitle').value.trim(), dirty = !sameMix(on[1]) || n && n !== on[0]; $('mixKeep').disabled = !dirty; $('mixSay').textContent = dirty ? '調過了，還沒保存' : '已保存'; $('mixBack').hidden = !mix0[mixOn]; };
+  $('mixTitle').oninput = mixState; $('mixTitle').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (!$('mixKeep').disabled) $('mixKeep').click(); } };
+  $('mixKeep').onclick = () => { const on = allMix()[mixOn]; if (!on) return; const v = [$('mixTitle').value.trim() || on[0], nowMix()]; if (mixOn < MIX0.length) { mix0[mixOn] = v; save('mix0', mix0); } else { mixes[mixOn - MIX0.length] = v; save('mix', mixes); } mixShown = ''; drawMix(); $('mixSet').children[mixOn].firstChild.focus(); };
+  $('mixBack').onclick = () => { delete mix0[mixOn]; save('mix0', mix0); mixShown = ''; setMix(MIX0[mixOn][1]); $('mixSet').children[mixOn].firstChild.focus(); };
   const setMix = (m, keepIt = true) => { for (const k of MIXK) Sound.vol[k] = m[k] || 0; Sound.ambience = true; if (keepIt) keepVol(); drawMusic(); drawMix(); };
   for (const k of MIXK) { const l = document.createElement('label'), e = document.createElement('input'); l.htmlFor = e.id = 'm-' + k; l.textContent = MIXN[k]; e.type = 'range'; e.min = 0; e.max = 100; e.oninput = () => { Sound.vol[k] = e.value / 100; if (!Sound.ambience) Sound.ambience = true; Sound.applyVol(); keepVol(); drawMusic(); drawMix(); }; $('mixRows').append(l, e); }
   $('mixBtn').onclick = () => { $('mixRows').querySelector('label[for=m-wind]').textContent = document.querySelector('label[for=v-wind]').textContent; drawMix(); $('mixer').showModal(); };
-  $('mixSave').onclick = () => { const n = $('mixName').value.trim() || '我的組合'; if (mixes.length >= 8) return; mixes.push([n, nowMix()]); save('mix', mixes); $('mixName').value = ''; drawMix(); }; $('mixName').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('mixSave').click(); } };
+  $('mixSave').onclick = () => { const n = $('mixName').value.trim() || '我的組合'; if (mixes.length >= 8) return; mixes.push([n, nowMix()]); save('mix', mixes); $('mixName').value = ''; mixOn = MIX0.length + mixes.length - 1; mixShown = ''; drawMix(); }; $('mixName').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('mixSave').click(); } };
   // 自己的音檔存在這個瀏覽器的 IndexedDB
   let idb = null; const store = m => idb && idb.transaction('songs', m).objectStore('songs');
   const addSong = (name, blob, key) => { const o = { name, url: URL.createObjectURL(blob), key }; Sound.own.push(o); return o; };
@@ -358,13 +365,13 @@
   /* ===== 睡前模式 ===== */
   let nightMin = load('nightMin', 30); if (![15, 30, 45, 60].includes(nightMin)) nightMin = 30;
   const drawNight = () => $('nightMin').replaceChildren(...[15, 30, 45, 60].map(n => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n + ' 分'; b.setAttribute('aria-pressed', n === nightMin); b.onclick = () => { nightMin = n; save('nightMin', n); drawNight(); }; return b; }));
-  $('nightMix').checked = load('nightMix', true); $('nightMix').onchange = e => save('nightMix', e.target.checked);
+  $('nightMix').checked = load('nightMix', true); $('nightMix').onchange = e => save('nightMix', e.target.checked); drawMix();
   $('nightBtn').onclick = () => { if (night) { wake(); seat.rest(); return; } menu(false); drawNight(); $('night').showModal(); };
   $('nightGo').onclick = () => {
     $('night').close(); if (T.run) { T.left = Math.max(1, remain()); T.run = false; keep(); draw(); }
     const mix = nowMix(), amb = Sound.ambience, ms = nightMin * 60000; Sound.init();
     Scene.go(492, 216, () => { S.p.pose = 'sleep'; idle = 1e9; }); if (S.cat.at !== 'nest') Scene.catGo('nest', Scene.catPose('sleep', nightMin * 60, -1)); else S.cat.rest = nightMin * 60;
-    night = { at: Date.now(), ms, mix, amb, lamp: S.lamp }; if ($('nightMix').checked) setMix(MIX0[1][1], false); S.lamp = false; S.dimTo = .45; sky(); $('when').textContent = '時間：夜晚'; $('nightBtn').textContent = '起床'; say(`晚安。${nightMin} 分鐘後會全部安靜下來。`, 6);
+    night = { at: Date.now(), ms, mix, amb, lamp: S.lamp }; if ($('nightMix').checked) { mixOn = 1; mixShown = ''; setMix(allMix()[1][1], false); } S.lamp = false; S.dimTo = .45; sky(); $('when').textContent = '時間：夜晚'; $('nightBtn').textContent = '起床'; say(`晚安。${nightMin} 分鐘後會全部安靜下來。`, 6);
   };
   function nightTick() {
     if (!night || night.done) return; const k = Math.min(1, (Date.now() - night.at) / night.ms); S.dimTo = .45 + k * .55; Sound.fade = 1 - k ** 1.6; if (Tube.cur) Tube.volume(Sound.vol.music * Sound.fade);
@@ -372,7 +379,7 @@
   }
   const unfade = () => { if (night && !night.done) return; Sound.fade = 1; if (Tube.cur) Tube.volume(Sound.vol.music); };
   function wake() { // 點任何東西、走動或開始計時都會起床
-    roam = []; if (!night) return; const n = night; night = null; S.lamp = n.lamp; S.dimTo = 0; Object.assign(Sound.vol, n.mix); if (!n.done) { Sound.ambience = n.amb; unfade(); } drawMusic(); drawMix(); sky(); $('when').textContent = '時間：' + WHEN[when]; $('nightBtn').textContent = '睡前'; say(n.done ? '睡得好嗎？' : '起來走走。', 3);
+    roam = []; if (!night) return; const n = night; night = null; S.lamp = n.lamp; S.dimTo = 0; Object.assign(Sound.vol, n.mix); mixOn = -1; if (!n.done) { Sound.ambience = n.amb; unfade(); } drawMusic(); drawMix(); sky(); $('when').textContent = '時間：' + WHEN[when]; $('nightBtn').textContent = '睡前'; say(n.done ? '睡得好嗎？' : '起來走走。', 3);
   }
   setInterval(nightTick, 1000);
 
@@ -404,7 +411,7 @@
   const obj = v => v && typeof v === 'object' && !Array.isArray(v), str = v => typeof v === 'string', num = v => Number.isFinite(v), bool = v => typeof v === 'boolean', arr = Array.isArray;
   const KEEP = { // 每一項都要長得對才收
     name: str, act: v => ['work', 'read'].includes(v), look: v => ['boy', 'girl'].includes(v), when: v => v in WHEN, weather: v => [0, 1, 2, 3].includes(v), lamp: bool, tree: bool, rep: bool, track: v => Number.isInteger(v) && v >= 0, cur: v => v === null || str(v), wear: obj, kitty: v => obj(v) && Scene.coats().some(c => c[0] === v.coat) && (v.name === undefined || str(v.name)),
-    cfg: v => obj(v) && ['focus', 'short', 'long', 'every'].every(k => v[k] === undefined || num(v[k]) && v[k] > 0 && v[k] <= 180), stat: v => obj(v) && (v.n === undefined || num(v.n) && num(v.m)), log: v => obj(v) && Object.entries(v).every(([k, r]) => /^\d+-\d+-\d+$/.test(k) && obj(r) && num(r.n) && num(r.m)), vol: obj, mix: v => arr(v) && v.every(m => arr(m) && str(m[0]) && obj(m[1])),
+    cfg: v => obj(v) && ['focus', 'short', 'long', 'every'].every(k => v[k] === undefined || num(v[k]) && v[k] > 0 && v[k] <= 180), stat: v => obj(v) && (v.n === undefined || num(v.n) && num(v.m)), log: v => obj(v) && Object.entries(v).every(([k, r]) => /^\d+-\d+-\d+$/.test(k) && obj(r) && num(r.n) && num(r.m)), vol: obj, mix: v => arr(v) && v.every(m => arr(m) && str(m[0]) && obj(m[1])), mix0: v => obj(v) && Object.entries(v).every(([k, m]) => k in MIX0 && arr(m) && str(m[0]) && obj(m[1]) && Object.values(m[1]).every(x => num(x) && x >= 0 && x <= 1)),
     notes: v => arr(v) && v.every(n => obj(n) && str(n.id) && str(n.text) && bool(n.done) && num(n.t)), yt: v => arr(v) && v.every(y => obj(y) && str(y.id) && str(y.name) && str(y.url)), bond: v => obj(v) && num(v.p) && obj(v.gifts) && Object.values(v.gifts).every(q => obj(q) && num(q.n) && str(q.d)), mail: v => obj(v) && arr(v.box) && v.box.every(q => obj(q) && str(q.i) && str(q.d)), nightMin: num, nightMix: bool, amb: bool, tvLeft: bool, tvW: num, tvMin: bool, fold: bool
   };
   const bakReset = () => { $('bakAsk').hidden = $('bakErr').hidden = true; back = null; }; let back = null;
@@ -419,8 +426,8 @@
 
   /* ===== 把整份資料換成新的（同步和多分頁共用） =====
      同一個瀏覽器開兩個分頁時，一邊存了什麼，另一邊馬上跟著換，才不會拿舊的內容蓋掉新的。 */
-  const SYNC = ['log', 'bond', 'mail', 'notes', 'yt', 'mix', 'name', 'look', 'wear', 'kitty', 'cfg', 'nightMin', 'nightMix', 'cur'], clone = v => JSON.parse(JSON.stringify(v)); let applying = false;
-  const gather = () => { const { bg, ...c } = cfg; return clone({ log, bond: { p: bond.p, d: bond.d, pet: bond.pet, gifts: bond.gifts }, mail: post, notes, yt: yts.map(({ id, name, url, t }) => ({ id, name, url, t })), mix: mixes, name: cabin, look, wear, kitty, cfg: c, nightMin, nightMix: $('nightMix').checked, cur: curId }); };
+  const SYNC = ['log', 'bond', 'mail', 'notes', 'yt', 'mix', 'mix0', 'name', 'look', 'wear', 'kitty', 'cfg', 'nightMin', 'nightMix', 'cur'], clone = v => JSON.parse(JSON.stringify(v)); let applying = false;
+  const gather = () => { const { bg, ...c } = cfg; return clone({ log, bond: { p: bond.p, d: bond.d, pet: bond.pet, gifts: bond.gifts }, mail: post, notes, yt: yts.map(({ id, name, url, t }) => ({ id, name, url, t })), mix: mixes, mix0, name: cabin, look, wear, kitty, cfg: c, nightMin, nightMix: $('nightMix').checked, cur: curId }); };
   const fill = (o, v) => { for (const k in o) delete o[k]; Object.assign(o, clone(v)); };
   function apply(d, quiet) { // 換成新的內容；長得不對的項目不收。quiet：別的分頁已經存好了，這裡不用再存
     applying = true; mute = quiet; const ok = k => d[k] !== undefined && KEEP[k](d[k]);
@@ -428,7 +435,7 @@
       const t = d.timer; if (obj(t) && NAME[t.mode] && num(t.left) && num(t.total) && num(t.end)) { const was = T.mode, rang = T.run && remain() <= 1 && t.mode !== was; Object.assign(T, t); if (t.mode !== was && !night) settle(t.mode === 'focus' ? act : 'rest'); if (rang) { Sound.bell(was === 'focus'); say(was === 'focus' ? '一顆番茄完成！' : '休息夠了，回到位子上。', 8); } }
       if (ok('log')) { fill(log, d.log); const r = log[day()]; stat = { d: day(), n: r?.n || 0, m: r?.m || 0 }; save('stat', stat); save('log', log); trace(); }
       if (ok('bond')) { Object.assign(bond, clone(d.bond)); S.bond = lv(); save('bond', bond); } if (ok('mail')) { Object.assign(post, clone(d.mail)); save('mail', post); mailSpot(); }
-      if (ok('notes')) { notes = clone(d.notes); save('notes', notes); } if (ok('cur')) { curId = d.cur; save('cur', curId); } if (ok('yt')) { yts = clone(d.yt); save('yt', yts); drawYt(); } if (ok('mix')) { mixes = clone(d.mix); save('mix', mixes); drawMix(); }
+      if (ok('notes')) { notes = clone(d.notes); save('notes', notes); } if (ok('cur')) { curId = d.cur; save('cur', curId); } if (ok('yt')) { yts = clone(d.yt); save('yt', yts); drawYt(); } if (ok('mix')) { if (mixOn >= MIX0.length) mixOn = -1; mixes = clone(d.mix); save('mix', mixes); drawMix(); } if (ok('mix0')) { mix0 = clone(d.mix0); save('mix0', mix0); drawMix(); }
       if (ok('name')) { cabin = d.name.slice(0, 12) || '小木屋'; save('name', cabin); drawPlate(); } if (ok('look')) look = d.look; if (ok('wear')) wear = clone(d.wear); setLook();
       if (ok('kitty')) { fill(kitty, d.kitty); setKitty(); $('catName').value = kitty.name || ''; nameCat(); }
       if (ok('cfg')) { const fresh = !T.run && T.left === T.total; Object.assign(cfg, clone(d.cfg)); save('cfg', cfg); if (fresh && T.total !== cfg[T.mode] * 60) setMode(T.mode); }

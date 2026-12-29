@@ -30,7 +30,7 @@ const Cloud = (() => {
     o.bond = { p: num(has ? bb.p || 0 : undefined, lb.p, rb.p), d: d || '', pet: Math.max(lb.d === d ? lb.pet || 0 : 0, rb.d === d ? rb.pet || 0 : 0), gifts: map(has, bb.gifts, lb.gifts, rb.gifts, (B, L, R) => ({ n: num(z(B?.n), L.n, R.n), d: late(L.d, R.d) === L.d ? R.d : L.d })) };
     const lm = l.mail || {}, rm = r.mail || {}, bm = b.mail || {}, seen = byId([...(rm.box || []), ...(lm.box || [])], x => x.i);
     o.mail = { box: Object.values(seen).sort((x, y) => x.d === y.d ? 0 : late(x.d, y.d) === x.d ? 1 : -1), d: late(lm.d, rm.d) || '', fresh: has ? (lm.fresh === bm.fresh ? rm.fresh : lm.fresh) || 0 : Math.max(lm.fresh || 0, rm.fresh || 0) };
-    o.notes = list('notes', undefined, (x, y) => x.t - y.t); o.yt = list('yt', undefined, (x, y) => x.t - y.t); o.mix = list('mix', canon).slice(0, 8);
+    o.notes = list('notes', undefined, (x, y) => x.t - y.t); o.yt = list('yt', undefined, (x, y) => x.t - y.t); o.mix = list('mix', canon).slice(0, 8); o.mix0 = l.mix0 && r.mix0 ? map(has && !!b.mix0, b.mix0, l.mix0, r.mix0) : l.mix0 || r.mix0;
     for (const k of ['name', 'look', 'nightMin', 'nightMix', 'cur']) o[k] = l[k] === undefined ? r[k] : r[k] === undefined ? l[k] : has ? eq(l[k], b[k]) ? r[k] : l[k] : eq(r[k], DEF[k]) ? l[k] : r[k];
     for (const k of ['wear', 'kitty', 'cfg']) o[k] = has ? map(true, b[k], l[k], r[k]) : !r[k] || eq(r[k], DEF[k]) ? l[k] || r[k] || DEF[k] : r[k];
     return JSON.parse(JSON.stringify(o));
