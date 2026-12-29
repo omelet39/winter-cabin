@@ -40,7 +40,7 @@
       S.p.dir = -1; S.doorTo = S.doorTo ? 0 : 1; Sound.fx('door'); Sound.draft = S.doorTo; $('spot-gate').firstElementChild.textContent = S.doorTo ? '門：關上' : '門：打開';
       if (S.doorTo && S.cat.awake <= 0 && Math.random() < .5) Scene.catGo([-82, 214], Scene.catPose('sit', 10, -1)); // 貓有時會好奇跑來看
       if (S.doorTo && S.parcel) { setTimeout(() => S.parcel = 0, 5000); return say(pick(['有包裹！裡面是一盒手工餅乾。', '有包裹！是朋友寄來的明信片。', '有包裹！裡面是一雙毛線襪。', '有包裹！是一包可可粉，剛好快喝完了。', '有包裹！寄件人寫著「過路的狐狸」。']), 7); }
-      say(!S.doorTo ? Scene.theme().out ? '門關好了。' : '門關好了，暖和多了。' : Scene.theme().out ? wxText(Scene.theme().wsay) : (S.dayTo ? ['外面一片白茫茫。', '風雪灌進來了，快關上！', '陽光好亮，雪都在發光。'] : ['雪落在門口，好安靜。', '風雪灌進來了，快關上！', '哇，極光就在門外！'])[S.weather]);
+      say(!S.doorTo ? Scene.theme().out ? '門關好了。' : '門關好了，暖和多了。' : Scene.theme().out ? wxText(Scene.theme().wsay) : (S.dayTo ? ['外面一片白茫茫。', '風雪灌進來了，快關上！', '陽光好亮，雪都在發光。', '雨打在雪地上，濕濕冷冷的。'] : ['雪落在門口，好安靜。', '風雪灌進來了，快關上！', '哇，極光就在門外！', '夜裡下著雨，快關門。'])[S.weather]);
     }, 7)], // id, 名稱, 熱區 x y w h, 動作
     ['bed', '床：小睡', 506, 124, 68, 110, () => Scene.go(492, 216, () => { S.p.pose = 'sleep'; idle = 1e9; say('躺一下就好…'); })],
     ['lamp', '檯燈：開關', 12, 134, 20, 26, () => visit(26, 204, 'reach', () => { S.lamp = !S.lamp; save('lamp', S.lamp); Sound.fx('click'); say(S.lamp ? '亮一點比較好讀。' : '只留爐火的光。'); })],
@@ -386,7 +386,7 @@
   /* ===== 備份 ===== */
   const obj = v => v && typeof v === 'object' && !Array.isArray(v), str = v => typeof v === 'string', num = v => Number.isFinite(v), bool = v => typeof v === 'boolean', arr = Array.isArray;
   const KEEP = { // 每一項都要長得對才收
-    name: str, act: v => ['work', 'read'].includes(v), look: v => ['boy', 'girl'].includes(v), when: v => v in WHEN, weather: v => [0, 1, 2].includes(v), lamp: bool, tree: bool, rep: bool, track: v => Number.isInteger(v) && v >= 0, cur: v => v === null || str(v), wear: obj, kitty: v => obj(v) && Scene.coats().some(c => c[0] === v.coat) && (v.name === undefined || str(v.name)),
+    name: str, act: v => ['work', 'read'].includes(v), look: v => ['boy', 'girl'].includes(v), when: v => v in WHEN, weather: v => [0, 1, 2, 3].includes(v), lamp: bool, tree: bool, rep: bool, track: v => Number.isInteger(v) && v >= 0, cur: v => v === null || str(v), wear: obj, kitty: v => obj(v) && Scene.coats().some(c => c[0] === v.coat) && (v.name === undefined || str(v.name)),
     cfg: v => obj(v) && ['focus', 'short', 'long', 'every'].every(k => v[k] === undefined || num(v[k]) && v[k] > 0 && v[k] <= 180), stat: v => obj(v) && (v.n === undefined || num(v.n) && num(v.m)), log: v => obj(v) && Object.entries(v).every(([k, r]) => /^\d+-\d+-\d+$/.test(k) && obj(r) && num(r.n) && num(r.m)), vol: obj, mix: v => arr(v) && v.every(m => arr(m) && str(m[0]) && obj(m[1])),
     notes: v => arr(v) && v.every(n => obj(n) && str(n.id) && str(n.text) && bool(n.done) && num(n.t)), yt: v => arr(v) && v.every(y => obj(y) && str(y.id) && str(y.name) && str(y.url)), bond: v => obj(v) && num(v.p) && obj(v.gifts) && Object.values(v.gifts).every(q => obj(q) && num(q.n) && str(q.d)), mail: v => obj(v) && arr(v.box) && v.box.every(q => obj(q) && str(q.i) && str(q.d)), nightMin: num, nightMix: bool, tvLeft: bool, tvW: num, tvMin: bool, fold: bool
   };
@@ -488,13 +488,13 @@
     fox: () => { S.ev = { k: 'fox', t: 0 }; say('窗外有隻狐狸走過去了。'); }, deer: () => { S.ev = { k: 'deer', t: 0 }; say('噓…外面有一隻鹿。'); }, rabbit: () => { S.ev = { k: 'rabbit', t: 0 }; say('有隻兔子跳過去了！'); },
     star: () => { S.ev = { k: 'star', t: 0 }; say('流星！快許願。'); }, parcel: () => { if (S.doorTo) return EV.fox(); S.parcel = 1; Sound.fx('knock'); say('叩叩叩…門口好像有東西。', 7); }
   };
-  Scene.onFrame(dt => { if (night || (S.nextEv -= dt) > 0) return; S.nextEv = 240 + Math.random() * 300; const k = Object.keys(EV).filter(k => k !== 'star' || (!S.dayTo && S.weather !== 1)).filter(k => k !== 'parcel' || !S.parcel); EV[S.forceEv || pick(k)](); S.forceEv = null; });
+  Scene.onFrame(dt => { if (night || (S.nextEv -= dt) > 0) return; S.nextEv = 240 + Math.random() * 300; const k = Object.keys(EV).filter(k => k !== 'star' || (!S.dayTo && S.weather !== 1 && S.weather !== 3)).filter(k => k !== 'parcel' || !S.parcel); EV[S.forceEv || pick(k)](); S.forceEv = null; });
 
   // 時間：夜晚／清晨／白天／黃昏／自動（照裝置時鐘，5 到 7 點是清晨、17 到 19 點是黃昏）
   let when = load('when', 'night'); const WHEN = { night: '夜晚', dawn: '清晨', day: '白天', dusk: '黃昏', auto: '自動' };
-  const wxText = a => a[S.weather < 2 ? S.weather : S.dayTo ? 2 : 3];
+  const wxText = a => a[S.weather === 3 ? 4 : S.weather < 2 ? S.weather : S.dayTo ? 2 : 3];
   const drawWeather = () => { $('weather').textContent = '天氣：' + wxText(Scene.theme().wx); };
-  $('weather').onclick = () => { S.weather = (S.weather + 1) % 3; save('weather', S.weather); drawWeather(); say(wxText(Scene.theme().wsay)); };
+  $('weather').onclick = () => { S.weather = (S.weather + 1) % (Scene.theme().wx.length > 4 ? 4 : 3); save('weather', S.weather); drawWeather(); say(wxText(Scene.theme().wsay)); };
   // 窄螢幕：上方按鈕收進「選單」，點外面或按 Esc 收起
   // 寬螢幕：整排選項可以收起來，會記住；窄螢幕和小視窗是點開才出現的選單
   let folded = load('fold', false) === true; const roomy = () => (pip || window).innerWidth > 640;
@@ -544,7 +544,7 @@
   const WINTER_HI = '外面好冷，先烤一下火。'; let themeKey = '';
   const hi = () => { const t = Scene.theme(); return (S.dayTo ? t.helloDay : t.helloNight) || t.hello || WINTER_HI; }; // 有些主題的招呼語分白天和晚上
   const label = (id, t) => $('spot-' + id).firstElementChild.textContent = t;
-  const applyTheme = k => { Scene.setTheme(themeKey = k); const t = Scene.theme(); label('tree', t.slotName); label('fire', t.fireName ? '壁爐：' + t.fireName : '壁爐：添柴'); label('pot', t.tea?.[0] || '茶壺：倒熱可可'); label('rug', t.fire ? '地毯：烤火' : '地毯：吹風'); document.querySelector('label[for=v-wind]').textContent = t.out && t.fx !== 'snow' ? '風聲' : '風雪'; $('scene').setAttribute('aria-label', `小木屋裡，一個人和一隻貓。目前佈置：${t.name}`); drawWeather(); };
+  const applyTheme = k => { Scene.setTheme(themeKey = k); const t = Scene.theme(); if (S.weather === 3 && !(t.wx.length > 4)) { S.weather = 0; save('weather', 0); } // 這個主題沒有第 4 種天氣 label('tree', t.slotName); label('fire', t.fireName ? '壁爐：' + t.fireName : '壁爐：添柴'); label('pot', t.tea?.[0] || '茶壺：倒熱可可'); label('rug', t.fire ? '地毯：烤火' : '地毯：吹風'); document.querySelector('label[for=v-wind]').textContent = t.out && t.fx !== 'snow' ? '風聲' : '風雪'; $('scene').setAttribute('aria-label', `小木屋裡，一個人和一隻貓。目前佈置：${t.name}`); drawWeather(); };
   const q = new URLSearchParams(location.search).get('theme');
   if (q !== null) {
     const e = $('themeSel'), go = () => { applyTheme(e.value); history.replaceState(null, '', '?theme=' + e.value); say(hi()); };

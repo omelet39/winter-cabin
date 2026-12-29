@@ -21,7 +21,7 @@ const Scene = (() => {
     dawn: { sky: ['#7f8fc4', '#a99bcb', '#d3a9c6', '#f0b9b8', '#fbceb2', '#ffe3bd'], tint: '#f3a9a8', amb: [176, 154, 176], beam: [255, 196, 178] },
     dusk: { sky: ['#4a4a86', '#7a5490', '#b8608a', '#e87a68', '#f9a155', '#ffcb72'], tint: '#e0653f', amb: [164, 122, 122], beam: [255, 158, 92] }
   };
-  const WINTER = { name: '冬天', accent: '#b8453f', fire: 1, scarf: true, slotName: '聖誕樹：燈飾', wx: ['小雪', '風雪', '放晴', '極光'], wsay: ['雪慢慢地下。', '風雪變大了，還好在屋裡。', '雪停了，太陽出來了！', '雪停了，是極光！'] };
+  const WINTER = { name: '冬天', accent: '#b8453f', fire: 1, scarf: true, slotName: '聖誕樹：燈飾', wx: ['小雪', '風雪', '放晴', '極光', '下雨'], wsay: ['雪慢慢地下。', '風雪變大了，還好在屋裡。', '雪停了，太陽出來了！', '雪停了，是極光！', '下雨了，雪慢慢融成雨。'], wet: 'rain' }; // wx、wsay 有第 5 項（加上 wet）的主題，天氣多一個選項 3
   let TH = WINTER; // 目前的主題，只記跟冬天不同的地方，見 themes.js
   const PK = 1.55; // 角色比例：站姿約 65 格高，是房間所有家具的尺寸基準
   let spr = null, SK = 1; // 畫角色時把座標乘上 SK 再取整，像素大小與場景一致
@@ -203,14 +203,14 @@ const Scene = (() => {
     }
     if (dy > 0) { g.globalAlpha = dy; sky(TH.skyD || ['#6fb3df', '#86c2e6', '#9dd0ea', '#b6deef', '#cfe9f3', '#e4f2f5']); if (S.weather !== 2 && !(TH.out && !S.weather)) { g.globalAlpha = dy * (S.weather ? TH.out ? .3 : .75 : .3); R(g, x, y, w, h, '#b9c8d4'); g.globalAlpha = dy; } g.drawImage(dayImg, x, y); g.globalAlpha = 1; }
     if (S.tw > 0) { const T = TWI[S.twK], k = S.weather === 1 ? .55 : 1; g.globalAlpha = S.tw * k; sky(T.sky); g.globalAlpha = S.tw; g.drawImage(dayImg, x, y); g.globalAlpha = S.tw * .3; R(g, x, y, w, h, T.tint); g.globalAlpha = 1; }
-    if (S.weather === 1) { const v = Math.max(dy, S.tw); if (v > 0) { g.globalAlpha = v * (TH.out ? .3 : .42); R(g, x, y, w, h, '#cfd8e0'); g.globalAlpha = 1; } } // 風雪（大雨）的白天：蓋一層霧，太陽就不會亮晃晃的
+    if (S.weather === 1 || S.weather === 3) { const v = Math.max(dy, S.tw); if (v > 0) { g.globalAlpha = v * (TH.out ? .3 : .42); R(g, x, y, w, h, '#cfd8e0'); g.globalAlpha = 1; } } // 風雪（大雨）的白天：蓋一層霧，太陽就不會亮晃晃的
     scenery(x, y, w, h);
     TH.sky?.(g, x, y, w, t, S); particles(x, y, w, h);
     g.restore();
   }
   const mod = (a, n) => (a % n + n) % n;
-  function particles(x, y, w, h) { // 窗外飄的東西；天氣 0 是一般、1 是強、2 是沒有
-    const t = still ? 3 : S.t, k = S.weather; if (k === 2) return; let fx = TH.fx || 'snow'; if (k && TH.heavy) fx = TH.heavy; if (k && ['gull', 'firefly', 'none'].includes(fx)) fx = TH.sky ? 'none' : 'rain';
+  function particles(x, y, w, h) { // 窗外飄的東西；天氣 0 是一般、1 是強、2 是沒有、3 是主題的另一種（冬天的雨）
+    const t = still ? 3 : S.t; let k = S.weather; if (k === 2) return; let fx = TH.fx || 'snow'; if (k && TH.heavy) fx = TH.heavy; if (k && ['gull', 'firefly', 'none'].includes(fx)) fx = TH.sky ? 'none' : 'rain'; if (k === 3) { fx = TH.wet || fx; k = 0; }
     const f = i => flakes[i], put = (px, py, a, b, c) => R(g, x + px, y + py, a, b, c);
     if (fx === 'snow') { const v = k ? 2.1 : 1; for (let i = 0; i < (k ? 90 : 40); i++) { const q = f(i); put(mod(q[0] + Math.sin(t + q[3]) * 3 + (k ? t * 16 : 0), w), (q[1] * h / 66 + t * 22 * q[2] * v) % (h + 4) - 2, q[2] > .6 ? 2 : 1, q[2] > .6 ? 2 : 1, '#fff'); } }
     else if (fx === 'petal' || fx === 'leaf' || fx === 'wheat') { const cs = { petal: ['#ffe3ea', '#f7b6c9', '#fff'], leaf: ['#f59a45', '#d9552e', '#ffd46a'], wheat: ['#ffe9a0', '#f7c558', '#fff3c4'] }[fx], n = { petal: [22, 64], leaf: [13, 40], wheat: [12, 40] }[fx][k]; for (let i = 0; i < n; i++) { const q = f(i), fl = Math.sin(t * 3 + q[3]) > 0; put(mod(q[0] + Math.sin(t * .9 + q[3]) * 6 + t * (k ? 26 : 6), w), (q[1] * h / 66 + t * (fx === 'wheat' ? 4 : 10) * q[2] * (k ? 1.8 : 1)) % (h + 4) - 2, fl ? 2 : fx === 'leaf' ? 2 : 1, fl || fx !== 'leaf' ? 1 : 2, cs[i % 3]); } }
@@ -254,7 +254,7 @@ const Scene = (() => {
     if (o > .02) { g.fillStyle = `rgba(40,16,24,${.3 * o})`; g.fillRect(x, y, lw, h); R(g, x + lw, y, 2, h + Math.round(o * 7), '#5e3428'); R(g, x + lw, y, 1, h + Math.round(o * 7), '#c58a59'); }
   }
   function drawDraft() { // 開門時飄進屋裡的雪
-    if (S.door < .3 || S.weather === 2) return; const dc = !TH.out || TH.fx === 'snow' ? '#fff' : { petal: '#f7b6c9', leaf: '#e0702e', wheat: '#ffe9a0' }[TH.fx]; if (!dc) return; const n = S.weather ? 26 : 9; for (let i = 0; i < n; i++) { const p = (S.t * (.22 + (i % 5) * .04) * (S.weather ? 1.6 : 1) + i * .137) % 1; g.globalAlpha = (1 - p) * S.door; R(g, DOOR.x + 14 + (i * 7) % 30 + p * (S.weather ? 70 : 26) + Math.sin(S.t * 2 + i) * 3, 100 + (i * 13) % 60 + p * 46, i % 3 ? 1 : 2, i % 3 ? 1 : 2, dc); } g.globalAlpha = 1;
+    if (S.door < .3 || S.weather >= 2) return; const dc = !TH.out || TH.fx === 'snow' ? '#fff' : { petal: '#f7b6c9', leaf: '#e0702e', wheat: '#ffe9a0' }[TH.fx]; if (!dc) return; const n = S.weather ? 26 : 9; for (let i = 0; i < n; i++) { const p = (S.t * (.22 + (i % 5) * .04) * (S.weather ? 1.6 : 1) + i * .137) % 1; g.globalAlpha = (1 - p) * S.door; R(g, DOOR.x + 14 + (i * 7) % 30 + p * (S.weather ? 70 : 26) + Math.sin(S.t * 2 + i) * 3, 100 + (i * 13) % 60 + p * 46, i % 3 ? 1 : 2, i % 3 ? 1 : 2, dc); } g.globalAlpha = 1;
   }
 
   /* ---------- 動態物件 ---------- */
