@@ -7,6 +7,7 @@
   let touched = () => { }; // 登入後會接上雲端同步
   const day = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
   const pick = a => a[Math.floor(Math.random() * a.length)];
+  let said = []; const vary = a => { const t = pick(a.filter(x => !said.includes(x)).length ? a.filter(x => !said.includes(x)) : a.filter(x => a.length < 2 || x !== said.at(-1))); said = [...said, t].slice(-14); return t; }; // 挑一句最近沒說過的
 
   /* ===== 角色與物品 ===== */
   let bubT = 0, idle = 0, act = load('act', 'work');
@@ -43,25 +44,25 @@
     ['gate', '門：打開', -112, 86, 58, 84, () => visit(-38, 206, 'stand', () => {
       S.p.dir = -1; S.doorTo = S.doorTo ? 0 : 1; Sound.fx('door'); Sound.draft = S.doorTo; $('spot-gate').firstElementChild.textContent = S.doorTo ? '門：關上' : '門：打開';
       if (S.doorTo && S.cat.awake <= 0 && Math.random() < .5) Scene.catGo([-82, 214], Scene.catPose('sit', 10, -1)); // 貓有時會好奇跑來看
-      if (S.doorTo && S.parcel) { setTimeout(() => S.parcel = 0, 5000); return say(pick(['有包裹！裡面是一盒手工餅乾。', '有包裹！是朋友寄來的明信片。', '有包裹！裡面是一雙毛線襪。', '有包裹！是一包可可粉，剛好快喝完了。', '有包裹！寄件人寫著「過路的狐狸」。']), 7); }
+      if (S.doorTo && S.parcel) { setTimeout(() => S.parcel = 0, 5000); return say(vary(['有包裹！裡面是一盒手工餅乾。', '有包裹！是朋友寄來的明信片。', '有包裹！裡面是一雙毛線襪。', '有包裹！是一包可可粉，剛好快喝完了。', '有包裹！寄件人寫著「過路的狐狸」。']), 7); }
       say(!S.doorTo ? Scene.theme().out ? '門關好了。' : '門關好了，暖和多了。' : Scene.theme().out ? wxText(Scene.theme().wsay) : (S.dayTo ? ['外面一片白茫茫。', '風雪灌進來了，快關上！', '陽光好亮，雪都在發光。', '雨打在雪地上，濕濕冷冷的。'] : ['雪落在門口，好安靜。', '風雪灌進來了，快關上！', '哇，極光就在門外！', '夜裡下著雨，快關門。'])[S.weather]);
     }, 7)], // id, 名稱, 熱區 x y w h, 動作
     ['bed', '床：小睡', 506, 124, 68, 110, () => Scene.go(492, 216, () => { S.p.pose = 'sleep'; idle = 1e9; say('躺一下就好…'); })],
     ['lamp', '檯燈：開關', 12, 134, 20, 26, () => visit(26, 204, 'reach', () => { S.lamp = !S.lamp; save('lamp', S.lamp); Sound.fx('click'); say(S.lamp ? '亮一點比較好讀。' : '只留爐火的光。'); })],
     ['desk', '書桌：工作', 33, 138, 58, 64, () => { setAct('work'); say(T.run ? '繼續工作。' : '坐好了，按「開始」就專心。'); }],
-    ['shelf', '書櫃：抽一本書', 262, 60, 38, 130, () => visit(284, 204, 'reach', () => { Sound.fx('page'); say(pick(Scene.theme().poems || POEMS), 9); }, 9)],
-    ['fire', '壁爐：添柴', 330, 122, 50, 68, () => visit(355, 204, 'reach', () => { S.fire = 1; S.glow = 1.18; if (Sound.warm === 'fire') Sound.fx('log'); say(pick(Scene.theme().log || ['添了柴，火又旺起來了。'])); })],
+    ['shelf', '書櫃：抽一本書', 262, 60, 38, 130, () => visit(284, 204, 'reach', () => { Sound.fx('page'); say(vary(Scene.theme().poems || POEMS), 9); }, 9)],
+    ['fire', '壁爐：添柴', 330, 122, 50, 68, () => visit(355, 204, 'reach', () => { S.fire = 1; S.glow = 1.18; if (Sound.warm === 'fire') Sound.fx('log'); say(vary(Scene.theme().log || ['添了柴，火又旺起來了。'])); })],
     ['cal', '月曆：專注紀錄', 587, 50, 29, 37, () => openRec()],
     ['jars', '玻璃罐：星星和小禮物', 506, 72, 64, 24, () => openGift()],
     ['mail', '信：打開看看', -82, 168, 26, 20, () => visit(-50, 206, 'reach', () => { S.p.dir = -1; Sound.fx('page'); openMail(); }, 3)],
     ['chair', '扶手椅：讀書', 254, 186, 54, 70, () => { const p = S.p, here = p.pose === 'read', nap = p.nap; setAct('read'); if (here && !nap) { p.cozy = !p.cozy; p.swap = 90; return say(p.cozy ? '蓋上小毯子，暖暖的。' : '毯子先放旁邊。'); } say(nap ? '醒了，繼續看。' : T.run ? '翻到剛剛那一頁。' : '書翻開了，按「開始」就專心。'); }],
-    ['pot', '茶壺：倒熱可可', 324, 218, 30, 38, () => { const sip = () => { Sound.fx('pour'); say(pick(Scene.theme().tea?.[1] || ['熱可可，加兩顆棉花糖。', '好燙，慢慢喝。', '手也暖起來了。'])); }; if (['read', 'warm'].includes(S.p.pose)) { S.p.sip = 7; S.p.nap = false; restless = Math.max(restless, 15); sip(); } else visit(376, 250, 'drink', () => { S.p.dir = -1; sip(); }, 7); }],
-    ['rug', '地毯：烤火', 360, 226, 40, 38, () => { setAct('rest'); say(pick(Scene.theme().rest || ['把手伸近一點，好暖。'])); }],
+    ['pot', '茶壺：倒熱可可', 324, 218, 30, 38, () => { const sip = () => { Sound.fx('pour'); say(vary(Scene.theme().tea?.[1] || ['熱可可，加兩顆棉花糖。', '好燙，慢慢喝。', '手也暖起來了。'])); }; if (['read', 'warm'].includes(S.p.pose)) { S.p.sip = 7; S.p.nap = false; restless = Math.max(restless, 15); sip(); } else visit(376, 250, 'drink', () => { S.p.dir = -1; sip(); }, 7); }],
+    ['rug', '地毯：烤火', 360, 226, 40, 38, () => { setAct('rest'); say(vary(Scene.theme().rest || ['把手伸近一點，好暖。'])); }],
     ['cattree', '貓跳台：叫貓來玩', 138, 132, 52, 84, () => { const top = Math.random() < .5; Scene.catGo(top ? 'top' : [128, 216], Scene.catPose(top ? 'sit' : 'play', 12, top ? -1 : 1)); visit(100, 218, 'stand', () => { S.p.dir = 1; say(top ? `${kitty.name || '喵喵'}，跳上去！` : '看，紅色的球球！', 4); }, 8); }],
     ['nest', '貓窩：叫貓回窩', 446, 209, 54, 27, () => { const at = S.cat.at === 'nest'; if (!at) Scene.catGo('nest', Scene.catPose('sleep', 60, -1)); visit(436, 226, 'stand', () => { S.p.dir = 1; say(at ? '噓…睡得正香。' : pick([`${kitty.name || '喵喵'}，回窩睡覺囉！`, '被子拍鬆了，快來躺。']), 4); }, 8); }],
     ['cat', '貓：摸摸', 296, 212, 34, 28, () => {
       const same = S.p.pose === 'pet', [x, y, at] = Scene.catHold(20), p = S.p, bed = at === 'nest' || at === 'bed', up = at !== 'floor' && !bed;
-      const pet = () => { p.dir = S.cat.x < p.x ? -1 : 1; S.cat.dir = -p.dir; S.cat.awake = 10; Sound.fx('cat'); love(1, 'pet'); say(pick(bed ? ['睡眼惺忪地抬起頭，呼嚕呼嚕…', '暖呼呼的，剛睡醒。'] : up ? [kitty.name ? `${kitty.name}在上面當國王。` : '牠在上面當國王。', '伸手才摸得到，呼嚕呼嚕…'] : ['呼嚕呼嚕…', `${kitty.name || '牠'}把頭靠過來蹭了蹭。`, catName() + '說：喵。']), 4); };
+      const pet = () => { p.dir = S.cat.x < p.x ? -1 : 1; S.cat.dir = -p.dir; S.cat.awake = 10; Sound.fx('cat'); love(1, 'pet'); say(vary(bed ? ['睡眼惺忪地抬起頭，呼嚕呼嚕…', '暖呼呼的，剛睡醒。'] : up ? [kitty.name ? `${kitty.name}在上面當國王。` : '牠在上面當國王。', '伸手才摸得到，呼嚕呼嚕…'] : ['呼嚕呼嚕…', `${kitty.name || '牠'}把頭靠過來蹭了蹭。`, catName() + '說：喵。']), 4); };
       if (same) { idle = 10; return pet(); }
       if (bed || up) return visit(...at === 'bed' ? [492, 216] : bed ? [436, 226] : [100, 218], 'stand', pet, 10);
       // 蹲在貓旁邊；本來就離牠很近的話，從前面（或後面）繞到另一側，才不會只走一步
@@ -79,13 +80,16 @@
 
   /* ===== 待機：沒在專注時，一件事做 5 分鐘左右再換下一件。每次起身都有目的，不在地板上亂逛 ===== */
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), focusing = () => T.run && T.mode === 'focus';
-  const NEXT = { work: ['看看電腦。', '回個訊息好了。', '找部影片來看。'], read: ['看一下書。', '接著上次那一頁。'], nap: ['有點睏，瞇一下…'], rest: ['去地毯上坐坐。'] };
-  const change = () => { did = [...did, home].slice(-2); home = pick(Object.keys(NEXT).filter(k => !did.includes(k))); restless = STAY(); };
-  const goHome = () => { if (home === 'nap' && focusing()) home = act; seat[home](); if (!focusing() && bubT <= 0 && Math.random() < .5) say(pick(NEXT[home]), 3.5); };
+  const NEXT = {
+    work: ['看看電腦。', '回個訊息好了。', '找部影片來看。', '整理一下桌面。', '查個東西。', '看看有沒有新消息。'], read: ['看一下書。', '接著上次那一頁。', '這章好像快看完了。', '換本輕鬆一點的。', '書籤放哪去了…'],
+    nap: ['有點睏，瞇一下…', '眼睛休息一會兒。', '毯子借我蓋一下…', '十分鐘就好…'], rest: ['去地毯上坐坐。', '坐在地上比較舒服。', '休息一下。', '發個呆。']
+  }; let switched = false; // switched：剛換了新的事，坐下時才說話；點完東西回到原位就不囉嗦
+  const change = () => { did = [...did, home].slice(-2); home = pick(Object.keys(NEXT).filter(k => !did.includes(k))); restless = STAY(); switched = true; };
+  const goHome = () => { if (home === 'nap' && focusing()) home = act; seat[home](); const fresh = switched; switched = false; if (fresh && !focusing() && bubT <= 0 && Math.random() < .5) say(vary(NEXT[home]), 3.5); };
   function wander() {
     if (calm.matches || cam !== null && Math.abs(pan) > 8 && stage.clientWidth / sc < 480) { restless = 20; return; } // 手機上正拖著看別的地方，就別把鏡頭帶走
     const chair = S.p.pose === 'read'; change(); if (chair && ['read', 'nap'].includes(home) || Math.random() < .4) return goHome(); // 看書看到睡著，不用站起來
-    const look = (x, y, dir, pose, sec, lines) => () => Scene.go(x, y, () => { S.p.pose = pose; if (dir) S.p.dir = dir; idle = sec; if (lines && bubT <= 0 && Math.random() < .5) say(pick(lines), 3.5); });
+    const look = (x, y, dir, pose, sec, lines) => () => Scene.go(x, y, () => { S.p.pose = pose; if (dir) S.p.dir = dir; idle = sec; if (lines && bubT <= 0 && Math.random() < .5) say(vary(lines), 3.5); });
     pick([look(112, 224, 1, 'stand', 7, ['看看外面。', '發呆一下，眼睛休息休息。']), look(284, 204, 0, 'reach', 5, ['下一本要看什麼呢…']), look(376, 250, -1, 'drink', 7, ['先喝一口。']), look(462, 204, 0, 'stand', 5, ['看看板子上寫了什麼。'])])(); // 順路做一件事
     const c = S.cat, x = S.p.path.at(-1)?.[0]; if (x !== undefined && c.at === 'floor' && !c.jump && c.pose !== 'sleep' && !S.carry && Math.random() < .45 + S.bond * .1) { const [, y] = S.p.path.at(-1), dx = x > S.p.x ? -30 : 30; setTimeout(() => c.at === 'floor' && !c.jump && !S.carry && Scene.catGo(Scene.free(x + dx, y + 3, 'cat'), Scene.catPose('sit', 5, dx < 0 ? 1 : -1)), 500); } // 貓跟在後面
   }
@@ -168,8 +172,9 @@
   for (const k of ['focus', 'short', 'long', 'every']) { const e = $('s-' + k); e.addEventListener('change', () => { const v = Math.round(+e.value); e.value = v ? Math.max(+e.min, Math.min(+e.max, v)) : cfg[k]; }); } // 不用瀏覽器的英文錯誤訊息，直接調回範圍內
 
   /* ===== 音樂 ===== */
+  const REP = { one: '單曲循環', group: '同類連播', all: '全部連播' };
   const rookie = load('track', null) === null; if (rookie) { Object.assign(Sound.vol, { fire: .3, wind: 0 }); save('vol', Sound.vol); save('amb', true); } // 第一次來：只放三成的爐火（夏天是海浪或蟬鳴）
-  for (const [k, v] of Object.entries(load('vol', {}))) if (k in Sound.vol && v >= 0 && v <= 1) Sound.vol[k] = v; Sound.repeat = load('rep', true); Sound.idx = Math.min(load('track', 0), Sound.builtin - 1); if (Sound.away(Sound.cur)) Sound.idx = 0;
+  for (const [k, v] of Object.entries(load('vol', {}))) if (k in Sound.vol && v >= 0 && v <= 1) Sound.vol[k] = v; Sound.mode = ((v => v === true ? 'one' : v === false ? 'all' : REP[v] ? v : 'group'))(load('rep', 'group')); Sound.idx = Math.min(load('track', 0), Sound.builtin - 1); if (Sound.away(Sound.cur)) Sound.idx = 0;
   let ytOn = false; // 使用者剛從捷徑開了 YT Music；只影響唱機動畫，無法得知那邊的播放狀態
   const toggleMusic = () => { if (Tube.cur) Tube.toggle(); else if (ytOn && !Sound.playing) { ytOn = false; drawMusic(); } else if (Sound.playing) Sound.pause(); else Sound.play(); };
   let told = false;
@@ -178,7 +183,7 @@
   };
   function drawMusic(err) {
     if (Sound.playing) { ytOn = false; if (Tube.cur) return Tube.close(); } if (!ytOn && !Tube.cur) document.querySelector('#ytBar [aria-current]')?.removeAttribute('aria-current'); S.music = Sound.playing || ytOn || Tube.playing; const tv = Tube.cur; $('play').textContent = Sound.playing || Tube.playing ? '暫停音樂' : '播放音樂'; const sel = $('track'); sel.replaceChildren(...trackGroups()); if (tv) { const o = new Option('YouTube：' + (Tube.title || tv.name), 'yt'); sel.prepend(o); sel.value = 'yt'; $('tvName').textContent = Tube.title || tv.name; $('tvPlay').textContent = Tube.playing ? '暫停' : '播放'; } else sel.value = Sound.idx; $('del').hidden = !!tv || Sound.idx < Sound.builtin;
-    $('rep').setAttribute('aria-pressed', tv ? Tube.repeat : Sound.repeat); $('amb').setAttribute('aria-pressed', Sound.ambience); $('amb').textContent = '環境音：' + (Sound.ambience ? '開' : '關'); save('track', Sound.idx); if (err === 'error') say('這個檔案放不出來，換一首試試。'); if (err === 'loading') say('正在把樂器搬進來，等一下下…', 4); if (err === 'ready' && !told) { told = true; say('音樂準備好了，切到別的 App 也會繼續放。', 5); }
+    $('rep').textContent = tv ? '單曲循環' : REP[Sound.mode]; if (tv) $('rep').setAttribute('aria-pressed', Tube.repeat); else $('rep').removeAttribute('aria-pressed'); $('amb').setAttribute('aria-pressed', Sound.ambience); $('amb').textContent = '環境音：' + (Sound.ambience ? '開' : '關'); save('track', Sound.idx); if (err === 'error') say('這個檔案放不出來，換一首試試。'); if (err === 'loading') say('正在把樂器搬進來，等一下下…', 4); if (err === 'ready' && !told) { told = true; say('音樂準備好了，切到別的 App 也會繼續放。', 5); }
   }
   Sound.onchange(drawMusic); Sound.bg = cfg.bg ?? matchMedia('(pointer: coarse)').matches; // 手機預設開
   // 鎖定畫面上的說明：計時中就寫幾點結束，不用一直更新也會是對的
@@ -186,7 +191,7 @@
   const lockInfo = () => { if (!Sound.bg || !Sound.playing) return; const e = new Date(T.end), t = T.run ? `小木屋・${NAME[T.mode]}到 ${e.getHours()}:${String(e.getMinutes()).padStart(2, '0')}` : '小木屋', k = t + Sound.idx; if (k !== shown) { shown = k; Sound.setInfo(t, cover()); } };
   setInterval(lockInfo, 1000);
   $('play').onclick = () => Tube.cur ? Tube.toggle() : Sound.playing ? Sound.pause() : Sound.play(); $('prev').onclick = () => Tube.cur ? Tube.prev() : Sound.step(-1); $('next').onclick = () => Tube.cur ? Tube.next() : Sound.step(1); $('track').onchange = e => { if (e.target.value !== 'yt') Sound.play(+e.target.value); };
-  $('rep').onclick = () => { if (Tube.cur) { Tube.repeat = !Tube.repeat; drawMusic(); return; } Sound.repeat = !Sound.repeat; save('rep', Sound.repeat); drawMusic(); }; $('amb').onclick = () => { Sound.ambience = !Sound.ambience; save('amb', Sound.ambience); drawMusic(); };
+  $('rep').onclick = () => { if (Tube.cur) { Tube.repeat = !Tube.repeat; drawMusic(); return; } Sound.mode = { one: 'group', group: 'all', all: 'one' }[Sound.mode]; save('rep', Sound.mode); drawMusic(); }; $('amb').onclick = () => { Sound.ambience = !Sound.ambience; save('amb', Sound.ambience); drawMusic(); };
   const keepVol = () => save('vol', night ? { ...Sound.vol, ...night.mix } : Sound.vol); // 睡前模式的音量只是暫時的
   for (const k of ['music', 'fire', 'wind']) { const e = $('v-' + k); e.value = Sound.vol[k] * 100; e.oninput = () => { Sound.vol[k] = e.value / 100; if (k !== 'music' && !Sound.ambience) { Sound.ambience = true; drawMusic(); } Sound.applyVol(); if (k === 'music') Tube.volume(Sound.vol.music); keepVol(); }; }
   // 環境音調配：每種聲音各自調，也可以存成組合
@@ -415,7 +420,7 @@
   /* ===== 備份 ===== */
   const obj = v => v && typeof v === 'object' && !Array.isArray(v), str = v => typeof v === 'string', num = v => Number.isFinite(v), bool = v => typeof v === 'boolean', arr = Array.isArray;
   const KEEP = { // 每一項都要長得對才收
-    name: str, act: v => ['work', 'read'].includes(v), look: v => ['boy', 'girl'].includes(v), when: v => v in WHEN, weather: v => [0, 1, 2, 3].includes(v), lamp: bool, tree: bool, rep: bool, track: v => Number.isInteger(v) && v >= 0, cur: v => v === null || str(v), wear: obj, kitty: v => obj(v) && Scene.coats().some(c => c[0] === v.coat) && (v.name === undefined || str(v.name)),
+    name: str, act: v => ['work', 'read'].includes(v), look: v => ['boy', 'girl'].includes(v), when: v => v in WHEN, weather: v => [0, 1, 2, 3].includes(v), lamp: bool, tree: bool, rep: v => bool(v) || ['one', 'group', 'all'].includes(v), track: v => Number.isInteger(v) && v >= 0, cur: v => v === null || str(v), wear: obj, kitty: v => obj(v) && Scene.coats().some(c => c[0] === v.coat) && (v.name === undefined || str(v.name)),
     cfg: v => obj(v) && ['focus', 'short', 'long', 'every'].every(k => v[k] === undefined || num(v[k]) && v[k] > 0 && v[k] <= 180), stat: v => obj(v) && (v.n === undefined || num(v.n) && num(v.m)), log: v => obj(v) && Object.entries(v).every(([k, r]) => /^\d+-\d+-\d+$/.test(k) && obj(r) && num(r.n) && num(r.m)), vol: obj, mix: v => arr(v) && v.every(m => arr(m) && str(m[0]) && obj(m[1])), mix0: v => obj(v) && Object.entries(v).every(([k, m]) => k in MIX0 && arr(m) && str(m[0]) && obj(m[1]) && Object.values(m[1]).every(x => num(x) && x >= 0 && x <= 1)),
     notes: v => arr(v) && v.every(n => obj(n) && str(n.id) && str(n.text) && bool(n.done) && num(n.t)), yt: v => arr(v) && v.every(y => obj(y) && str(y.id) && str(y.name) && str(y.url)), bond: v => obj(v) && num(v.p) && obj(v.gifts) && Object.values(v.gifts).every(q => obj(q) && num(q.n) && str(q.d)), mail: v => obj(v) && arr(v.box) && v.box.every(q => obj(q) && str(q.i) && str(q.d)), nightMin: num, nightMix: bool, amb: bool, tvLeft: bool, tvW: num, tvMin: bool, fold: bool
   };
@@ -513,9 +518,14 @@
 
   /* ===== 偶爾發生的小事 ===== */
   S.nextEv = 150 + Math.random() * 200;
+  const EVT = {
+    fox: ['窗外有隻狐狸走過去了。', '狐狸回頭看了一眼。', '那條蓬蓬的尾巴，是狐狸。'], deer: ['噓…外面有一隻鹿。', '有隻鹿停在窗邊。', '鹿的耳朵動了一下。'],
+    rabbit: ['有隻兔子跳過去了！', '兔子跑得好快。', '那團毛茸茸的是兔子！'], star: ['流星！快許願。', '又一顆流星。', '天上劃過一道光。']
+  };
+  const see = k => { S.ev = { k, t: 0 }; if (!focusing() && Math.random() < .6) say(vary(EVT[k])); }; // 專注時只有畫面，不跳對話
   const EV = {
-    fox: () => { S.ev = { k: 'fox', t: 0 }; say('窗外有隻狐狸走過去了。'); }, deer: () => { S.ev = { k: 'deer', t: 0 }; say('噓…外面有一隻鹿。'); }, rabbit: () => { S.ev = { k: 'rabbit', t: 0 }; say('有隻兔子跳過去了！'); },
-    star: () => { S.ev = { k: 'star', t: 0 }; say('流星！快許願。'); }, parcel: () => { if (S.doorTo) return EV.fox(); S.parcel = 1; Sound.fx('knock'); say('叩叩叩…門口好像有東西。', 7); }
+    fox: () => see('fox'), deer: () => see('deer'), rabbit: () => see('rabbit'), star: () => see('star'),
+    parcel: () => { if (S.doorTo || focusing()) return see('fox'); S.parcel = 1; Sound.fx('knock'); say(vary(['叩叩叩…門口好像有東西。', '有人敲了敲門。', '好像有包裹到了。']), 7); } // 敲門聲會打斷人，專注時不敲
   };
   Scene.onFrame(dt => { if (night || (S.nextEv -= dt) > 0) return; S.nextEv = 240 + Math.random() * 300; const k = Object.keys(EV).filter(k => k !== 'star' || (!S.dayTo && S.weather !== 1 && S.weather !== 3)).filter(k => k !== 'parcel' || !S.parcel); EV[S.forceEv || pick(k)](); S.forceEv = null; });
 

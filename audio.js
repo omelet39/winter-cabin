@@ -268,10 +268,14 @@ const Sound = (() => {
     { name: '翻頁之間', use: 'piano', note: '讀書，安靜鋼琴', lv: 1.3, bar: pages }, { name: '圖書館的下午', use: 'ep flute piano pad harp bass', note: '讀書，弦樂與電鋼琴', lv: 1.15, bar: library }, { name: '慢慢寫', use: 'pluck piano ep bass', note: '讀書，木吉他慢節拍', bar: slow }, { name: '檯燈下', use: 'piano harp bass', note: '讀書，鋼琴與豎琴', lv: 1.35, bar: lamp }, { name: '讀完這一章', use: 'kalimba piano pluck bass', note: '讀書，拇指琴', lv: 1.08, bar: chapter }
   ];
   { const silent = tracks.find(t => t.name === '平安夜').bar; silent.len = 24; const set = [jingle, silent, wish, tannen, deck], all = set.reduce((a, x) => a + x.len, 0); tracks.find(t => t.name === '聖誕組曲').bar = Object.assign((n, t) => { let k = n % all; for (const x of set) { if (k < x.len) return x(k, t) + (k === x.len - 1 ? 1.6 : 0); k -= x.len; } }, { len: all }); } // 每首之間停一下
-  const own = []; let idx = 0, playing = false, startAt = 0, repeat = true, cb = () => { };
+  const own = []; let idx = 0, playing = false, startAt = 0, mode = 'group', prep = null, cb = () => { };
   const list = () => [...tracks, ...own];
   // 聖誕曲只在冬天（12 到 2 月）出現，其他月份收起來，切歌時也跳過
   const away = t => /^聖誕/.test(t.note || '') && ![11, 0, 1].includes(new Date().getMonth());
+  const kind = t => t.url ? '自己的音檔' : /^(.+?)，/.exec(t.note || '')?.[1] || '小木屋';
+  // 連播：這首放完後接哪一首（group 只在同類裡換，all 照順序全部放）。聖誕組曲本身就是連播，不接進來
+  const after = () => { const L = list(); if (mode === 'one') return idx; for (let k = 1; k < L.length; k++) { const i = (idx + k) % L.length, t = L[i]; if (away(t) || t.name === '聖誕組曲' || mode === 'group' && kind(t) !== kind(L[idx])) continue; return i; } return idx; };
+  const ENOUGH = 150; // 一首至少放這麼多秒，然後等到放完整首才換，不會切在一半
   const step = d => { const L = list(); let i = idx; do i = (i + d + L.length) % L.length; while (away(L[i])); play(i); };
   /* ---------- 背景續播 ----------
      手機切到別的 App 時，即時合成的聲音會被系統停掉，一般音檔不會。
@@ -322,15 +326,21 @@ const Sound = (() => {
   const quiet = () => { const n = SR / 2; return wav(new Int16Array(n * 2), 1); };
   function mkFile() {
     if (file) return; file = new Audio(); file.preload = 'auto'; file.setAttribute('playsinline', '');
-    file.onended = () => { if (playing && cur?.url) step(1); };
-    file.ontimeupdate = () => { if (playing && song && !cur?.url && !repeat && Date.now() - startAt > 240000) step(1); };
+    file.onended = () => { if (playing && cur?.url) play(after()); };
+    file.ontimeupdate = () => { // 連播：快放完時先把下一首算好，放到結尾就接上去；還沒算好就再放一輪
+      if (!playing || !song?.pcm || song.tr !== cur || cur.url || !file.duration) return; const left = file.duration - file.currentTime, i = after(), nx = list()[i];
+      if (i === idx || (Date.now() - startAt) / 1000 + left < ENOUGH) return;
+      if (left < 40 && !nx.url && prep?.tr !== nx) { const q = prep = { tr: nx }; need(nx).then(() => render(nx, () => prep === q && playing)).then(pcm => { if (pcm) q.pcm = pcm; else if (prep === q) prep = null; }).catch(() => { if (prep === q) prep = null; }); }
+      if (left < .4 && (nx.url || prep?.pcm)) play(i);
+    };
     file.onpause = () => setTimeout(() => { if (playing && song && song.tr === cur && file.paused && !file.ended) { playing = false; cb(); meta(); } }, 400); // 來電或系統按了暫停
   }
   function playFile() {
     const id = ++seq, tr = cur, hidden = document.hidden; mkFile();
     const mine = () => id === seq && playing && cur === tr;
-    if (tr.url) { song = { tr }; file.loop = repeat; if (settable) file.volume = loud(); if (file.dataset.url !== tr.url) { swap(tr.url).catch(() => { }); file.dataset.own = '1'; } else file.play().catch(() => { }); file.onerror = () => { if (mine()) { playing = false; cb('error'); } }; return meta(); }
+    if (tr.url) { song = { tr }; file.loop = after() === idx; if (settable) file.volume = loud(); if (file.dataset.url !== tr.url) { swap(tr.url).catch(() => { }); file.dataset.own = '1'; } else file.play().catch(() => { }); file.onerror = () => { if (mine()) { playing = false; cb('error'); } }; return meta(); }
     file.onerror = null; file.loop = true;
+    if (prep?.tr === tr && prep.pcm) { const k = loud(), pcm = prep.pcm; prep = null; song = { tr, pcm, k }; if (settable) file.volume = k; swap(wav(pcm, settable ? GAIN : GAIN * k)).catch(() => { }); return meta(); }
     if (song && song.tr === tr && song.pcm) { fileVol(); file.play().catch(() => { }); return meta(); }
     if (!hidden) { if (!song || !song.quiet) { song = { tr: null, quiet: 1 }; swap(quiet()).catch(() => { }); } live(); } // 先放無聲檔取得播放權，同時即時演奏
     meta();
@@ -350,14 +360,15 @@ const Sound = (() => {
   let liveId = 0;
   function begin() {
     trackGain = ac.createGain(); trackGain.verb = ac.createGain(); trackGain.gain.value = trackGain.verb.gain.value = cur.lv || 1; trackGain.connect(bus.music); trackGain.verb.connect(verb); bar = 0; live0 = next = ac.currentTime + .12;
-    const tick = () => { if (!repeat && !file && Date.now() - startAt > 240000) return step(1); if (next < ac.currentTime) next = ac.currentTime + .05; while (next < ac.currentTime + 2.5) next += cur.bar(bar++, next); }; tick(); timer = setInterval(tick, 300);
+    let ends = 0; const tick = () => {
+      if (ends) { if (ac.currentTime > ends) { if (after() !== idx) return play(after()); ends = 0; } else return; } if (next < ac.currentTime) next = ac.currentTime + .05; while (next < ac.currentTime + 2.5) { next += cur.bar(bar++, next); if (after() !== idx && next - live0 >= ENOUGH && bar % (cur.bar.len || 8) === 0) { ends = next + 1; break; } } }; tick(); timer = setInterval(tick, 300);
   }
   function play(i = idx) {
     init(); stopTrack(); const L = list(); idx = (i + L.length) % L.length; cur = L[idx]; playing = true; startAt = Date.now(); if (!ambience) { ambience = true; applyVol(); }
     if (bg) playFile();
     else if (cur.url) {
-      if (!el) { el = new Audio(); ac.createMediaElementSource(el).connect(bus.music); el.onended = () => playing && step(1); el.onerror = () => { if (cur && cur.url && playing) { playing = false; cb('error'); } }; }
-      el.loop = repeat; if (el.src !== cur.url) el.src = cur.url; el.play().catch(() => { });
+      if (!el) { el = new Audio(); ac.createMediaElementSource(el).connect(bus.music); el.onended = () => playing && play(after()); el.onerror = () => { if (cur && cur.url && playing) { playing = false; cb('error'); } }; }
+      el.loop = after() === idx; if (el.src !== cur.url) el.src = cur.url; el.play().catch(() => { });
     } else live();
     cb();
   }
@@ -374,5 +385,5 @@ const Sound = (() => {
     if (k === 'page') leaf(tg, 1); if (k === 'pour') for (let i = 0; i < 12; i++) tone('sine', 420 + i * 28 + Math.random() * 90, t + i * .07, .08, .08, { to: tg, wet: 0 });
     if (k === 'click') tone('square', 880, t, .04, .04, { to: tg, wet: 0 });
   }
-  return { init, get ready() { return !!ac && ac.state === 'running'; }, get warm() { return warm; }, set warm(k) { setWarm(k); }, play, step, away, get fade() { return fade; }, set fade(v) { fade = v; applyVol(); }, pause, bell, fx, vol, applyVol, list, own, get idx() { return idx; }, set idx(v) { idx = v; }, get playing() { return playing; }, get cur() { return list()[idx]; }, get ambience() { return ambience; }, set ambience(v) { if (v) init(); ambience = v; applyVol(); }, set draft(v) { draft = v; applyVol(); }, get repeat() { return repeat; }, set repeat(v) { repeat = v; if (el) el.loop = v; if (file && cur?.url) file.loop = v; }, set bg(v) { setBg(v); }, get bg() { return bg; }, get bgReady() { return !!(song && song.tr === cur && file && !file.paused); }, setInfo(t, art) { info = t; if (art) artUrl = art; meta(); }, onchange: h => cb = h, removeOwn(i) { const o = own[i - tracks.length]; if (!o) return; if (idx === i) { pause(); idx = 0; } else if (idx > i) idx--; own.splice(i - tracks.length, 1); URL.revokeObjectURL(o.url); cb(); }, builtin: tracks.length };
+  return { init, get ready() { return !!ac && ac.state === 'running'; }, get warm() { return warm; }, set warm(k) { setWarm(k); }, play, step, away, get fade() { return fade; }, set fade(v) { fade = v; applyVol(); }, pause, bell, fx, vol, applyVol, list, own, get idx() { return idx; }, set idx(v) { idx = v; }, get playing() { return playing; }, get cur() { return list()[idx]; }, get ambience() { return ambience; }, set ambience(v) { if (v) init(); ambience = v; applyVol(); }, set draft(v) { draft = v; applyVol(); }, get mode() { return mode; }, set mode(v) { mode = v; prep = null; const same = after() === idx; if (el) el.loop = same; if (file && cur?.url) file.loop = same; }, set bg(v) { setBg(v); }, get bg() { return bg; }, get bgReady() { return !!(song && song.tr === cur && file && !file.paused); }, setInfo(t, art) { info = t; if (art) artUrl = art; meta(); }, onchange: h => cb = h, removeOwn(i) { const o = own[i - tracks.length]; if (!o) return; if (idx === i) { pause(); idx = 0; } else if (idx > i) idx--; own.splice(i - tracks.length, 1); URL.revokeObjectURL(o.url); cb(); }, builtin: tracks.length };
 })();

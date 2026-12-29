@@ -12,7 +12,7 @@ const Scene = (() => {
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const S = {
     t: 0, fire: 1, lamp: true, tree: true, weather: 0, music: false, logs: 0, papers: 2,
-    p: { x: 380, y: 261, dir: 1, pose: 'warm', path: [], cb: null, f: 0, cozy: false, nap: false, swap: 0, sip: 0, thirst: 40 },
+    p: { x: 380, y: 261, dir: 1, pose: 'warm', path: [], cb: null, f: 0, cozy: false, nap: false, act: '', actT: 0, gap: 60, swap: 0, sip: 0, thirst: 40 },
     cat: { awake: 0 }, glow: 1, day: 0, dayTo: 0, door: 0, doorTo: 0, total: 0, days: {}, ev: null, parcel: 0, party: 0,
     tw: 0, twTo: 0, twK: 'dusk', dim: 0, dimTo: 0, bond: 0, carry: null, mail: 0 // 晨昏、睡前變暗、貓的親近程度、貓叼著的東西、門口的信
   };
@@ -405,11 +405,18 @@ const Scene = (() => {
         head(c, ay + 1, bk, blink); scarf(c, ay); });
       if (p.pose === 'drink') steam(p.x + 14 * p.dir, p.y - 34);
     } else if (p.pose === 'work') {
+      const A = p.act, up = A === 'stretch' ? Math.round(Math.min(1, (3.6 - p.actT) * 2.5, p.actT * 2.5) * 17) : 0, side = A === 'look' && p.actT > .4 && p.actT < 4.6 ? S.cat.x < 130 ? -1 : 1 : 0;
+      if (A) { figure(130, 202, 1, c => {
+        torso(c, -12, 14); if (A === 'stretch') { for (const [x, col] of [[-12, C.sw], [8, C.swD]]) { R(c, x, -25 - up, 4, 9 + up, col); R(c, x, -28 - up, 4, 4, C.skin); } } else { R(c, -10, -25, 4, 9, C.sw); R(c, -9, -28, 3, 3, C.skin); R(c, 6, -25, 4, 9, C.swD); if (A === 'sip') { R(c, 9, -29, 3, 5, C.swD); R(c, 7, -33 + br, 6, 6, C.cream); R(c, 13, -31 + br, 1, 2, C.cream); R(c, 9, -29 + br, 3, 3, C.skin); } else R(c, 6, -28, 3, 3, C.skin); }
+        if (side) { c.save(); c.scale(side, 1); head(c, -26 + br, false, blink, 1); c.restore(); if (TH.scarf) R(c, -7, -26 + br, 14, 3, C.hat); return; }
+        head(c, -26 + br, true, false); if (TH.scarf) R(c, -7, -26 + br, 14, 3, C.hat); if (girl) R(c, -6, -23 + br, 12, 7, C.hair);
+      }); if (A === 'sip') steam(146, 148); return; }
       figure(130, 202, 1, c => { torso(c, -12, 14); const k = still ? 0 : Math.floor(t * 7) % 2; R(c, -10, -25, 4, 9, C.sw); R(c, 6, -25, 4, 9, C.swD); R(c, -9 + k, -28, 3, 3, C.skin); R(c, 6 - k, -28, 3, 3, C.skin); head(c, -26 + br, true, false); if (TH.scarf) R(c, -7, -26 + br, 14, 3, C.hat); if (girl) R(c, -6, -23 + br, 12, 7, C.hair); });
     } else if (p.pose === 'read' && p.nap) { // 坐著打瞌睡，頭低低的，手放在被子上
       figure(227, 243, 1, c => { R(c, -4, -18, 24, 5, C.pant); R(c, 16, -13, 7, 3, C.boot); torso(c, -14, 13); c.save(); c.translate(1, br); head(c, -26, false, true, 1); c.restore(); scarf(c, -27 + br); R(c, 0, -22, 8, 4, C.swD); R(c, 7, -21, 3, 3, C.skin); });
       for (let i = 0; i < 3; i++) { const q = (t * .3 + i / 3) % 1; zed(246 + q * 12, 184 - q * 22, 3 + Math.floor(q * 3), 1 - q); }
     } else if (p.pose === 'read') {
+      if (p.act === 'stretch') { const up = Math.round(Math.min(1, (3.6 - p.actT) * 2.5, p.actT * 2.5) * 17); figure(227, 243, 1, c => { R(c, -4, -18, 24, 5, C.pant); R(c, 16, -15, 4, 3, C.pantD); R(c, 16, -13, 7, 3, C.boot); R(c, -11, -24 - up, 4, 9 + up, C.swD); R(c, -11, -27 - up, 4, 4, C.skin); torso(c, -14, 13); head(c, -26 + br, false, true, 1); scarf(c, -27 + br); R(c, 8, -24 - up, 4, 9 + up, C.sw); R(c, 8, -27 - up, 4, 4, C.skin); R(c, 2, -19, 12, 2, C.book); R(c, 3, -20, 10, 1, C.cream); }); return; }
       figure(227, 243, 1, c => { R(c, -4, -18, 24, 5, C.pant); R(c, 16, -15, 4, 3, C.pantD); R(c, 16, -13, 7, 3, C.boot); torso(c, -14, 13); head(c, -26 + br, false, blink, 1); scarf(c, -27 + br); if (p.sip > 0) { R(c, 0, -24, 9, 4, C.swD); R(c, 7, -27 + br, 6, 6, C.cream); R(c, 13, -25 + br, 1, 2, C.cream); R(c, 7, -24 + br, 2, 3, C.skin); R(c, 2, -19, 12, 2, C.book); R(c, 3, -20, 10, 1, C.cream); return; } R(c, 0, -23, 8, 4, C.swD); R(c, 7, -29, 3, 11, C.book); R(c, 10, -28, 6, 9, C.cream); R(c, 10, -28, 6, 1, '#fff'); R(c, 16, -29, 1, 11, C.book); if (t % 9 < .5) R(c, 8, -30, 6, 9, '#fff'); R(c, 7, -22, 3, 3, C.skin); });
       if (p.sip > 0) steam(242, 199);
     } else if (p.pose === 'pet') { // 蹲在貓旁邊摸臉頰，手上下動一格
@@ -649,6 +656,8 @@ const Scene = (() => {
     if (p.pose !== 'read') p.nap = false; if (p.pose === 'read' && !p.nap && (p.swap -= dt) <= 0) { p.cozy = Math.random() < .5; p.swap = 45 + Math.random() * 75; }
     if (p.pose === 'warm') p.sip = Math.max(0, p.sip - dt); else if (p.pose !== 'read') p.sip = 0; else if (p.sip > 0) p.sip -= dt; else if (!p.nap && (p.thirst -= dt) <= 0) { p.sip = 4; p.thirst = 60 + Math.random() * 90; } // 伸手拿小桌上的可可喝一口
     // 讀書時偶爾蓋上或拿開被子
+    if (p.act && ((p.actT -= dt) <= 0 || p.nap || p.sip > 0 || p.pose !== p.actIn)) { p.act = ''; p.gap = 80 + Math.random() * 100; }
+    if (!still && !p.act && !p.nap && !(p.sip > 0) && ['work', 'read'].includes(p.pose) && (p.gap -= dt) <= 0) { const w = p.pose === 'work', k = w ? ['sip', 'stretch', 'look'].filter(x => x !== p.was) : ['stretch']; p.act = p.was = k[Math.floor(Math.random() * k.length)]; p.actIn = p.pose; p.actT = p.act === 'look' ? 5 : 3.6; } // 坐著時偶爾喝一口、伸懶腰、轉頭看貓
     if (p.pose !== 'walk') return; let left = dt * 88; p.f += dt * 8;
     while (left > 0 && p.path.length) { const [x, y] = p.path[0], dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy); if (Math.abs(dx) > 1) p.dir = Math.sign(dx); if (d <= left) { p.x = x; p.y = y; p.path.shift(); left -= d; } else { p.x += dx / d * left; p.y += dy / d * left; left = 0; } }
     if (!p.path.length) { p.pose = 'stand'; const cb = p.cb; p.cb = null; if (cb) cb(); }
