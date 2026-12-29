@@ -384,7 +384,7 @@
   const KEEP = { // 每一項都要長得對才收
     name: str, act: v => ['work', 'read'].includes(v), look: v => ['boy', 'girl'].includes(v), when: v => v in WHEN, weather: v => [0, 1, 2].includes(v), lamp: bool, tree: bool, rep: bool, track: v => Number.isInteger(v) && v >= 0, cur: v => v === null || str(v), wear: obj, kitty: v => obj(v) && Scene.coats().some(c => c[0] === v.coat) && (v.name === undefined || str(v.name)),
     cfg: v => obj(v) && ['focus', 'short', 'long', 'every'].every(k => v[k] === undefined || num(v[k]) && v[k] > 0 && v[k] <= 180), stat: v => obj(v) && (v.n === undefined || num(v.n) && num(v.m)), log: v => obj(v) && Object.entries(v).every(([k, r]) => /^\d+-\d+-\d+$/.test(k) && obj(r) && num(r.n) && num(r.m)), vol: obj, mix: v => arr(v) && v.every(m => arr(m) && str(m[0]) && obj(m[1])),
-    notes: v => arr(v) && v.every(n => obj(n) && str(n.id) && str(n.text) && bool(n.done) && num(n.t)), yt: v => arr(v) && v.every(y => obj(y) && str(y.id) && str(y.name) && str(y.url)), bond: v => obj(v) && num(v.p) && obj(v.gifts) && Object.values(v.gifts).every(q => obj(q) && num(q.n) && str(q.d)), mail: v => obj(v) && arr(v.box) && v.box.every(q => obj(q) && str(q.i) && str(q.d)), nightMin: num, nightMix: bool, tvLeft: bool, tvW: num, tvMin: bool
+    notes: v => arr(v) && v.every(n => obj(n) && str(n.id) && str(n.text) && bool(n.done) && num(n.t)), yt: v => arr(v) && v.every(y => obj(y) && str(y.id) && str(y.name) && str(y.url)), bond: v => obj(v) && num(v.p) && obj(v.gifts) && Object.values(v.gifts).every(q => obj(q) && num(q.n) && str(q.d)), mail: v => obj(v) && arr(v.box) && v.box.every(q => obj(q) && str(q.i) && str(q.d)), nightMin: num, nightMix: bool, tvLeft: bool, tvW: num, tvMin: bool, fold: bool
   };
   const bakReset = () => { $('bakAsk').hidden = $('bakErr').hidden = true; back = null; }; let back = null;
   $('bakBtn').onclick = () => { $('rec').close(); bakReset(); $('bak').showModal(); };
@@ -474,8 +474,11 @@
   const drawWeather = () => { $('weather').textContent = '天氣：' + wxText(Scene.theme().wx); };
   $('weather').onclick = () => { S.weather = (S.weather + 1) % 3; save('weather', S.weather); drawWeather(); say(wxText(Scene.theme().wsay)); };
   // 窄螢幕：上方按鈕收進「選單」，點外面或按 Esc 收起
-  const menu = open => { $('corner').classList.toggle('open', open); $('menuBtn').setAttribute('aria-expanded', open); $('menuBtn').textContent = open ? '收起選單' : '選單'; };
-  menu(false); $('menuBtn').onclick = () => menu(!$('corner').classList.contains('open'));
+  // 寬螢幕：整排選項可以收起來，會記住；窄螢幕和小視窗是點開才出現的選單
+  let folded = load('fold', false) === true; const roomy = () => (pip || window).innerWidth > 640;
+  const menu = open => { const c = $('corner').classList, b = $('menuBtn'); c.toggle('open', open); c.toggle('folded', folded); const on = roomy() ? !folded : open; b.setAttribute('aria-expanded', on); b.textContent = on ? '收起選單' : '選單'; };
+  menu(false); $('menuBtn').onclick = () => { if (roomy()) { folded = !folded; save('fold', folded); menu(false); } else menu(!$('corner').classList.contains('open')); };
+  matchMedia('(max-width:640px)').addEventListener('change', () => menu(false));
   input(window);
   const nowIs = () => { if (night) return 'night'; if (when !== 'auto') return when; const h = new Date().getHours(); return h < 5 || h >= 19 ? 'night' : h < 7 ? 'dawn' : h < 17 ? 'day' : 'dusk'; };
   const sky = snap => { const k = nowIs(); S.dayTo = k === 'night' ? 0 : 1; S.twTo = k === 'dawn' || k === 'dusk' ? 1 : 0; if (S.twTo) { if (S.twK !== k && S.tw > .5) S.tw = .3; S.twK = k; } if (snap) { S.day = S.dayTo; S.tw = S.twTo; } drawWeather(); };
