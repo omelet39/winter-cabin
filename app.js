@@ -544,7 +544,7 @@
   const WINTER_HI = '外面好冷，先烤一下火。'; let themeKey = '';
   const hi = () => { const t = Scene.theme(); return (S.dayTo ? t.helloDay : t.helloNight) || t.hello || WINTER_HI; }; // 有些主題的招呼語分白天和晚上
   const label = (id, t) => $('spot-' + id).firstElementChild.textContent = t;
-  const applyTheme = k => { Scene.setTheme(themeKey = k); const t = Scene.theme(); if (S.weather === 3 && !(t.wx.length > 4)) { S.weather = 0; save('weather', 0); } // 這個主題沒有第 4 種天氣 label('tree', t.slotName); label('fire', t.fireName ? '壁爐：' + t.fireName : '壁爐：添柴'); label('pot', t.tea?.[0] || '茶壺：倒熱可可'); label('rug', t.fire ? '地毯：烤火' : '地毯：吹風'); document.querySelector('label[for=v-wind]').textContent = t.out && t.fx !== 'snow' ? '風聲' : '風雪'; $('scene').setAttribute('aria-label', `小木屋裡，一個人和一隻貓。目前佈置：${t.name}`); drawWeather(); };
+  const applyTheme = k => { Scene.setTheme(themeKey = k); const t = Scene.theme(); if (S.weather === 3 && !(t.wx.length > 4)) { S.weather = 0; save('weather', 0); } label('tree', t.slotName); label('fire', t.fireName ? '壁爐：' + t.fireName : '壁爐：添柴'); label('pot', t.tea?.[0] || '茶壺：倒熱可可'); label('rug', t.fire ? '地毯：烤火' : '地毯：吹風'); document.querySelector('label[for=v-wind]').textContent = t.out && t.fx !== 'snow' ? '風聲' : '風雪'; $('scene').setAttribute('aria-label', `小木屋裡，一個人和一隻貓。目前佈置：${t.name}`); drawWeather(); };
   const q = new URLSearchParams(location.search).get('theme');
   if (q !== null) {
     const e = $('themeSel'), go = () => { applyTheme(e.value); history.replaceState(null, '', '?theme=' + e.value); say(hi()); };
