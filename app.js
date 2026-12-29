@@ -153,12 +153,12 @@
   for (const k of ['focus', 'short', 'long', 'every']) { const e = $('s-' + k); e.addEventListener('change', () => { const v = Math.round(+e.value); e.value = v ? Math.max(+e.min, Math.min(+e.max, v)) : cfg[k]; }); } // 不用瀏覽器的英文錯誤訊息，直接調回範圍內
 
   /* ===== 音樂 ===== */
-  for (const [k, v] of Object.entries(load('vol', {}))) if (k in Sound.vol && v >= 0 && v <= 1) Sound.vol[k] = v; Sound.repeat = load('rep', true); Sound.idx = Math.min(load('track', 0), Sound.builtin - 1);
+  for (const [k, v] of Object.entries(load('vol', {}))) if (k in Sound.vol && v >= 0 && v <= 1) Sound.vol[k] = v; Sound.repeat = load('rep', true); Sound.idx = Math.min(load('track', 0), Sound.builtin - 1); if (Sound.away(Sound.cur)) Sound.idx = 0;
   let ytOn = false; // 使用者剛從捷徑開了 YT Music；只影響唱機動畫，無法得知那邊的播放狀態
   const toggleMusic = () => { if (Tube.cur) Tube.toggle(); else if (ytOn && !Sound.playing) { ytOn = false; drawMusic(); } else if (Sound.playing) Sound.pause(); else Sound.play(); };
   let told = false;
   const trackGroups = () => { // 說明開頭是「風格，」的就歸到那一組
-    const G = new Map(); Sound.list().forEach((t, i) => { const [, k, n] = /^(聖誕|森林|異世界|動漫)，(.*)$/.exec(t.note || '') || [0, i < Sound.builtin ? '小木屋' : '自己的音檔', t.note]; if (!G.has(k)) { const g = document.createElement('optgroup'); g.label = k; G.set(k, g); } G.get(k).append(new Option(n ? `${t.name}（${n}）` : t.name, i)); }); return [...G.values()];
+    const G = new Map(); Sound.list().forEach((t, i) => { if (Sound.away(t) && i !== Sound.idx) return; const [, k, n] = /^(聖誕|森林|異世界|動漫)，(.*)$/.exec(t.note || '') || [0, i < Sound.builtin ? '小木屋' : '自己的音檔', t.note]; if (!G.has(k)) { const g = document.createElement('optgroup'); g.label = k; G.set(k, g); } G.get(k).append(new Option(n ? `${t.name}（${n}）` : t.name, i)); }); return [...G.values()];
   };
   function drawMusic(err) {
     if (Sound.playing) { ytOn = false; if (Tube.cur) return Tube.close(); } if (!ytOn && !Tube.cur) document.querySelector('#ytBar [aria-current]')?.removeAttribute('aria-current'); S.music = Sound.playing || ytOn || Tube.playing; const tv = Tube.cur; $('play').textContent = Sound.playing || Tube.playing ? '暫停音樂' : '播放音樂'; const sel = $('track'); sel.replaceChildren(...trackGroups()); if (tv) { const o = new Option('YouTube：' + (Tube.title || tv.name), 'yt'); sel.prepend(o); sel.value = 'yt'; $('tvName').textContent = Tube.title || tv.name; $('tvPlay').textContent = Tube.playing ? '暫停' : '播放'; } else sel.value = Sound.idx; $('del').hidden = !!tv || Sound.idx < Sound.builtin;
@@ -169,7 +169,7 @@
   let shown = ''; const cover = () => { const c = document.createElement('canvas'), k = 512; c.width = c.height = k; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage($('scene'), 420, 60, 256, 256, 0, 0, k, k); return c.toDataURL('image/png'); };
   const lockInfo = () => { if (!Sound.bg || !Sound.playing) return; const e = new Date(T.end), t = T.run ? `小木屋・${NAME[T.mode]}到 ${e.getHours()}:${String(e.getMinutes()).padStart(2, '0')}` : '小木屋', k = t + Sound.idx; if (k !== shown) { shown = k; Sound.setInfo(t, cover()); } };
   setInterval(lockInfo, 1000);
-  $('play').onclick = () => Tube.cur ? Tube.toggle() : Sound.playing ? Sound.pause() : Sound.play(); $('prev').onclick = () => Tube.cur ? Tube.prev() : Sound.play(Sound.idx - 1); $('next').onclick = () => Tube.cur ? Tube.next() : Sound.play(Sound.idx + 1); $('track').onchange = e => { if (e.target.value !== 'yt') Sound.play(+e.target.value); };
+  $('play').onclick = () => Tube.cur ? Tube.toggle() : Sound.playing ? Sound.pause() : Sound.play(); $('prev').onclick = () => Tube.cur ? Tube.prev() : Sound.step(-1); $('next').onclick = () => Tube.cur ? Tube.next() : Sound.step(1); $('track').onchange = e => { if (e.target.value !== 'yt') Sound.play(+e.target.value); };
   $('rep').onclick = () => { if (Tube.cur) { Tube.repeat = !Tube.repeat; drawMusic(); return; } Sound.repeat = !Sound.repeat; save('rep', Sound.repeat); drawMusic(); }; $('amb').onclick = () => { Sound.ambience = !Sound.ambience; drawMusic(); };
   const keepVol = () => save('vol', night ? { ...Sound.vol, ...night.mix } : Sound.vol); // 睡前模式的音量只是暫時的
   for (const k of ['music', 'fire', 'wind']) { const e = $('v-' + k); e.value = Sound.vol[k] * 100; e.oninput = () => { Sound.vol[k] = e.value / 100; if (k !== 'music' && !Sound.ambience) { Sound.ambience = true; drawMusic(); } Sound.applyVol(); if (k === 'music') Tube.volume(Sound.vol.music); keepVol(); }; }

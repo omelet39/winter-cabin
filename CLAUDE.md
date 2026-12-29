@@ -64,7 +64,7 @@
 - 環境音要自然，像白噪音 App（使用者要求）：雨、風、爐火、蟲鳴用實地錄音（`samples/*.mp3`，只收授權清楚的），貓呼嚕、翻書、風鈴用物理模擬。
 - 內建 16 首，選單按風格分組（`note` 開頭寫「風格，」就會歸組）：
   - 小木屋：爐邊慢板、雪夜鋼琴、深夜電台、極光
-  - 聖誕：平安夜、聖誕組曲、Jingle Bells、We Wish You a Merry Christmas、Deck the Halls、O Christmas Tree
+  - 聖誕（只在 12～2 月出現，3～11 月收起來、切歌也跳過，使用者決定）：平安夜、聖誕組曲、Jingle Bells、We Wish You a Merry Christmas、Deck the Halls、O Christmas Tree
   - 森林：森林晨光、苔蘚小徑（原創）
   - 異世界：異世界酒館、精靈之湖（原創）
   - 動漫：放學後的社團教室、夏日緣廊（原創）

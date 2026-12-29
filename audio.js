@@ -219,6 +219,9 @@ const Sound = (() => {
   { const silent = tracks.find(t => t.name === '平安夜').bar; silent.len = 24; const set = [jingle, silent, wish, tannen, deck], all = set.reduce((a, x) => a + x.len, 0); tracks.find(t => t.name === '聖誕組曲').bar = Object.assign((n, t) => { let k = n % all; for (const x of set) { if (k < x.len) return x(k, t) + (k === x.len - 1 ? 1.6 : 0); k -= x.len; } }, { len: all }); } // 每首之間停一下
   const own = []; let idx = 0, playing = false, startAt = 0, repeat = true, cb = () => { };
   const list = () => [...tracks, ...own];
+  // 聖誕曲只在冬天（12 到 2 月）出現，其他月份收起來，切歌時也跳過
+  const away = t => /^聖誕/.test(t.note || '') && ![11, 0, 1].includes(new Date().getMonth());
+  const step = d => { const L = list(); let i = idx; do i = (i + d + L.length) % L.length; while (away(L[i])); play(i); };
   /* ---------- 背景續播 ----------
      手機切到別的 App 時，即時合成的聲音會被系統停掉，一般音檔不會。
      所以開啟 bg 時：先即時播放，同時把整首算成 WAV，算好後從同一個位置換成 <audio> 播放，也才會出現在鎖定畫面。 */
@@ -263,13 +266,13 @@ const Sound = (() => {
   }
   function meta() {
     const M = navigator.mediaSession; if (!M || !file || !cur) return;
-    try { M.metadata = new MediaMetadata({ title: cur.name, artist: info, album: '小木屋', artwork: artUrl ? [{ src: artUrl, sizes: '512x512', type: 'image/png' }] : [] }); M.playbackState = playing ? 'playing' : 'paused'; for (const [k, f] of [['play', () => play()], ['pause', () => pause()], ['nexttrack', () => play(idx + 1)], ['previoustrack', () => play(idx - 1)]]) M.setActionHandler(k, f); } catch { }
+    try { M.metadata = new MediaMetadata({ title: cur.name, artist: info, album: '小木屋', artwork: artUrl ? [{ src: artUrl, sizes: '512x512', type: 'image/png' }] : [] }); M.playbackState = playing ? 'playing' : 'paused'; for (const [k, f] of [['play', () => play()], ['pause', () => pause()], ['nexttrack', () => step(1)], ['previoustrack', () => step(-1)]]) M.setActionHandler(k, f); } catch { }
   }
   const quiet = () => { const n = SR / 2; return wav(new Int16Array(n * 2), 1); };
   function mkFile() {
     if (file) return; file = new Audio(); file.preload = 'auto'; file.setAttribute('playsinline', '');
-    file.onended = () => { if (playing && cur?.url) play(idx + 1); };
-    file.ontimeupdate = () => { if (playing && song && !cur?.url && !repeat && Date.now() - startAt > 240000) play(idx + 1); };
+    file.onended = () => { if (playing && cur?.url) step(1); };
+    file.ontimeupdate = () => { if (playing && song && !cur?.url && !repeat && Date.now() - startAt > 240000) step(1); };
     file.onpause = () => setTimeout(() => { if (playing && song && song.tr === cur && file.paused && !file.ended) { playing = false; cb(); meta(); } }, 400); // 來電或系統按了暫停
   }
   function playFile() {
@@ -296,13 +299,13 @@ const Sound = (() => {
   let liveId = 0;
   function begin() {
     trackGain = ac.createGain(); trackGain.verb = ac.createGain(); trackGain.connect(bus.music); trackGain.verb.connect(verb); bar = 0; live0 = next = ac.currentTime + .12;
-    const tick = () => { if (!repeat && !file && Date.now() - startAt > 240000) return play(idx + 1); if (next < ac.currentTime) next = ac.currentTime + .05; while (next < ac.currentTime + 2.5) next += cur.bar(bar++, next); }; tick(); timer = setInterval(tick, 300);
+    const tick = () => { if (!repeat && !file && Date.now() - startAt > 240000) return step(1); if (next < ac.currentTime) next = ac.currentTime + .05; while (next < ac.currentTime + 2.5) next += cur.bar(bar++, next); }; tick(); timer = setInterval(tick, 300);
   }
   function play(i = idx) {
     init(); stopTrack(); const L = list(); idx = (i + L.length) % L.length; cur = L[idx]; playing = true; startAt = Date.now(); if (!ambience) { ambience = true; applyVol(); }
     if (bg) playFile();
     else if (cur.url) {
-      if (!el) { el = new Audio(); ac.createMediaElementSource(el).connect(bus.music); el.onended = () => playing && play(idx + 1); el.onerror = () => { if (cur && cur.url && playing) { playing = false; cb('error'); } }; }
+      if (!el) { el = new Audio(); ac.createMediaElementSource(el).connect(bus.music); el.onended = () => playing && step(1); el.onerror = () => { if (cur && cur.url && playing) { playing = false; cb('error'); } }; }
       el.loop = repeat; if (el.src !== cur.url) el.src = cur.url; el.play().catch(() => { });
     } else live();
     cb();
@@ -320,5 +323,5 @@ const Sound = (() => {
     if (k === 'page') leaf(tg, 1); if (k === 'pour') for (let i = 0; i < 12; i++) tone('sine', 420 + i * 28 + Math.random() * 90, t + i * .07, .08, .08, { to: tg, wet: 0 });
     if (k === 'click') tone('square', 880, t, .04, .04, { to: tg, wet: 0 });
   }
-  return { init, play, get fade() { return fade; }, set fade(v) { fade = v; applyVol(); }, pause, bell, fx, vol, applyVol, list, own, get idx() { return idx; }, set idx(v) { idx = v; }, get playing() { return playing; }, get cur() { return list()[idx]; }, get ambience() { return ambience; }, set ambience(v) { if (v) init(); ambience = v; applyVol(); }, set draft(v) { draft = v; applyVol(); }, get repeat() { return repeat; }, set repeat(v) { repeat = v; if (el) el.loop = v; if (file && cur?.url) file.loop = v; }, set bg(v) { setBg(v); }, get bg() { return bg; }, get bgReady() { return !!(song && song.tr === cur && file && !file.paused); }, setInfo(t, art) { info = t; if (art) artUrl = art; meta(); }, onchange: h => cb = h, removeOwn(i) { const o = own[i - tracks.length]; if (!o) return; if (idx === i) { pause(); idx = 0; } else if (idx > i) idx--; own.splice(i - tracks.length, 1); URL.revokeObjectURL(o.url); cb(); }, builtin: tracks.length };
+  return { init, play, step, away, get fade() { return fade; }, set fade(v) { fade = v; applyVol(); }, pause, bell, fx, vol, applyVol, list, own, get idx() { return idx; }, set idx(v) { idx = v; }, get playing() { return playing; }, get cur() { return list()[idx]; }, get ambience() { return ambience; }, set ambience(v) { if (v) init(); ambience = v; applyVol(); }, set draft(v) { draft = v; applyVol(); }, get repeat() { return repeat; }, set repeat(v) { repeat = v; if (el) el.loop = v; if (file && cur?.url) file.loop = v; }, set bg(v) { setBg(v); }, get bg() { return bg; }, get bgReady() { return !!(song && song.tr === cur && file && !file.paused); }, setInfo(t, art) { info = t; if (art) artUrl = art; meta(); }, onchange: h => cb = h, removeOwn(i) { const o = own[i - tracks.length]; if (!o) return; if (idx === i) { pause(); idx = 0; } else if (idx > i) idx--; own.splice(i - tracks.length, 1); URL.revokeObjectURL(o.url); cb(); }, builtin: tracks.length };
 })();
