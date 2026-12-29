@@ -103,7 +103,8 @@ const Story = (() => {
     if (any.length) return rand(any);
     return seen.find(i => /^any|^winter|^spring|^summer|^autumn/.test(i) && (i.startsWith('any') || i.startsWith(k))) || 'any0';
   };
-  /* 公告：左上角的便條。要發新公告就改 id（換了大家才會再看到一次）、日期和內容，每項最好 14 個字以內 */
-  const NEWS = { id: '20261230', date: '12 月 30 日更新', items: ['新增 10 首咖啡館、讀書音樂', '「調配」可以保存自己的聲音', '休息完，按「開始」再繼續', '角色會打瞌睡、伸懶腰了'] };
+  /* 公告：左上角的便條。first 是使用者指定的固定第一段，不要動；items 是第 2～4 段，跟著更新換（最多三項，每項最好 14 個字以內）。
+     發新公告要一起改 id（換了大家才會再看到一次）和日期 */
+  const NEWS = { id: '20261230b', date: '12 月 30 日更新', first: '記得登入帳號存檔！', items: ['新增 10 首咖啡館、讀書音樂', '「調配」可以保存自己的聲音', '休息完，按「開始」再繼續'] };
   return { GIFTS, paint, letter, nextLetter, NEWS };
 })();

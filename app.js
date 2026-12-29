@@ -616,7 +616,7 @@
   Scene.start(); say(hi(), 8);
   /* 公告：每次打開都在左上角貼一張便條，按「收起」後同一則就不再出現（使用者選的樣式）。第一次來的人不貼，專注中也先不貼；「紀錄」裡可以重看 */
   const news = $('news'), newsAt = () => { if (news.hidden) return; const box = document.querySelector('#corner')?.getBoundingClientRect(), bar = $('themeBar'), low = !bar.hidden ? bar.getBoundingClientRect().bottom : 0; news.style.top = Math.max(16, box && box.left < 340 || innerWidth < 641 ? box ? $('menuBtn').offsetParent ? $('menuBtn').getBoundingClientRect().bottom + scrollY + 14 : box.bottom + scrollY + 14 : 16 : 16, low ? low + scrollY + 14 : 0) + 'px'; };
-  const showNews = () => { const N = Story.NEWS; $('newsL').replaceChildren(...N.items.map(t => { const li = document.createElement('li'), s = document.createElement('span'); s.textContent = t; li.append(s); return li; })); $('newsD').textContent = N.date; news.hidden = false; newsAt(); };
+  const showNews = () => { const N = Story.NEWS; $('newsL').replaceChildren(...[N.first, ...N.items].map(t => { const li = document.createElement('li'), s = document.createElement('span'); s.textContent = t; li.append(s); return li; })); $('newsD').textContent = N.date; news.hidden = false; newsAt(); };
   $('newsOff').onclick = () => { news.hidden = true; save('news', Story.NEWS.id); }; $('newsBtn').onclick = () => { $('rec').close(); showNews(); $('newsOff').focus(); }; addEventListener('resize', newsAt);
   if (rookie) save('news', Story.NEWS.id); else if (load('news', '') !== Story.NEWS.id && !focusing()) showNews();
   /* 環境音自動播放：第一次來的人預設開，之後照上次按的。瀏覽器規定要先碰過網頁才能出聲，所以不行的話等第一次點擊 */
