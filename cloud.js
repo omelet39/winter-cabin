@@ -1,7 +1,7 @@
 // 雲端同步：Google 登入（Firebase Auth）＋每人一份資料（Firestore 的 cabins/{uid}）。
 // 沒填 CONFIG 就整個關閉，畫面上也不會出現登入按鈕。這組設定本來就是公開的，保護資料的是 firestore.rules。
 const Cloud = (() => {
-  const CONFIG = null;
+  const CONFIG = { apiKey: 'AIzaSyBzdxqTIJWnOvJonJEfbIhEtcKgzwq2NBE', authDomain: 'winter-cabin-36e97.firebaseapp.com', projectId: 'winter-cabin-36e97', appId: '1:41221768567:web:491ff1871b60c26af54d72' };
 
   /* ---------- 合併 ----------
      base 是上次同步完的樣子。兩邊各自跟 base 比，就知道是誰改了什麼：
