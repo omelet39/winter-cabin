@@ -37,8 +37,8 @@ const Cloud = (() => {
   }
 
   /* ---------- 連線 ---------- */
-  let F, auth, db, loading, user = null, hook = () => { };
   const here = document.currentScript?.src;
+  let F, auth, db, loading, user = null, hook = () => { };
   const ready = () => loading ||= new Promise((ok, no) => {
     const s = document.createElement('script'); s.src = new URL('vendor/firebase.min.js?v=1', here || location.href); s.onload = ok; s.onerror = () => { loading = null; s.remove(); no(new Error('offline')); }; document.head.append(s);
   }).then(() => {
@@ -47,8 +47,20 @@ const Cloud = (() => {
     if (emulator) { F.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); F.connectFirestoreEmulator(db, '127.0.0.1', 8080); }
     return new Promise(ok => F.onAuthStateChanged(auth, u => { user = u; hook(u); ok(); }));
   });
+  /* 手機：整頁跳到 Google，登入完跳回來。iPhone 會擋掉登入視窗那個中繼網域的暫存資料，所以不能用視窗。
+     網址要先加進 Google Cloud 的 OAuth 用戶端「已授權的重新導向 URI」。 */
+  const CLIENT = '41221768567-gpa86ehpdg0e1524568m4j20k1htnfba.apps.googleusercontent.com', phone = matchMedia('(pointer: coarse)').matches;
+  const jump = why => { // why：login 或 wipe（刪除前確認身分，uid 要對得上才刪）
+    const state = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join(''); localStorage.setItem('cabin.auth', JSON.stringify({ state, why, uid: user?.uid, at: Date.now() }));
+    location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: CLIENT, redirect_uri: new URL('.', here).href, response_type: 'token', scope: 'openid email profile', state, prompt: 'select_account', hl: 'zh-TW' })); return new Promise(() => { });
+  };
+  const back = (() => { // 從 Google 回來：先把網址上的憑證清掉，state 對得上才收
+    const h = new URLSearchParams(location.hash.slice(1)); if (!CONFIG || !h.get('state') || !h.get('access_token') && !h.get('error')) return null; history.replaceState(null, '', location.pathname + location.search);
+    let w = null; try { w = JSON.parse(localStorage.getItem('cabin.auth')); localStorage.removeItem('cabin.auth'); } catch { } if (!w || w.state !== h.get('state') || Date.now() - w.at > 6e5) return { error: 'state' }; return h.get('error') ? { error: h.get('error') } : { token: h.get('access_token'), why: w.why, uid: w.uid };
+  })();
+  const land = async () => { await ready(); const r = await F.signInWithCredential(auth, F.GoogleAuthProvider.credential(null, back.token)); back.token = ''; return back.why === 'wipe' && r.user.uid === back.uid; };
   const google = () => { const p = new F.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); return p; };
-  const login = () => F.signInWithPopup(auth, google()); // 要直接接在點擊後面，不然會被當成彈出視窗擋掉
+  const login = () => phone ? jump('login') : F.signInWithPopup(auth, google()); // 要直接接在點擊後面，不然會被當成彈出視窗擋掉
   const ref = () => F.doc(db, 'cabins', user.uid);
   // 讀雲端、合併、有變才寫回去。整段是一個交易，兩台同時存也不會互相蓋掉
   // 每次寫入都留一個記號 _s[這台]，並先用 keep 記在本機。寫成功卻沒收到回應時（斷線、網頁被關），下次看到記號就知道那筆算過了，不會重複加
@@ -61,7 +73,7 @@ const Cloud = (() => {
     if (!s.exists() || !eq(out, r)) { const x = { id, was: local0, out }; sent = [...sent, x]; keep(x); tx.set(ref(), { v: 1, data: text, at: F.serverTimestamp() }); } return out;
   })]);
   const wipe = async () => { await F.deleteDoc(ref()); await F.deleteUser(user); }; // 刪掉雲端資料和登入紀錄；太久沒登入會丟出 auth/requires-recent-login
-  const again = () => F.reauthenticateWithPopup(user, google());
-  return { on: !!CONFIG, merge, eq, ready, login, logout: () => F.signOut(auth), sync, wipe, again, get user() { return user; }, onuser: f => hook = f, get sdk() { return [F, auth]; } };
+  const again = () => phone ? jump('wipe') : F.reauthenticateWithPopup(user, google());
+  return { on: !!CONFIG, merge, eq, ready, login, logout: () => F.signOut(auth), sync, wipe, again, back, land, get user() { return user; }, onuser: f => hook = f, get sdk() { return [F, auth]; } };
 })();
 if (typeof module !== 'undefined') module.exports = Cloud;

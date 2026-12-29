@@ -72,6 +72,7 @@
 
 **帳號與同步**（Firebase 專案 `winter-cabin-36e97`，免費方案；`cloud.js` 的 `CONFIG` 清空就會關閉登入）
 - 上方「登入」：Google 登入後，紀錄、便條、貓咪、禮物、信件、歌單捷徑、環境音組合、外觀和番茄鐘設定會同步。音量、曲目、時間、天氣、自己的音檔不同步。
+- 電腦用登入視窗；手機整頁跳到 Google 再跳回來（iPhone 用視窗會出現 missing initial state）。跳回的網址 `https://omelet39.github.io/winter-cabin/` 要留在 Google Cloud 的 OAuth 用戶端「已授權的重新導向 URI」裡。
 - 登出前一定先確認都上傳了，才清空這台；沒上傳完就不准登出。雲端資料可以自己刪除，刪除後別台不會自動傳回去。
 - 登入視窗裡的隱私說明要和實際上傳的內容一致。
 

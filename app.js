@@ -459,13 +459,18 @@
     const swapAsk = () => { paint('先停在這裡，等你決定。'); ask('這台裝置上是另一個帳號的資料。要換成現在這個帳號的話，這台的資料會清空。', clearHere); if (!$('acct').open && !asked) $('acct').showModal(); asked = true; }; // 只主動跳出來問一次
     const prep = async () => { const b = $('acctGo'); b.disabled = true; try { await Cloud.ready(); b.disabled = false; } catch { err('登入需要的檔案載不到，檢查網路後再開一次。'); } };
     $('loginBtn').hidden = false; $('loginBtn').onclick = () => { menu(false); err(); ask(''); paint(); $('acct').showModal(); prep(); };
-    $('acctGo').onclick = () => { err(); $('acctGo').disabled = true; Cloud.login().catch(e => { if (!/popup-closed|cancelled-popup/.test(e.code)) err({ 'auth/popup-blocked': '登入視窗被瀏覽器擋住了。允許彈出視窗，再按一次。', 'auth/network-request-failed': '連不上 Google，檢查網路後再試。', 'auth/unauthorized-domain': '這個網址還沒加進登入的允許清單，請網站管理者設定。' }[e.code] || '登入沒有成功，再試一次。'); }).finally(() => $('acctGo').disabled = false); };
+    $('acctGo').onclick = () => { err(); if (/\bLine\/|FBAN|FBAV|Instagram|MicroMessenger/.test(navigator.userAgent)) return err('這裡是 App 裡的網頁，Google 不讓人登入。請改用 Safari 或 Chrome 打開小木屋。'); $('acctGo').disabled = true; Cloud.login().catch(e => { if (!/popup-closed|cancelled-popup/.test(e.code)) err({ 'auth/popup-blocked': '登入視窗被瀏覽器擋住了。允許彈出視窗，再按一次。', 'auth/network-request-failed': '連不上 Google，檢查網路後再試。', 'auth/unauthorized-domain': '這個網址還沒加進登入的允許清單，請網站管理者設定。' }[e.code] || '登入沒有成功，再試一次。'); }).finally(() => $('acctGo').disabled = false); };
     $('acctSync').onclick = () => { err(); sync(); };
     $('acctBye').onclick = async () => { err(); if (base && base.uid !== Cloud.user.uid) { ask(''); await Cloud.logout(); return; } while (busy) await new Promise(r => setTimeout(r, 100)); if (!await sync() || held) return err('還有資料沒傳到雲端，連上網路後再登出，才不會弄丟。'); applying = true; await Cloud.logout(); clearHere(); }; // 確定都上傳了才清空
     $('acctDel').onclick = () => { err(); ask('雲端的資料和登入紀錄會永久刪除，救不回來。這台裝置上的資料會留著。', async () => { await erase(); }); };
     async function erase() { stop = 'del'; clearTimeout(timer); while (busy) await new Promise(r => setTimeout(r, 100)); try { await Cloud.wipe(); base = null; localStorage.removeItem('cabin.base'); say('雲端資料刪掉了，這台的還在。', 6); stop = ''; } catch (e) { if (e.code === 'auth/requires-recent-login') ask('資料刪掉了。要連登入紀錄一起刪，Google 需要再確認一次是你。', () => Cloud.again().then(erase, () => err('沒有確認成功，再按一次「刪除雲端資料」。'))); else { stop = ''; err('沒有刪成功，檢查網路後再按一次。'); } } paint(stop && '雲端資料刪掉了，還剩登入紀錄。'); }
+    const wiping = Cloud.back?.why === 'wipe'; if (wiping) stop = 'del'; // 回來接著刪除，先別同步
     Cloud.onuser(u => { if (u) save('acct', 1); else localStorage.removeItem('cabin.acct'); paint(u ? '同步中…' : ''); if (u && !stop) sync(); });
-    if (base || load('acct', 0)) setTimeout(() => Cloud.ready().then(() => { if (!Cloud.user) say('登入過期了，按上面的「登入」再登入一次。', 7); }, () => { }), 1500); // 登入過的才載入
+    if (Cloud.back) { // 剛從 Google 跳回來
+      const open = t => { paint(); if (!$('acct').open) $('acct').showModal(); prep(); err(t); };
+      if (Cloud.back.error) open(Cloud.back.error === 'access_denied' ? '登入取消了，想登入再按一次就好。' : '登入沒有完成，再按一次「用 Google 帳號登入」。');
+      else Cloud.land().then(same => { if (!wiping) return; if (same) { paint(); $('acct').showModal(); return erase(); } stop = ''; open('剛剛選的不是同一個帳號，所以沒有刪。'); }, () => { stop = ''; open('登入沒有成功，檢查網路後再試一次。'); });
+    } else if (base || load('acct', 0)) setTimeout(() => Cloud.ready().then(() => { if (!Cloud.user) say('登入過期了，按上面的「登入」再登入一次。', 7); }, () => { }), 1500); // 登入過的才載入
     addEventListener('online', () => soon(1000)); document.addEventListener('visibilitychange', () => { if (document.hidden ? held : Date.now() - last > 60000) sync(); }); setInterval(() => { if (!document.hidden && Date.now() - last > 290000) sync(); }, 300000);
     addEventListener('storage', e => { // 別的分頁同步過了；內容由上面的 pull 接，這裡只換 base
       if (e.key !== 'cabin.base') return; if (!e.newValue) { if (base) window.location.reload(); return; } const n = stored(); if (!n) return;
