@@ -12,7 +12,7 @@ const Scene = (() => {
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const S = {
     t: 0, fire: 1, lamp: true, tree: true, weather: 0, music: false, logs: 0, papers: 2,
-    p: { x: 380, y: 261, dir: 1, pose: 'warm', path: [], cb: null, f: 0, cozy: false, swap: 0, sip: 0, thirst: 40 },
+    p: { x: 380, y: 261, dir: 1, pose: 'warm', path: [], cb: null, f: 0, cozy: false, nap: false, swap: 0, sip: 0, thirst: 40 },
     cat: { awake: 0 }, glow: 1, day: 0, dayTo: 0, door: 0, doorTo: 0, total: 0, days: {}, ev: null, parcel: 0, party: 0,
     tw: 0, twTo: 0, twK: 'dusk', dim: 0, dimTo: 0, bond: 0, carry: null, mail: 0 // 晨昏、睡前變暗、貓的親近程度、貓叼著的東西、門口的信
   };
@@ -392,6 +392,7 @@ const Scene = (() => {
   }
   function torso(c, y, h = 12) { R(c, -7, y - h, 14, h, C.sw); R(c, 3, y - h, 4, h, C.swD); for (let i = -6; i < 6; i += 4) { R(c, i, y - h + 5, 2, 1, C.cream); R(c, i + 1, y - h + 6, 2, 1, C.hat); } R(c, -7, y - 2, 14, 2, C.swD); }
   const scarf = (c, y) => { if (!TH.scarf) { R(c, -5, y, 10, 2, C.swD); return; } R(c, -7, y - 1, 14, 4, C.hat); R(c, 2, y - 1, 5, 4, C.hatD); R(c, -5, y + 3, 4, 6, C.hat); R(c, -5, y + 8, 4, 1, C.cream); };
+  const zed = (X, Y, z, a) => { g.globalAlpha = a; R(g, X, Y, z, 1, '#fff'); line(g, X + z - 1, Y + 1, X, Y + z - 1, '#fff'); R(g, X, Y + z, z, 1, '#fff'); g.globalAlpha = 1; }; // 睡著的 Z
   function drawPerson() {
     const p = S.p, t = S.t, blink = (t % 4.1) < .15, br = still ? 0 : (Math.sin(t * 2) > 0 ? 0 : 1);
     if (p.pose === 'walk' || p.pose === 'stand' || p.pose === 'reach' || p.pose === 'drink') {
@@ -405,6 +406,9 @@ const Scene = (() => {
       if (p.pose === 'drink') steam(p.x + 14 * p.dir, p.y - 34);
     } else if (p.pose === 'work') {
       figure(130, 202, 1, c => { torso(c, -12, 14); const k = still ? 0 : Math.floor(t * 7) % 2; R(c, -10, -25, 4, 9, C.sw); R(c, 6, -25, 4, 9, C.swD); R(c, -9 + k, -28, 3, 3, C.skin); R(c, 6 - k, -28, 3, 3, C.skin); head(c, -26 + br, true, false); if (TH.scarf) R(c, -7, -26 + br, 14, 3, C.hat); if (girl) R(c, -6, -23 + br, 12, 7, C.hair); });
+    } else if (p.pose === 'read' && p.nap) { // 坐著打瞌睡，頭低低的，手放在被子上
+      figure(227, 243, 1, c => { R(c, -4, -18, 24, 5, C.pant); R(c, 16, -13, 7, 3, C.boot); torso(c, -14, 13); c.save(); c.translate(1, br); head(c, -26, false, true, 1); c.restore(); scarf(c, -27 + br); R(c, 0, -22, 8, 4, C.swD); R(c, 7, -21, 3, 3, C.skin); });
+      for (let i = 0; i < 3; i++) { const q = (t * .3 + i / 3) % 1; zed(246 + q * 12, 184 - q * 22, 3 + Math.floor(q * 3), 1 - q); }
     } else if (p.pose === 'read') {
       figure(227, 243, 1, c => { R(c, -4, -18, 24, 5, C.pant); R(c, 16, -15, 4, 3, C.pantD); R(c, 16, -13, 7, 3, C.boot); torso(c, -14, 13); head(c, -26 + br, false, blink, 1); scarf(c, -27 + br); if (p.sip > 0) { R(c, 0, -24, 9, 4, C.swD); R(c, 7, -27 + br, 6, 6, C.cream); R(c, 13, -25 + br, 1, 2, C.cream); R(c, 7, -24 + br, 2, 3, C.skin); R(c, 2, -19, 12, 2, C.book); R(c, 3, -20, 10, 1, C.cream); return; } R(c, 0, -23, 8, 4, C.swD); R(c, 7, -29, 3, 11, C.book); R(c, 10, -28, 6, 9, C.cream); R(c, 10, -28, 6, 1, '#fff'); R(c, 16, -29, 1, 11, C.book); if (t % 9 < .5) R(c, 8, -30, 6, 9, '#fff'); R(c, 7, -22, 3, 3, C.skin); });
       if (p.sip > 0) steam(242, 199);
@@ -419,7 +423,7 @@ const Scene = (() => {
       }
       figure(p.x, p.y, 1, c => { R(c, -11, -7, 22, 6, C.pant); R(c, -11, -3, 22, 2, C.pantD); R(c, -12, -5, 5, 4, C.boot); R(c, 8, -5, 5, 4, C.boot); torso(c, -4, 14); R(c, -11, -17 + br, 5, 7, C.sw); R(c, 7, -17 + br, 5, 7, C.swD); R(c, -12, -20 + br, 4, 4, C.skin); R(c, 9, -20 + br, 4, 4, C.skin); head(c, -17 + br, true, false); if (TH.scarf) R(c, -7, -17 + br, 14, 4, C.hat); if (girl) R(c, -6, -13 + br, 12, 7, C.hair); else if (TH.scarf) R(c, 2, -13 + br, 4, 5, C.hat); });
     } else if (p.pose === 'sleep') {
-      for (let i = 0; i < 3; i++) { const q = (t * .3 + i / 3) % 1, X = 557 + q * 14, Y = 142 - q * 24, z = 3 + Math.floor(q * 3); g.globalAlpha = 1 - q; R(g, X, Y, z, 1, '#fff'); line(g, X + z - 1, Y + 1, X, Y + z - 1, '#fff'); R(g, X, Y + z, z, 1, '#fff'); g.globalAlpha = 1; }
+      for (let i = 0; i < 3; i++) { const q = (t * .3 + i / 3) % 1, X = 557 + q * 14, Y = 142 - q * 24; zed(X, Y, 3 + Math.floor(q * 3), 1 - q); }
     }
   }
   /* 床：直放，床頭靠牆、床尾朝前。被子先烤成圖：平鋪一張，蓋著人的兩張（呼吸起伏） */
@@ -642,8 +646,8 @@ const Scene = (() => {
   function step(dt) {
     const p = S.p; S.t += dt; S.fire = Math.max(.3, S.fire - dt / 900); catStep(dt); if (S.ev && (S.ev.t += dt) > 10) S.ev = null; if (S.door !== S.doorTo) S.door = still ? S.doorTo : S.door < S.doorTo ? Math.min(1, S.door + dt * 1.3) : Math.max(0, S.door - dt * 1.6); if (S.day !== S.dayTo) S.day = S.day < S.dayTo ? Math.min(S.dayTo, S.day + dt * .7) : Math.max(S.dayTo, S.day - dt * .7);
     for (const [k, v] of [['tw', 1.2], ['dim', .35]]) { const to = S[k + 'To']; if (S[k] !== to) S[k] = S[k] < to ? Math.min(to, S[k] + dt * v) : Math.max(to, S[k] - dt * v); }
-    if (p.pose === 'read' && (p.swap -= dt) <= 0) { p.cozy = Math.random() < .5; p.swap = 45 + Math.random() * 75; }
-    if (p.pose === 'warm') p.sip = Math.max(0, p.sip - dt); else if (p.pose !== 'read') p.sip = 0; else if (p.sip > 0) p.sip -= dt; else if ((p.thirst -= dt) <= 0) { p.sip = 4; p.thirst = 60 + Math.random() * 90; } // 伸手拿小桌上的可可喝一口
+    if (p.pose !== 'read') p.nap = false; if (p.pose === 'read' && !p.nap && (p.swap -= dt) <= 0) { p.cozy = Math.random() < .5; p.swap = 45 + Math.random() * 75; }
+    if (p.pose === 'warm') p.sip = Math.max(0, p.sip - dt); else if (p.pose !== 'read') p.sip = 0; else if (p.sip > 0) p.sip -= dt; else if (!p.nap && (p.thirst -= dt) <= 0) { p.sip = 4; p.thirst = 60 + Math.random() * 90; } // 伸手拿小桌上的可可喝一口
     // 讀書時偶爾蓋上或拿開被子
     if (p.pose !== 'walk') return; let left = dt * 88; p.f += dt * 8;
     while (left > 0 && p.path.length) { const [x, y] = p.path[0], dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy); if (Math.abs(dx) > 1) p.dir = Math.sign(dx); if (d <= left) { p.x = x; p.y = y; p.path.shift(); left -= d; } else { p.x += dx / d * left; p.y += dy / d * left; left = 0; } }

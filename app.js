@@ -13,13 +13,16 @@
   const say = (t, sec = 4.5) => { $('bubble').textContent = t; $('bubble').hidden = false; bubT = sec; };
   const seat = {
     work: () => Scene.go(44, 205, () => S.p.pose = 'work'),
-    read: () => Scene.go(312, 238, () => { S.p.pose = 'read'; S.p.swap = 0; Sound.fx('page'); }),
+    read: () => Scene.go(312, 238, () => { S.p.pose = 'read'; S.p.nap = false; S.p.swap = 0; Sound.fx('page'); }),
+    nap: () => Scene.go(312, 238, () => { S.p.pose = 'read'; S.p.nap = S.p.cozy = true; }), // 蓋著被子在扶手椅上打瞌睡
     rest: () => Scene.go(380, 261, () => S.p.pose = 'warm')
   };
-  let roam = [], restless = 25; // 散步還沒走完的站、坐著多久後想起來走走
+  const STAY = () => 270 + Math.random() * 60; // 待機時一件事做 5 分鐘左右
+  let restless = STAY(), did = []; // restless：還要在這裡待多久；did：最近做過的，先不重複
   const tell = []; let night = null; // 睡前模式進行中才有值
   let home = 'rest';
-  const settle = h => { wake(); home = h; idle = 0; seat[h](); };
+  const settle = h => { wake(); home = h; idle = 0; restless = STAY(); seat[h](); };
+  const linger = () => { idle = 40; if (!focusing()) change(); }; // 被叫到地板上：站一下，再去做下一件事
   const visit = (x, y, pose, fn, stay = 5) => Scene.go(x, y, () => { S.p.pose = pose; idle = stay; fn(); });
   const POEMS = ['柴門聞犬吠，風雪夜歸人。\n劉長卿《逢雪宿芙蓉山主人》', '晚來天欲雪，能飲一杯無？\n白居易《問劉十九》', '夜深知雪重，時聞折竹聲。\n白居易《夜雪》', '寒夜客來茶當酒，竹爐湯沸火初紅。\n杜耒《寒夜》', '溪柴火軟蠻氈暖，我與狸奴不出門。\n陸游《十一月四日風雨大作》', '忽如一夜春風來，千樹萬樹梨花開。\n岑參《白雪歌送武判官歸京》', '孤舟蓑笠翁，獨釣寒江雪。\n柳宗元《江雪》', '梅須遜雪三分白，雪卻輸梅一段香。\n盧梅坡《雪梅》'];
   let cabin = load('name', '') || '小木屋'; if (cabin === '冬夜小木屋') cabin = '小木屋'; // 舊的預設名稱
@@ -51,7 +54,7 @@
     ['jars', '玻璃罐：星星和小禮物', 506, 72, 64, 24, () => openGift()],
     ['mail', '信：打開看看', -82, 168, 26, 20, () => visit(-50, 206, 'reach', () => { S.p.dir = -1; Sound.fx('page'); openMail(); }, 3)],
     ['chair', '扶手椅：讀書', 254, 186, 54, 70, () => { setAct('read'); say(T.run ? '翻到剛剛那一頁。' : '書翻開了，按「開始」就專心。'); }],
-    ['pot', '茶壺：倒熱可可', 324, 218, 30, 38, () => { const sip = () => { Sound.fx('pour'); say(pick(Scene.theme().tea?.[1] || ['熱可可，加兩顆棉花糖。', '好燙，慢慢喝。', '手也暖起來了。'])); }; if (['read', 'warm'].includes(S.p.pose)) { S.p.sip = 7; restless = Math.max(restless, 15); sip(); } else visit(376, 250, 'drink', () => { S.p.dir = -1; sip(); }, 7); }],
+    ['pot', '茶壺：倒熱可可', 324, 218, 30, 38, () => { const sip = () => { Sound.fx('pour'); say(pick(Scene.theme().tea?.[1] || ['熱可可，加兩顆棉花糖。', '好燙，慢慢喝。', '手也暖起來了。'])); }; if (['read', 'warm'].includes(S.p.pose)) { S.p.sip = 7; S.p.nap = false; restless = Math.max(restless, 15); sip(); } else visit(376, 250, 'drink', () => { S.p.dir = -1; sip(); }, 7); }],
     ['rug', '地毯：烤火', 360, 226, 40, 38, () => { setAct('rest'); say(pick(Scene.theme().rest || ['把手伸近一點，好暖。'])); }],
     ['cattree', '貓跳台：叫貓來玩', 138, 132, 52, 84, () => { const top = Math.random() < .5; Scene.catGo(top ? 'top' : [128, 216], Scene.catPose(top ? 'sit' : 'play', 12, top ? -1 : 1)); visit(100, 218, 'stand', () => { S.p.dir = 1; say(top ? `${kitty.name || '喵喵'}，跳上去！` : '看，紅色的球球！', 4); }, 8); }],
     ['nest', '貓窩：叫貓回窩', 446, 209, 54, 27, () => { const at = S.cat.at === 'nest'; if (!at) Scene.catGo('nest', Scene.catPose('sleep', 60, -1)); visit(436, 226, 'stand', () => { S.p.dir = 1; say(at ? '噓…睡得正香。' : pick([`${kitty.name || '喵喵'}，回窩睡覺囉！`, '被子拍鬆了，快來躺。']), 4); }, 8); }],
@@ -73,16 +76,17 @@
   for (const [id, name, x, y, w, h, fn] of items) { const b = document.createElement('button'), s = document.createElement('span'); b.id = 'spot-' + id; s.textContent = name; b.append(s); b.style.cssText = `left:${(x + Scene.PAD) / Scene.CW * 100}%;top:${(y + Scene.TOP) / Scene.H * 100}%;width:${w / Scene.CW * 100}%;height:${h / Scene.H * 100}%`; if (id === 'tree') s.style.bottom = '80%'; b.onclick = e => { e.stopPropagation(); if (!drag.moved) { pan = 0; b.classList.add('hit'); $('spots').classList.add('still'); wake(); fn(); } }; b.onpointerleave = b.onblur = () => b.classList.remove('hit'); $('spots').append(b); }
   $('stage').addEventListener('pointermove', () => $('spots').classList.remove('still')); // 點完東西後滑鼠沒動，就別讓別的物品名稱冒出來蓋住對話框
 
-  /* ===== 散步：沒在專注時，坐一陣子就起來走走，再回座位 ===== */
-  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  /* ===== 待機：沒在專注時，一件事做 5 分鐘左右再換下一件。每次起身都有目的，不在地板上亂逛 ===== */
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), focusing = () => T.run && T.mode === 'focus';
+  const NEXT = { work: ['看看電腦。', '回個訊息好了。', '找部影片來看。'], read: ['看一下書。', '接著上次那一頁。'], nap: ['有點睏，瞇一下…'], rest: ['去地毯上坐坐。'] };
+  const change = () => { did = [...did, home].slice(-2); home = pick(Object.keys(NEXT).filter(k => !did.includes(k))); restless = STAY(); };
+  const goHome = () => { if (home === 'nap' && focusing()) home = act; seat[home](); if (!focusing() && bubT <= 0 && Math.random() < .5) say(pick(NEXT[home]), 3.5); };
   function wander() {
-    restless = (22 + Math.random() * 35) * (pip ? 3 : 1); if (calm.matches || cam !== null && Math.abs(pan) > 8 && stage.clientWidth / sc < 480) return; // 手機上正拖著看別的地方，就別把鏡頭帶走
+    if (calm.matches || cam !== null && Math.abs(pan) > 8 && stage.clientWidth / sc < 480) { restless = 20; return; } // 手機上正拖著看別的地方，就別把鏡頭帶走
+    const chair = S.p.pose === 'read'; change(); if (chair && ['read', 'nap'].includes(home) || Math.random() < .4) return goHome(); // 看書看到睡著，不用站起來
     const look = (x, y, dir, pose, sec, lines) => () => Scene.go(x, y, () => { S.p.pose = pose; if (dir) S.p.dir = dir; idle = sec; if (lines && bubT <= 0 && Math.random() < .5) say(pick(lines), 3.5); });
-    const stops = [look(112, 224, 1, 'stand', 4, ['看看外面。', '發呆一下，眼睛休息休息。']), look(284, 204, 0, 'reach', 3, ['下一本要看什麼呢…']), look(-38, 212, -1, 'stand', 3, ['外面好安靜。']), look(408, 214, -1, 'stand', 4, ['靠近一點，好暖。']), look(616, 262, 1, 'stand', 3, ['伸個懶腰。']), look(462, 204, 0, 'stand', 3)];
-    const free = () => () => Scene.go(...Scene.spot(S.p.x, S.p.y), () => idle = .6 + Math.random() * 2.2);
-    roam = Array.from({ length: 2 + Math.floor(Math.random() * 3) }, () => Math.random() < .4 ? pick(stops) : free());
-    const c = S.cat; if (c.at === 'floor' && !c.jump && c.pose !== 'sleep' && Math.random() < .45 + S.bond * .1) roam.splice(1, 0, () => { const [x, y] = Scene.spot(S.p.x, S.p.y, 'me', 90, 260), dx = x > S.p.x ? -30 : 30; Scene.go(x, y, () => idle = 3); setTimeout(() => c.at === 'floor' && !c.jump && !S.carry && Scene.catGo(Scene.free(x + dx, y + 3, 'cat'), Scene.catPose('sit', 5, dx < 0 ? 1 : -1)), 500); }); // 貓跟在後面
-    roam.shift()();
+    pick([look(112, 224, 1, 'stand', 7, ['看看外面。', '發呆一下，眼睛休息休息。']), look(284, 204, 0, 'reach', 5, ['下一本要看什麼呢…']), look(376, 250, -1, 'drink', 7, ['先喝一口。']), look(462, 204, 0, 'stand', 5, ['看看板子上寫了什麼。'])])(); // 順路做一件事
+    const c = S.cat, x = S.p.path.at(-1)?.[0]; if (x !== undefined && c.at === 'floor' && !c.jump && c.pose !== 'sleep' && !S.carry && Math.random() < .45 + S.bond * .1) { const [, y] = S.p.path.at(-1), dx = x > S.p.x ? -30 : 30; setTimeout(() => c.at === 'floor' && !c.jump && !S.carry && Scene.catGo(Scene.free(x + dx, y + 3, 'cat'), Scene.catPose('sit', 5, dx < 0 ? 1 : -1)), 500); } // 貓跟在後面
   }
 
   /* ===== 鏡頭 ===== */
@@ -98,17 +102,17 @@
   w.addEventListener('keyup', e => { delete keys[e.key]; }); w.addEventListener('blur', () => { for (const k in keys) delete keys[k]; });
   w.addEventListener('pointerdown', e => { if (!$('corner').contains(e.target)) menu(false); }); w.addEventListener('keydown', e => { if (e.key === 'Escape' && $('corner').classList.contains('open')) { menu(false); $('menuBtn').focus(); } });
   };
-  world.addEventListener('click', e => { if (drag.moved) return; const r = world.getBoundingClientRect(), x = (e.clientX - r.left) / sc - Scene.PAD, y = (e.clientY - r.top) / sc - Scene.TOP; if (y > 168) { pan = 0; wake(); Scene.go(...Scene.free(x, y), () => idle = 40); } });
+  world.addEventListener('click', e => { if (drag.moved) return; const r = world.getBoundingClientRect(), x = (e.clientX - r.left) / sc - Scene.PAD, y = (e.clientY - r.top) / sc - Scene.TOP; if (y > 168) { pan = 0; wake(); Scene.go(...Scene.free(x, y), linger); } });
   const keys = {};
   const typing = e => /INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName) || e.target.isContentEditable || $('set').open || $('yt').open || e.target.ownerDocument.querySelector('dialog[open]');
   const catSpot = $('spot-cat').style;
   Scene.onFrame(dt => {
     catSpot.left = (S.cat.x - 17 + Scene.PAD) / Scene.CW * 100 + '%'; catSpot.top = (S.cat.y - 26 + Scene.TOP) / Scene.H * 100 + '%'; // 熱區跟著貓走
     const kx = (keys.ArrowRight || 0) - (keys.ArrowLeft || 0), ky = (keys.ArrowDown || 0) - (keys.ArrowUp || 0);
-    if (kx || ky) { pan = 0; wake(); const p = S.p, up = ['work', 'read', 'sleep'].includes(p.pose), F = Scene.FLOOR, ok = (x, y) => x > F[0] && x < F[1] && y > F[2] && y < F[3] && !Scene.blocked(x, y), t = up ? Scene.free(p.x + kx * 30, 262) : [[p.x + kx * 10, p.y + ky * 7], [p.x + kx * 10, p.y], [p.x, p.y + ky * 7]].find(q => (q[0] !== p.x || q[1] !== p.y) && ok(...q)); if (t) Scene.go(...t, () => idle = 40); } // 撞到家具就貼著邊滑過去
+    if (kx || ky) { pan = 0; wake(); const p = S.p, up = ['work', 'read', 'sleep'].includes(p.pose), F = Scene.FLOOR, ok = (x, y) => x > F[0] && x < F[1] && y > F[2] && y < F[3] && !Scene.blocked(x, y), t = up ? Scene.free(p.x + kx * 30, 262) : [[p.x + kx * 10, p.y + ky * 7], [p.x + kx * 10, p.y], [p.x, p.y + ky * 7]].find(q => (q[0] !== p.x || q[1] !== p.y) && ok(...q)); if (t) Scene.go(...t, linger); } // 撞到家具就貼著邊滑過去
     if (S.glow > 1) S.glow = Math.max(1, S.glow - dt * .05);
-    if (['stand', 'reach', 'drink', 'pet'].includes(S.p.pose)) { idle -= dt; if (idle <= 0) roam.length ? roam.shift()() : seat[home](); }
-    else if (['warm', 'work', 'read'].includes(S.p.pose) && !night && !bringing && !(T.run && T.mode === 'focus')) { if ((restless -= dt) <= 0) wander(); } // 專注中就好好坐著
+    if (['stand', 'reach', 'drink', 'pet'].includes(S.p.pose)) { idle -= dt; if (idle <= 0) goHome(); }
+    else if (['warm', 'work', 'read'].includes(S.p.pose) && !night && !bringing && !focusing()) { if ((restless -= dt) <= 0) wander(); } // 專注中就好好坐著
     if (bubT > 0 && (bubT -= dt) <= 0) $('bubble').hidden = true;
     if (tell.length && bubT <= 0 && !night && !bringing) tell.shift()(); // 排隊等著說的話
     // 鏡頭用畫布座標（含左右延伸）。寬螢幕整個房間置中；窄螢幕跟著角色走
@@ -366,7 +370,7 @@
   let nightMin = load('nightMin', 30); if (![15, 30, 45, 60].includes(nightMin)) nightMin = 30;
   const drawNight = () => $('nightMin').replaceChildren(...[15, 30, 45, 60].map(n => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n + ' 分'; b.setAttribute('aria-pressed', n === nightMin); b.onclick = () => { nightMin = n; save('nightMin', n); drawNight(); }; return b; }));
   $('nightMix').checked = load('nightMix', true); $('nightMix').onchange = e => save('nightMix', e.target.checked); drawMix();
-  $('nightBtn').onclick = () => { if (night) { wake(); seat.rest(); return; } menu(false); drawNight(); $('night').showModal(); };
+  $('nightBtn').onclick = () => { if (night) { settle('rest'); return; } menu(false); drawNight(); $('night').showModal(); };
   $('nightGo').onclick = () => {
     $('night').close(); if (T.run) { T.left = Math.max(1, remain()); T.run = false; keep(); draw(); }
     const mix = nowMix(), amb = Sound.ambience, ms = nightMin * 60000; Sound.init();
@@ -379,7 +383,7 @@
   }
   const unfade = () => { if (night && !night.done) return; Sound.fade = 1; if (Tube.cur) Tube.volume(Sound.vol.music); };
   function wake() { // 點任何東西、走動或開始計時都會起床
-    roam = []; if (!night) return; const n = night; night = null; S.lamp = n.lamp; S.dimTo = 0; Object.assign(Sound.vol, n.mix); mixOn = -1; if (!n.done) { Sound.ambience = n.amb; unfade(); } drawMusic(); drawMix(); sky(); $('when').textContent = '時間：' + WHEN[when]; $('nightBtn').textContent = '睡前'; say(n.done ? '睡得好嗎？' : '起來走走。', 3);
+    if (!night) return; const n = night; night = null; S.lamp = n.lamp; S.dimTo = 0; Object.assign(Sound.vol, n.mix); mixOn = -1; if (!n.done) { Sound.ambience = n.amb; unfade(); } drawMusic(); drawMix(); sky(); $('when').textContent = '時間：' + WHEN[when]; $('nightBtn').textContent = '睡前'; say(n.done ? '睡得好嗎？' : '起來走走。', 3);
   }
   setInterval(nightTick, 1000);
 
