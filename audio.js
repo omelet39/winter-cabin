@@ -33,7 +33,7 @@ const Sound = (() => {
   const setWarm = k => { warm = k in warmG ? k : 'fire'; if (!ac) return; if (!warmG[warm]) { warmG[warm] = ac.createGain(); warmG[warm].gain.value = 0; warmG[warm].connect(bus.fire); make[warm](); } for (const q in warmG) warmG[q]?.gain.setTargetAtTime(q === warm ? 1 : 0, ac.currentTime, .4); };
   const real = async (k, sec, vol, layers, fallback) => {
     try {
-      const q = await fetch(`samples/${k}.mp3?v=2`); if (!q.ok) throw 0; const b = await ac.decodeAudioData(await q.arrayBuffer());
+      const q = await fetch(`samples/${k}.mp3?v=3`); if (!q.ok) throw 0; const b = await ac.decodeAudioData(await q.arrayBuffer());
       const out = ac.createGain(); out.gain.setValueAtTime(0, ac.currentTime); out.gain.linearRampToValueAtTime(vol, ac.currentTime + 1.5); out.connect(k in warmG ? warmG[k] : bus[k === 'night' ? 'cricket' : k]);
       layers.forEach(([rate, at, v], i) => {
         const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.loop = true; s.loopStart = .2; s.loopEnd = .2 + sec; s.playbackRate.value = rate; g.gain.value = v; s.connect(g); s.start(0, .2 + at);
