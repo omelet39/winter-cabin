@@ -333,9 +333,15 @@
 
   /* ===== 信件 ===== */
   const post = Object.assign({ box: [], d: '', fresh: 0 }, load('mail', {})); post.box = post.box.filter(x => x && Story.letter(x.i)); let mailAt = 0;
-  const mailSpot = () => { S.mail = post.fresh; $('spot-mail').hidden = !post.fresh; }; mailSpot();
+  const demo = new URLSearchParams(location.search).has('fireworks'); // 預覽時門口也放一封新年信，但不存進紀錄
+  const mailSpot = () => { S.mail = post.fresh || demo; $('spot-mail').hidden = !S.mail; }; mailSpot();
   const drawMail = () => { const n = post.box.length, x = post.box[mailAt], l = x && Story.letter(x.i); $('letText').textContent = l ? l.text : '還沒有信。\n每天完成第一顆番茄，就會有一封信塞進門縫。'; $('letFrom').textContent = l ? l.from : ''; $('mailN').textContent = l ? `${String(x.d).replace(/^\d+-(\d+)-(\d+)$/, '$1 月 $2 日')}，第 ${mailAt + 1}／${n} 封` : ''; $('mailPrev').disabled = mailAt <= 0; $('mailNext').disabled = mailAt >= n - 1; };
-  const openMail = () => { mailAt = Math.max(0, post.box.length - 1); if (post.fresh) { post.fresh = 0; save('mail', post); mailSpot(); } drawMail(); $('mail').showModal(); };
+  function newYear() { // 1/1 到 1/7 第一次打開（或開著過零點），門口會有一封新年信
+    const d = new Date(), id = 'eve' + d.getFullYear(); if (d.getMonth() || d.getDate() > 7 || post.box.some(x => x.i === id)) return;
+    post.box.push({ i: id, d: day() }); post.fresh = 1; save('mail', post); mailSpot(); if (!night) setTimeout(() => { if (post.fresh && !night) { Sound.fx('knock'); say('門口有一封新年信。', 7); } }, 9000);
+  }
+  const showMail = () => { $('mail').showModal(); $('mail').scrollTop = 0; }; // 小螢幕從信的開頭看起
+  const openMail = () => { if (demo && !backRec) { const l = Story.letter('eve' + S.party); $('letText').textContent = l.text; $('letFrom').textContent = l.from; $('mailN').textContent = '預覽'; $('mailPrev').disabled = $('mailNext').disabled = true; return showMail(); } mailAt = Math.max(0, post.box.length - 1); if (post.fresh) { post.fresh = 0; save('mail', post); mailSpot(); } drawMail(); showMail(); };
   $('mailPrev').onclick = () => { mailAt--; drawMail(); }; $('mailNext').onclick = () => { mailAt++; drawMail(); }; $('mailBtn').onclick = () => { fromRec(); openMail(); };
 
   /* ===== 睡前模式 ===== */
@@ -542,9 +548,8 @@
 
   /* ===== 主題：照今天的日期換；網址帶 ?theme= 時改成手動預覽 ===== */
   // 跨年：12/31 晚上六點起窗外有煙火，元旦整天多了年份。網址帶 ?fireworks 可以先看
-  const early = new URLSearchParams(location.search).has('fireworks');
-  const party = (d = new Date()) => early ? d.getFullYear() + (d.getMonth() > 5) : d.getMonth() === 0 && d.getDate() === 1 ? d.getFullYear() : d.getMonth() === 11 && d.getDate() === 31 && d.getHours() >= 18 ? 1 : 0;
-  const cheer = () => { const was = S.party; S.party = party(); if (S.party !== was && S.party && !night) say(hi(), 8); };
+  const party = (d = new Date()) => demo ? d.getFullYear() + (d.getMonth() > 5) : d.getMonth() === 0 && d.getDate() === 1 ? d.getFullYear() : d.getMonth() === 11 && d.getDate() === 31 && d.getHours() >= 18 ? 1 : 0;
+  const cheer = () => { const was = S.party; S.party = party(); if (S.party !== was && S.party && !night) say(hi(), 8); newYear(); };
   const WINTER_HI = '外面好冷，先烤一下火。'; let themeKey = '';
   const hi = () => { if (S.party) return S.party > 1 ? `${S.party} 新年快樂！` : '外面在放煙火，一起跨年吧。'; const t = Scene.theme(); return (S.dayTo ? t.helloDay : t.helloNight) || t.hello || WINTER_HI; }; // 有些主題的招呼語分白天和晚上
   const label = (id, t) => $('spot-' + id).firstElementChild.textContent = t;

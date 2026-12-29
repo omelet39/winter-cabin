@@ -90,7 +90,9 @@ const Story = (() => {
       ['迷路的蝙蝠', '請問山洞怎麼走？\n我倒著看地圖，好像不太對。']
     ]
   };
-  const letter = id => { const m = /^([a-z]+)(\d+)$/.exec(id), a = m && LETTERS[m[1]]?.[m[2]]; return a && { from: a[0], text: a[1] }; };
+  // 新年信（內文是使用者寫的，不要改）。代號是 eve 加年份，每年一封
+  const EVE = ['——路過的小精靈\u200bo\u2060(\u2060｀\u2060ω\u2060´\u2060\u00a0\u2060)\u2060o', y => `${y} 新年快樂！\n過去這一年，辛苦你了。\n做完的很棒～\n沒做完的也沒關係！\n一步一步慢慢來★\n\n祝你今年也睡得好、\n吃得好～\n專心的時候有爐火\n累的時候有貓陪你\n門口的燈會一直亮著！\n想休息了，\n隨時歡迎回來。`];
+  const letter = id => { const e = /^eve(\d{4})$/.exec(id); if (e) return { from: EVE[0], text: EVE[1](e[1]) }; const m = /^([a-z]+)(\d+)$/.exec(id), a = m && LETTERS[m[1]]?.[m[2]]; return a && { from: a[0], text: a[1] }; };
   // 挑一封還沒看過的：節日優先，再來是季節和全年輪著來；都看完了就從最久以前的開始重寄
   const nextLetter = (theme, seen, d = new Date()) => {
     const k = theme.split('-')[0] || 'winter', xmas = k === 'winter' && d.getMonth() === 11 && d.getDate() > 14 && d.getDate() < 27;
