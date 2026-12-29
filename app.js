@@ -1,8 +1,9 @@
 {
   let pip = null; // 置頂小視窗
   const $ = id => document.getElementById(id) || pip && pip.document.getElementById(id), S = Scene.S;
-  const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem('cabin.' + k)); return v ?? d; } catch { return d; } };
-  const save = (k, v) => { try { localStorage.setItem('cabin.' + k, JSON.stringify(v)); } catch { } touched(k); };
+  const seen = {}; let mute = false;
+  const load = (k, d) => { try { const raw = localStorage.getItem('cabin.' + k); if (!(k in seen)) seen[k] = raw; return JSON.parse(raw) ?? d; } catch { return d; } };
+  const save = (k, v) => { if (mute) return; try { const raw = JSON.stringify(v); localStorage.setItem('cabin.' + k, raw); seen[k] = raw; } catch { } touched(k); };
   let touched = () => { }; // 登入後會接上雲端同步
   const day = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
   const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -103,7 +104,7 @@
   let stat = load('stat', {}); 
   const log = load('log', {}), dkey = d => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; if (stat.d && stat.n && !log[stat.d]) log[stat.d] = { n: stat.n, m: stat.m };
   const trace = () => { S.total = Object.values(log).reduce((a, r) => a + r.n, 0); const d = new Date(); S.days = {}; for (let i = 1; i < 32; i++) S.days[i] = log[`${d.getFullYear()}-${d.getMonth() + 1}-${i}`]?.n || 0; };
-  const record = m => { const s = today(), r = log[day()] ||= { n: 0, m: 0 }; s.n++; s.m += m; r.n++; r.m += m; save('stat', stat); save('log', log); trace(); }; trace();
+  const record = (m, at = new Date()) => { const s = today(), k = dkey(at), r = log[k] ||= { n: 0, m: 0 }; if (k === s.d) { s.n++; s.m += m; } r.n++; r.m += m; save('stat', stat); save('log', log); trace(); }; trace();
   const gain = () => (!Scene.theme().out && { 3: '院子裡有人開始堆雪人了。', 6: '雪人長高了！', 10: '雪人完成了，開門看看。' }[S.total]) || (S.total <= 25 ? '書櫃多了一本書。' : '罐子裡多了一顆星星。');
   const today = () => { if (stat.d !== day()) stat = { d: day(), n: 0, m: 0 }; return stat; };
   const keep = () => save('timer', T), NAME = { focus: '專注', short: '短休息', long: '長休息' };
@@ -153,7 +154,8 @@
   setInterval(lockInfo, 1000);
   $('play').onclick = () => Tube.cur ? Tube.toggle() : Sound.playing ? Sound.pause() : Sound.play(); $('prev').onclick = () => Tube.cur ? Tube.prev() : Sound.play(Sound.idx - 1); $('next').onclick = () => Tube.cur ? Tube.next() : Sound.play(Sound.idx + 1); $('track').onchange = e => { if (e.target.value !== 'yt') Sound.play(+e.target.value); };
   $('rep').onclick = () => { if (Tube.cur) { Tube.repeat = !Tube.repeat; drawMusic(); return; } Sound.repeat = !Sound.repeat; save('rep', Sound.repeat); drawMusic(); }; $('amb').onclick = () => { Sound.ambience = !Sound.ambience; drawMusic(); };
-  for (const k of ['music', 'fire', 'wind']) { const e = $('v-' + k); e.value = Sound.vol[k] * 100; e.oninput = () => { Sound.vol[k] = e.value / 100; if (k !== 'music' && !Sound.ambience) { Sound.ambience = true; drawMusic(); } Sound.applyVol(); if (k === 'music') Tube.volume(Sound.vol.music); save('vol', Sound.vol); }; }
+  const keepVol = () => save('vol', night ? { ...Sound.vol, ...night.mix } : Sound.vol); // 睡前模式的音量只是暫時的
+  for (const k of ['music', 'fire', 'wind']) { const e = $('v-' + k); e.value = Sound.vol[k] * 100; e.oninput = () => { Sound.vol[k] = e.value / 100; if (k !== 'music' && !Sound.ambience) { Sound.ambience = true; drawMusic(); } Sound.applyVol(); if (k === 'music') Tube.volume(Sound.vol.music); keepVol(); }; }
   // 環境音調配：每種聲音各自調，也可以存成組合
   const MIXN = { fire: '爐火', wind: '風雪', rain: '雨聲', page: '翻書', purr: '貓呼嚕', chime: '風鈴', cricket: '蟲鳴' }, MIXK = Object.keys(MIXN);
   const MIX0 = [['讀書', { fire: .4, wind: .1, rain: .2, page: .5 }], ['睡前', { fire: .25, rain: .4, purr: .35 }], ['下雨天', { fire: .3, wind: .15, rain: .8 }], ['夏夜', { wind: .1, chime: .35, cricket: .4 }]];
@@ -163,8 +165,8 @@
     $('mixSet').replaceChildren(...[...MIX0, ...mixes].map(([n, m], i) => { const s = document.createElement('span'), b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.setAttribute('aria-pressed', sameMix(m)); b.onclick = () => setMix(m); s.append(b); if (i >= MIX0.length) { const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.textContent = '×'; x.setAttribute('aria-label', '刪除組合：' + n); x.onclick = () => { mixes.splice(i - MIX0.length, 1); save('mix', mixes); drawMix(); }; s.append(x); } return s; }));
     $('mixSave').disabled = mixes.length >= 8;
   };
-  const setMix = (m, keepIt = true) => { for (const k of MIXK) Sound.vol[k] = m[k] || 0; Sound.ambience = true; if (keepIt) save('vol', Sound.vol); drawMusic(); drawMix(); };
-  for (const k of MIXK) { const l = document.createElement('label'), e = document.createElement('input'); l.htmlFor = e.id = 'm-' + k; l.textContent = MIXN[k]; e.type = 'range'; e.min = 0; e.max = 100; e.oninput = () => { Sound.vol[k] = e.value / 100; if (!Sound.ambience) Sound.ambience = true; Sound.applyVol(); save('vol', Sound.vol); drawMusic(); drawMix(); }; $('mixRows').append(l, e); }
+  const setMix = (m, keepIt = true) => { for (const k of MIXK) Sound.vol[k] = m[k] || 0; Sound.ambience = true; if (keepIt) keepVol(); drawMusic(); drawMix(); };
+  for (const k of MIXK) { const l = document.createElement('label'), e = document.createElement('input'); l.htmlFor = e.id = 'm-' + k; l.textContent = MIXN[k]; e.type = 'range'; e.min = 0; e.max = 100; e.oninput = () => { Sound.vol[k] = e.value / 100; if (!Sound.ambience) Sound.ambience = true; Sound.applyVol(); keepVol(); drawMusic(); drawMix(); }; $('mixRows').append(l, e); }
   $('mixBtn').onclick = () => { $('mixRows').querySelector('label[for=m-wind]').textContent = document.querySelector('label[for=v-wind]').textContent; drawMix(); $('mixer').showModal(); };
   $('mixSave').onclick = () => { const n = $('mixName').value.trim() || '我的組合'; if (mixes.length >= 8) return; mixes.push([n, nowMix()]); save('mix', mixes); $('mixName').value = ''; drawMix(); }; $('mixName').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('mixSave').click(); } };
   // 自己的音檔存在這個瀏覽器的 IndexedDB
@@ -225,12 +227,15 @@
     try { for (let id; id = Object.keys(dirty)[0];) { const n = notes.find(x => x.id === id), sent = JSON.stringify(n); if (n) await col.doc(id).set(JSON.parse(sent)); else await col.doc(id).delete(); if (JSON.stringify(notes.find(x => x.id === id)) === sent) delete dirty[id]; hold(); } } catch { setTimeout(flush, 30000); }
     busy = false;
   }
+  let press = false, late = false; $('list').addEventListener('pointerdown', () => press = true); // 按著的時候不重畫，不然按鈕被換掉，那一下就白按了
+  for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => { if (press) setTimeout(() => { press = false; if (late) { late = false; drawNotes(); } }, 80); });
   function drawNotes() {
+    if (press) { late = true; return; }
     S.papers = notes.filter(n => !n.done).length; const ul = $('list'); if (ul.contains(document.activeElement) && document.activeElement.isContentEditable) return;
     const L = [...notes].sort((a, b) => a.done - b.done || b.t - a.t);
     ul.replaceChildren(...L.map(n => {
       const li = document.createElement('li'); li.className = (n.done ? 'done ' : '') + (n.id === curId && !n.done ? 'cur' : '');
-      const c = document.createElement('input'); c.type = 'checkbox'; c.checked = n.done; c.setAttribute('aria-label', '完成：' + n.text); c.onchange = () => { n.done = c.checked; touch(n); draw(); if (n.done) say('又撕下一張便條！'); };
+      const c = document.createElement('input'); c.type = 'checkbox'; c.checked = n.done; c.setAttribute('aria-label', '完成：' + n.text); c.onchange = () => { const live = notes.find(x => x.id === n.id); if (!live) return drawNotes(); live.done = c.checked; touch(live); draw(); if (live.done) say('又撕下一張便條！'); };
       const t = document.createElement('div'); t.className = 'txt'; t.textContent = n.text; t.contentEditable = 'true'; t.setAttribute('role', 'textbox'); t.setAttribute('aria-label', '編輯便條'); t.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); t.blur(); } if (e.key === 'Escape') { t.textContent = n.text; t.blur(); } }; t.onpaste = e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); };
       t.onblur = () => { const v = t.innerText.trim(); if (v && v !== n.text) { const live = notes.find(x => x.id === n.id); if (live) { live.text = v; touch(live); draw(); } } else setTimeout(drawNotes); };
       li.append(c, t);
@@ -388,44 +393,57 @@
   };
   const bakReset = () => { $('bakAsk').hidden = $('bakErr').hidden = true; back = null; }; let back = null;
   $('bakBtn').onclick = () => { $('rec').close(); bakReset(); $('bak').showModal(); };
-  $('bakOut').onclick = () => { const data = {}; for (const k in KEEP) { const v = load(k, undefined); if (v !== undefined) data[k] = v; } giveFile(new Blob([JSON.stringify({ app: 'winter-cabin', v: 1, date: day(), data })], { type: 'application/json' }), `小木屋備份-${day()}.json`); };
+  $('bakOut').onclick = () => { pull(); const data = {}; for (const k in KEEP) { const v = load(k, undefined); if (v !== undefined) data[k] = v; } giveFile(new Blob([JSON.stringify({ app: 'winter-cabin', v: 1, date: day(), data })], { type: 'application/json' }), `小木屋備份-${day()}.json`); };
   $('bakFile').onchange = async e => {
     const fl = e.target.files[0]; e.target.value = ''; bakReset(); if (!fl) return;
     try { if (fl.size > 5e6) throw 0; const j = JSON.parse(await fl.text()); if (j.app !== 'winter-cabin' || !obj(j.data)) throw 0; const d = Object.entries(j.data).filter(([k, v]) => Object.hasOwn(KEEP, k) && KEEP[k](v)); if (!d.length) throw 0; back = Object.fromEntries(d); const n = Object.values(back.log || {}).reduce((a, r) => a + r.n, 0); $('bakSay').textContent = `這份備份${str(j.date) ? `是 ${j.date.slice(0, 10)} 存的，` : ''}有 ${n} 顆番茄、${(back.notes || []).length} 張便條。現在這裡的 ${S.total} 顆番茄和 ${notes.length} 張便條會被換掉。`; $('bakAsk').hidden = false; $('bakYes').focus(); } catch { $('bakErr').textContent = '這個檔案不是小木屋的備份，或是內容壞了。原本的資料沒有動。'; $('bakErr').hidden = false; }
   };
   $('bakNo').onclick = bakReset;
-  $('bakYes').onclick = () => { if (!back) return; const ks = [...Object.keys(KEEP), 'timer', 'dirty'].map(k => 'cabin.' + k), old = ks.map(k => localStorage.getItem(k)), put = vs => ks.forEach((k, i) => vs[i] == null ? localStorage.removeItem(k) : localStorage.setItem(k, vs[i])); try { put(ks.map(k => { const v = back[k.slice(6)]; return v === undefined ? null : JSON.stringify(v); })); } catch { put(old); $('bakErr').textContent = '這個瀏覽器存不下，原本的資料沒有動。'; $('bakErr').hidden = false; return; } if (pip) pip.close(); window.location.reload(); };
+  $('bakYes').onclick = () => { if (!back) return; const ks = [...Object.keys(KEEP), 'timer', 'dirty'].map(k => 'cabin.' + k), old = ks.map(k => localStorage.getItem(k)), put = vs => ks.forEach((k, i) => vs[i] == null ? localStorage.removeItem(k) : localStorage.setItem(k, vs[i])); try { put(ks.map(k => { const v = back[k.slice(6)]; return v === undefined ? null : JSON.stringify(v); })); } catch { put(old); $('bakErr').textContent = '這個瀏覽器存不下，原本的資料沒有動。'; $('bakErr').hidden = false; return; } if (pip) pip.close(); allReload(); };
+
+  /* ===== 把整份資料換成新的（同步和多分頁共用） =====
+     同一個瀏覽器開兩個分頁時，一邊存了什麼，另一邊馬上跟著換，才不會拿舊的內容蓋掉新的。 */
+  const SYNC = ['log', 'bond', 'mail', 'notes', 'yt', 'mix', 'name', 'look', 'wear', 'kitty', 'cfg', 'nightMin', 'nightMix', 'cur'], clone = v => JSON.parse(JSON.stringify(v)); let applying = false;
+  const gather = () => { const { bg, ...c } = cfg; return clone({ log, bond: { p: bond.p, d: bond.d, pet: bond.pet, gifts: bond.gifts }, mail: post, notes, yt: yts.map(({ id, name, url, t }) => ({ id, name, url, t })), mix: mixes, name: cabin, look, wear, kitty, cfg: c, nightMin, nightMix: $('nightMix').checked, cur: curId }); };
+  const fill = (o, v) => { for (const k in o) delete o[k]; Object.assign(o, clone(v)); };
+  function apply(d, quiet) { // 換成新的內容；長得不對的項目不收。quiet：別的分頁已經存好了，這裡不用再存
+    applying = true; mute = quiet; const ok = k => d[k] !== undefined && KEEP[k](d[k]);
+    try {
+      const t = d.timer; if (obj(t) && NAME[t.mode] && num(t.left) && num(t.total) && num(t.end)) { const was = T.mode, rang = T.run && remain() <= 1 && t.mode !== was; Object.assign(T, t); if (t.mode !== was && !night) settle(t.mode === 'focus' ? act : 'rest'); if (rang) { Sound.bell(was === 'focus'); say(was === 'focus' ? '一顆番茄完成！' : '休息夠了，回到位子上。', 8); } }
+      if (ok('log')) { fill(log, d.log); const r = log[day()]; stat = { d: day(), n: r?.n || 0, m: r?.m || 0 }; save('stat', stat); save('log', log); trace(); }
+      if (ok('bond')) { Object.assign(bond, clone(d.bond)); S.bond = lv(); save('bond', bond); } if (ok('mail')) { Object.assign(post, clone(d.mail)); save('mail', post); mailSpot(); }
+      if (ok('notes')) { notes = clone(d.notes); save('notes', notes); } if (ok('cur')) { curId = d.cur; save('cur', curId); } if (ok('yt')) { yts = clone(d.yt); save('yt', yts); drawYt(); } if (ok('mix')) { mixes = clone(d.mix); save('mix', mixes); drawMix(); }
+      if (ok('name')) { cabin = d.name.slice(0, 12) || '小木屋'; save('name', cabin); drawPlate(); } if (ok('look')) look = d.look; if (ok('wear')) wear = clone(d.wear); setLook();
+      if (ok('kitty')) { fill(kitty, d.kitty); setKitty(); $('catName').value = kitty.name || ''; nameCat(); }
+      if (ok('cfg')) { const fresh = !T.run && T.left === T.total; Object.assign(cfg, clone(d.cfg)); save('cfg', cfg); if (fresh && T.total !== cfg[T.mode] * 60) setMode(T.mode); }
+      if ([15, 30, 45, 60].includes(d.nightMin)) { nightMin = d.nightMin; save('nightMin', nightMin); drawNight(); } if (ok('nightMix')) { $('nightMix').checked = d.nightMix; save('nightMix', d.nightMix); }
+      drawNotes(); draw();
+    } finally { applying = mute = false; }
+  }
+  function pull() { // 接過別的分頁存的東西。seen 是這一頁最後讀寫的內容，不一樣就是別人改過
+    const d = {}; for (const k of [...SYNC, 'timer']) { let raw = null; try { raw = localStorage.getItem('cabin.' + k); } catch { } if (raw === null || raw === (seen[k] ?? null)) continue; seen[k] = raw; try { d[k] = JSON.parse(raw); } catch { } } if (Object.keys(d).length) apply(d, true);
+  }
+  const allReload = () => { try { localStorage.setItem('cabin.reload', Date.now()); } catch { } window.location.reload(); }; // 整份換掉時，其他分頁也要重新開
+  addEventListener('storage', e => { if (e.key === 'cabin.reload') window.location.reload(); else if (e.newValue !== null) pull(); }); addEventListener('pageshow', e => { if (e.persisted) pull(); }); document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
 
   /* ===== 帳號與雲端同步（合併規則在 cloud.js） =====
      base：上次同步完的樣子，跟這一頁的記憶體是一對。另一個分頁同步過，就從 storage 事件接過來。 */
   if (Cloud.on) {
-    const SYNC = ['log', 'bond', 'mail', 'notes', 'yt', 'mix', 'name', 'look', 'wear', 'kitty', 'cfg', 'nightMin', 'nightMix', 'cur'], clone = v => JSON.parse(JSON.stringify(v));
-    let base = load('base', null), timer = 0, busy = false, applying = false, last = 0, held = false, stop = ''; if (!base?.uid || !obj(base.data)) base = null;
-    const gather = () => { const { bg, ...c } = cfg; return clone({ log, bond: { p: bond.p, d: bond.d, pet: bond.pet, gifts: bond.gifts }, mail: post, notes, yt: yts.map(({ id, name, url, t }) => ({ id, name, url, t })), mix: mixes, name: cabin, look, wear, kitty, cfg: c, nightMin, nightMix: $('nightMix').checked, cur: curId }); };
-    const fill = (o, v) => { for (const k in o) delete o[k]; Object.assign(o, clone(v)); };
-    function apply(d) { // 換成合併後的內容；長得不對的項目不收
-      applying = true; const ok = k => d[k] !== undefined && KEEP[k](d[k]);
-      try {
-        if (ok('log')) { fill(log, d.log); const r = log[day()]; stat = { d: day(), n: r?.n || 0, m: r?.m || 0 }; save('stat', stat); save('log', log); trace(); }
-        if (ok('bond')) { Object.assign(bond, clone(d.bond)); S.bond = lv(); save('bond', bond); } if (ok('mail')) { Object.assign(post, clone(d.mail)); save('mail', post); mailSpot(); }
-        if (ok('notes')) { notes = clone(d.notes); save('notes', notes); } if (ok('cur')) { curId = d.cur; save('cur', curId); } if (ok('yt')) { yts = clone(d.yt); save('yt', yts); drawYt(); } if (ok('mix')) { mixes = clone(d.mix); save('mix', mixes); drawMix(); }
-        if (ok('name')) { cabin = d.name.slice(0, 12) || '小木屋'; save('name', cabin); drawPlate(); } if (ok('look')) look = d.look; if (ok('wear')) wear = clone(d.wear); setLook();
-        if (ok('kitty')) { fill(kitty, d.kitty); setKitty(); $('catName').value = kitty.name || ''; nameCat(); }
-        if (ok('cfg')) { const fresh = !T.run && T.left === T.total; Object.assign(cfg, clone(d.cfg)); save('cfg', cfg); if (fresh && T.total !== cfg[T.mode] * 60) setMode(T.mode); }
-        if ([15, 30, 45, 60].includes(d.nightMin)) { nightMin = d.nightMin; save('nightMin', nightMin); drawNight(); } if (ok('nightMix')) { $('nightMix').checked = d.nightMix; save('nightMix', d.nightMix); }
-        drawNotes(); draw();
-      } finally { applying = false; }
-    }
-    const hold = data => { base = { uid: Cloud.user?.uid || base.uid, data }; try { localStorage.setItem('cabin.base', JSON.stringify(base)); } catch { } };
+    const stored = () => { const b = load('base', null); return b?.uid && obj(b.data) ? b : null; }; let base = stored(), timer = 0, busy = false, last = 0, held = false, stop = '', asked = false;
+    const dev = load('dev', 0) || Math.random().toString(36).slice(2, 10); save('dev', dev); let sent = load('sent', []); // sent：送出去但還沒確認有沒有成功的
+    const hold = data => { base = { uid: Cloud.user?.uid || base.uid, data }; try { localStorage.setItem('cabin.base', JSON.stringify(base)); } catch { localStorage.removeItem('cabin.base'); } sent = []; localStorage.removeItem('cabin.sent'); }; // 存不下就不要留舊的 base，不然會重複算
     const soon = (ms = 4000) => { clearTimeout(timer); timer = setTimeout(sync, ms); };
     touched = k => { if (!applying && Cloud.user && SYNC.includes(k)) { held = true; soon(); } };
     const WHY = { gone: '雲端的資料已經在別的裝置刪掉了。這台的資料還在，要重新同步就再登入一次。', newer: '雲端的資料是比較新的版本存的，重新整理網頁再試。', big: '資料太大，存不進雲端。清掉一些舊便條再試。' };
+    // 同一個瀏覽器的分頁要輪流，不能同時上傳同一筆
+    const inTurn = async f => { if (!navigator.locks) return f(); try { return await navigator.locks.request('cabin-sync', { signal: AbortSignal.timeout?.(15000) }, f); } catch (e) { if (e.name === 'TimeoutError' || e.name === 'AbortError') return f(); throw e; } };
     async function sync() {
       clearTimeout(timer); if (busy) { held = true; return false; } if (!Cloud.user || stop) return false; if (base && base.uid !== Cloud.user.uid) { swapAsk(); return false; }
-      busy = true; held = false; paint('同步中…'); const was = gather(), first = !base;
-      try {
-        const out = await Cloud.sync(base?.data, was), now = gather(), end = Cloud.eq(now, was) ? out : Cloud.merge(was, now, out); // 等待的時候又改了什麼，也要算進去
-        if (!Cloud.eq(end, now)) apply(end); hold(out); last = Date.now(); if (!Cloud.eq(end, out)) held = true; if (first) say('同步好了，換一台登入也看得到。', 5); paint(); return true;
+      busy = true; held = false; paint('同步中…');
+      try { return await inTurn(async () => {
+        pull(); base = stored() || base; if (base && base.uid !== Cloud.user.uid) { swapAsk(); return false; } sent = load('sent', sent); if (!arr(sent)) sent = []; const was = gather(), first = !base;
+        const out = await Cloud.sync(base?.data, was, dev, sent, x => { sent = [...sent.slice(-2), x]; save('sent', sent); }), now = gather(), end = Cloud.eq(now, was) ? out : Cloud.merge(was, now, out); // 等待的時候又改了什麼，也要算進去
+        if (!Cloud.eq(end, now)) apply(end); hold(out); last = Date.now(); if (!Cloud.eq(end, out)) held = true; if (first) say('同步好了，換一台登入也看得到。', 5); paint(); return true; });
       } catch (e) {
         if (e.message === 'gone') { stop = WHY.gone; base = null; localStorage.removeItem('cabin.base'); await Cloud.logout().catch(() => { }); err(stop); say(stop, 9); stop = ''; } else { held = true; paint(WHY[e.message] || '現在連不上雲端，資料先存在這台，晚點會再試。'); if (!WHY[e.message]) soon(60000); }
         return false;
@@ -437,8 +455,8 @@
       $('acctWho').textContent = u.email || u.displayName || '已登入'; $('acctState').textContent = t || (last ? `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')} 同步過了。` : '還沒同步。');
     }
     let yes = null; const ask = (t, f) => { yes = f; $('acctAskT').textContent = t; $('acctAsk').hidden = !t; }; $('acctNo').onclick = () => ask(''); $('acctYes').onclick = () => { const f = yes; ask(''); f?.(); };
-    const clearHere = () => { applying = true; for (const k of [...Object.keys(KEEP), 'timer', 'dirty', 'draft', 'ytGone', 'base']) localStorage.removeItem('cabin.' + k); window.location.reload(); };
-    const swapAsk = () => { paint('先停在這裡，等你決定。'); ask('這台裝置上是另一個帳號的資料。要換成現在這個帳號的話，這台的資料會清空。', clearHere); if (!$('acct').open) $('acct').showModal(); };
+    const clearHere = () => { applying = true; for (const k of [...Object.keys(KEEP), 'timer', 'dirty', 'draft', 'ytGone', 'base', 'sent']) localStorage.removeItem('cabin.' + k); allReload(); };
+    const swapAsk = () => { paint('先停在這裡，等你決定。'); ask('這台裝置上是另一個帳號的資料。要換成現在這個帳號的話，這台的資料會清空。', clearHere); if (!$('acct').open && !asked) $('acct').showModal(); asked = true; }; // 只主動跳出來問一次
     const prep = async () => { const b = $('acctGo'); b.disabled = true; try { await Cloud.ready(); b.disabled = false; } catch { err('登入需要的檔案載不到，檢查網路後再開一次。'); } };
     $('loginBtn').hidden = false; $('loginBtn').onclick = () => { menu(false); err(); ask(''); paint(); $('acct').showModal(); prep(); };
     $('acctGo').onclick = () => { err(); $('acctGo').disabled = true; Cloud.login().catch(e => { if (!/popup-closed|cancelled-popup/.test(e.code)) err({ 'auth/popup-blocked': '登入視窗被瀏覽器擋住了。允許彈出視窗，再按一次。', 'auth/network-request-failed': '連不上 Google，檢查網路後再試。', 'auth/unauthorized-domain': '這個網址還沒加進登入的允許清單，請網站管理者設定。' }[e.code] || '登入沒有成功，再試一次。'); }).finally(() => $('acctGo').disabled = false); };
@@ -449,9 +467,9 @@
     Cloud.onuser(u => { if (u) save('acct', 1); else localStorage.removeItem('cabin.acct'); paint(u ? '同步中…' : ''); if (u && !stop) sync(); });
     if (base || load('acct', 0)) setTimeout(() => Cloud.ready().then(() => { if (!Cloud.user) say('登入過期了，按上面的「登入」再登入一次。', 7); }, () => { }), 1500); // 登入過的才載入
     addEventListener('online', () => soon(1000)); document.addEventListener('visibilitychange', () => { if (document.hidden ? held : Date.now() - last > 60000) sync(); }); setInterval(() => { if (!document.hidden && Date.now() - last > 290000) sync(); }, 300000);
-    addEventListener('storage', e => { // 別的分頁同步過了
-      if (e.key !== 'cabin.base') return; if (!e.newValue) { if (base) window.location.reload(); return; } let n; try { n = JSON.parse(e.newValue); } catch { return; } if (!obj(n?.data)) return;
-      const now = gather(), end = Cloud.merge(base?.data, now, n.data); base = n; if (!Cloud.eq(end, now)) apply(end); if (!Cloud.user) Cloud.ready().catch(() => { }); if (!Cloud.eq(end, n.data)) { held = true; soon(); }
+    addEventListener('storage', e => { // 別的分頁同步過了；內容由上面的 pull 接，這裡只換 base
+      if (e.key !== 'cabin.base') return; if (!e.newValue) { if (base) window.location.reload(); return; } const n = stored(); if (!n) return;
+      base = n; last = Date.now(); if (Cloud.user) paint(); else Cloud.ready().catch(() => { });
     });
   }
 
@@ -487,9 +505,10 @@
   $('when').onclick = () => { wake(); const ks = Object.keys(WHEN); setWhen(ks[(ks.indexOf(when) + 1) % ks.length]); const k = nowIs(); say(when === 'auto' ? `照現在的時間，是${k === 'night' ? '晚上' : WHEN[k]}。` : k === 'dawn' ? '天剛亮，還帶一點粉紅色。' : k === 'dusk' ? '夕陽照進來了，整間屋子都是橘色的。' : k === 'day' ? '太陽升高了，早安。' : Scene.theme().out ? '天黑了，晚安。' : '天黑了，把火生旺一點。'); };
 
   S.weather = load('weather', 0); S.lamp = load('lamp', true); S.tree = load('tree', true);
-  if (T.run && remain() <= 0) { const m = T.mode; if (m === 'focus') { record(Math.round(T.total / 60)); T.round++; setTimeout(reward); } setMode(m === 'focus' ? 'short' : 'focus'); }
+  if (T.run && remain() <= 0) { const m = T.mode; if (m === 'focus') { record(Math.round(T.total / 60), new Date(T.end)); T.round++; setTimeout(reward); } setMode(m !== 'focus' ? 'focus' : T.round % cfg.every ? 'short' : 'long'); } // 關著網頁時響的，記在響的那一天
   if (T.run && T.mode === 'focus') { home = act; const p = S.p; p.pose = act; if (act === 'read') p.x = 312; }
-  drawMusic(); drawNotes(); draw(); const beat = () => { if (T.run && remain() <= 0) finish(false); else draw(); }; setInterval(beat, 250);
+  drawMusic(); drawNotes(); draw(); const beat = () => { if (T.run && remain() <= 0) pull(); if (T.run && remain() <= 0) finish(false); else draw(); }; // 先看別的分頁是不是已經記了這一顆
+  setInterval(beat, 250);
 
   /* ===== 置頂小視窗（電腦版 Chrome / Edge 的 Document Picture-in-Picture） =====
      把整個場景搬過去，原網頁留下番茄鐘、音樂和便條；關掉就搬回來。YouTube 播放器不搬，搬了會重新載入。 */
@@ -510,7 +529,7 @@
       if (pip) { pip.close(); return; } let w; try { w = await PIP.requestWindow({ width: 300, height: 346 }); } catch { say('小視窗打不開，再按一次試試。'); return; }
       const d = w.document, app = d.createElement('main'), ds = moved.map($); d.documentElement.lang = 'zh-Hant'; app.id = 'app'; app.className = 'closed pip';
       const css = [...document.querySelectorAll('link[rel=stylesheet]')].map(l => new Promise(ok => { const c = d.createElement('link'); c.rel = 'stylesheet'; c.href = l.href; c.onload = c.onerror = ok; d.head.append(c); }));
-      const [el, p] = bar(d); for (const x of ds) if (x.open) x.close(); menu(false); app.append(stage, el); d.body.append(app, ...ds); pip = w; paint = p; away.hidden = false; $('pipBtn').textContent = '收回小視窗'; $('dockBtn').hidden = $('loginBtn').hidden = true;
+      const [el, p] = bar(d); for (const x of ds) if (x.open) x.close(); app.append(stage, el); d.body.append(app, ...ds); pip = w; menu(false); paint = p; away.hidden = false; $('pipBtn').textContent = '收回小視窗'; $('dockBtn').hidden = $('loginBtn').hidden = true;
       w.addEventListener('pagehide', home2, { once: true }); w.addEventListener('resize', fit); input(w); Scene.view(w); fit(); await Promise.all(css); if (pip === w) fit();
     };
     $('pipBtn').onclick = openPip; $('awayBtn').onclick = () => pip && pip.close();

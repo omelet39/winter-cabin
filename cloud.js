@@ -51,12 +51,15 @@ const Cloud = (() => {
   const login = () => F.signInWithPopup(auth, google()); // 要直接接在點擊後面，不然會被當成彈出視窗擋掉
   const ref = () => F.doc(db, 'cabins', user.uid);
   // 讀雲端、合併、有變才寫回去。整段是一個交易，兩台同時存也不會互相蓋掉
-  const sync = (base, local) => F.runTransaction(db, async tx => {
+  // 每次寫入都留一個記號 _s[這台]，並先用 keep 記在本機。寫成功卻沒收到回應時（斷線、網頁被關），下次看到記號就知道那筆算過了，不會重複加
+  const sync = (base0, local0, dev, sent, keep) => Promise.race([new Promise((_, no) => setTimeout(() => no(new Error('slow')), 25000)), F.runTransaction(db, async tx => {
+    let base = base0, local = local0;
     const s = await tx.get(ref()); if (!s.exists() && base) throw new Error('gone'); // 在別台刪掉了雲端資料，不要自動傳回去
     let r = {}; if (s.exists()) { const v = s.data(); if (v.v !== 1) throw new Error('newer'); r = JSON.parse(v.data); }
-    const out = merge(base, local, r), text = JSON.stringify(out); if (new TextEncoder().encode(text).length > 880000) throw new Error('big');
-    if (!s.exists() || !eq(out, r)) tx.set(ref(), { v: 1, data: text, at: F.serverTimestamp() }); return out;
-  });
+    const { _s: marks = {}, ...plain } = r, hit = sent.find(x => x.id === marks[dev]); if (hit) { local = merge(hit.was, local, hit.out); base = hit.out; } r = plain;
+    const out = merge(base, local, r), id = Math.random().toString(36).slice(2, 10), { [dev]: _, ...rest } = marks, text = JSON.stringify({ ...out, _s: { ...Object.fromEntries(Object.entries(rest).slice(-11)), [dev]: id } }); if (new TextEncoder().encode(text).length > 880000) throw new Error('big');
+    if (!s.exists() || !eq(out, r)) { const x = { id, was: local0, out }; sent = [...sent, x]; keep(x); tx.set(ref(), { v: 1, data: text, at: F.serverTimestamp() }); } return out;
+  })]);
   const wipe = async () => { await F.deleteDoc(ref()); await F.deleteUser(user); }; // 刪掉雲端資料和登入紀錄；太久沒登入會丟出 auth/requires-recent-login
   const again = () => F.reauthenticateWithPopup(user, google());
   return { on: !!CONFIG, merge, eq, ready, login, logout: () => F.signOut(auth), sync, wipe, again, get user() { return user; }, onuser: f => hook = f, get sdk() { return [F, auth]; } };
