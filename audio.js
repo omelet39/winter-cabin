@@ -180,9 +180,9 @@ const Sound = (() => {
   const KIND = { '': [0, 4, 7], m: [0, 3, 7], '7M': [0, 4, 7, 11], m7: [0, 3, 7, 10], '7': [0, 4, 7, 10] }, ROOT = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
   const chord = x => { const [, a, b, k] = x.match(/^([A-G])([#b]?)(.*)$/), r = (ROOT[a] + (b === '#' ? 1 : b ? 11 : 0)) % 12; return [36 + r, ...KIND[k].map(i => 55 + (r + i + 5) % 12).sort((p, q) => p - q)]; };
   // parts：每段 [旋律, 和弦, 主奏]；back(和弦音, 開始, 長度(拍格), 每格秒數, 第幾小節)：伴奏
-  const tune = (e, parts, back) => {
-    const B = parts.flatMap(([mel, ch, lead]) => { const C = ch.split(' '); return mel.split('|').map((b, i) => [b.split(' ').map(x => x.split(':').map(Number)), C[i].split('/').map(chord), lead]); });
-    const fn = (n, t) => { const [m, c, lead] = B[n % B.length], len = m.reduce((a, x) => a + x[1], 0); let at = 0; for (const [p, d] of m) { if (p) lead(p, t + at * e, d * e); at += d; } c.forEach((v, j) => back(v, t + j * len / c.length * e, len / c.length, e, n % B.length)); return len * e; };
+  const tune = (e, parts, back, parse = chord) => {
+    const B = parts.flatMap(([mel, ch, lead]) => { const C = ch.split(' '); return mel.split('|').map((b, i) => [b.split(' ').map(x => x.split(':').map(Number)), C[i].split('/').map(parse), lead]); });
+    const fn = (n, t) => { const [m, c, lead] = B[n % B.length], len = m.reduce((a, x) => a + x[1], 0); let at = 0; for (const [p, d] of m) { if (p) lead(p, t + at * e, d * e); at += d; } c.forEach((v, j) => back(v, t + j * len / c.length * e, len / c.length, e, n % B.length, c[j + 1] || B[(n + 1) % B.length][1][0])); return len * e; };
     fn.len = B.length; fn.bars = B; return fn;
   };
   const L = { flute: (m, t, d) => I.flute(m, t, d, .085), low: (m, t, d) => I.flute(m, t, d, .1), kal: (m, t, d) => I.kalimba(m, t, d + 1, .14), box: (m, t, d) => I.box(m, t, d + 1, .1), lute: (m, t, d) => I.pluck(m, t, d + .35, .13), harp: (m, t, d) => I.harp(m, t, d + 1.2, .13), piano: (m, t, d) => I.piano(m, t, d + .5, .13), duo: (m, t, d) => { I.piano(m, t, d + .5, .11); I.box(m + 12, t, d + .4, .03); }, guitar: (m, t, d) => I.pluck(m, t, d + .7, .12) };
@@ -212,6 +212,57 @@ const Sound = (() => {
     return tune(.36, [[A, a, L.guitar], [B, b, L.low], [A, a, L.piano], [B, b, L.low]], (c, t, n, e, k) => { I.bass(c[0], t, 4 * e, .2); const s = [0, 1, 3, 2, 1, 2, 3, 2]; for (let i = 1; i < n; i++) I.pluck(c[s[i]], t + i * e + (i % 2 ? e * .1 : 0), .7, .045); if (k % 4 === 2) I.box(pick([91, 95, 98]), t + e * pick([1, 3, 5]), 2.5, .025); I.ns(t + 4 * e, .1, .02, 5000, 'highpass'); }); // 高音是風鈴
   })();
 
+  /* 咖啡館和讀書用的曲子：原創，寫法同上。和弦用爵士配法：低音彈根音，上面彈三、五、七、九音。
+     有搖擺感的曲子一拍切三格（一小節 12 或 9 格），其他一格是八分音符 */
+  const JZ = { '7M': [4, 7, 11, 14], m7: [3, 7, 10, 14], '7': [4, 7, 10, 14], m6: [3, 7, 9, 14], 'm7b5': [3, 6, 10, 12] };
+  const jazz = x => { const [, a, b, k] = x.match(/^([A-G])([#b]?)(.*)$/), r = (ROOT[a] + (b === '#' ? 1 : b ? 11 : 0)) % 12, q = JZ[k]; return Object.assign([36 + r, ...q.map(i => 53 + (r + i + 7) % 12).sort((p, z) => p - z)], { th: q[0], fi: q[1] }); };
+  const low = (c, i) => { const m = c[0] + i; return m > 50 ? m - 12 : m; }; // 貝斯別彈太高
+  const walk = (c, t, n, e, nx, v = .2) => { const to = nx[0] + (nx[0] > c[0] ? -1 : 1), b = n > 6 ? [c[0], low(c, c.th), low(c, c.fi), to] : [c[0], to]; b.forEach((m, i) => I.bass(m, t + i * 3 * e, 2.7 * e, i ? v * .85 : v)); };
+  const brush = (t, n, e, v = 1) => { for (let i = 0; i < n; i += 3) { const two = i % 6 === 3; I.ns(t + i * e, two ? .2 : .13, (two ? .026 : .016) * v, two ? 3800 : 5600); if (two) I.ns(t + (i + 2) * e, .07, .012 * v, 6200); } }; // 鼓刷
+  const comp = (k, c, t, at, d, v) => c.slice(1).forEach((m, i) => I[k](m, t + at + i * .012, d, v));
+  const Q = { piano: (m, t, d) => I.piano(m, t, d + .35, .125), soft: (m, t, d) => I.piano(m, t, d + 1.1, .105), ep: (m, t, d) => I.ep(m, t, d + .3, .12), guitar: (m, t, d) => I.pluck(m, t, d + .5, .13), flute: (m, t, d) => I.flute(m, t, d, .078), kal: (m, t, d) => I.kalimba(m, t, d + .8, .125), harp: (m, t, d) => I.harp(m, t, d + 1, .13) };
+  const corner = (() => { // 街角咖啡館：搖擺鋼琴三重奏
+    const h = '72:3 69:2 72:1 76:6|74:2 72:1 69:3 65:6|70:3 74:2 70:1 77:6|76:2 74:1 70:3 67:6|72:3 76:2 79:1 76:6|78:2 76:1 74:3 72:6|', A = h + '70:3 74:2 77:1 74:3 70:3|72:2 74:1 76:3 67:3 0:3', a = 'F7M Dm7 Gm7 C7 Am7 D7 Gm7 C7', E = h + '74:3 70:3 76:3 74:3|69:9 0:3', z = 'F7M Dm7 Gm7 C7 Am7 D7 Gm7/C7 F7M';
+    const B = '74:3 77:3 81:6|79:3 77:3 73:6|76:3 72:3 79:6|78:2 79:1 78:3 72:6|74:3 77:2 74:1 70:6|76:2 77:1 76:3 70:3 67:3|69:3 72:3 78:3 74:3|70:3 74:3 76:3 72:3', b = 'Bb7M Bbm6 Am7 D7 Gm7 C7 F7M/D7 Gm7/C7';
+    return tune(.19, [[A, a, Q.piano], [E, z, Q.piano], [B, b, Q.piano], [E, z, Q.piano], [A, a, Q.guitar], [E, z, Q.guitar], [B, b, Q.piano], [E, z, Q.piano]], (c, t, n, e, k, nx) => { walk(c, t, n, e, nx); brush(t, n, e); const g = k > 31 && k < 48 ? 'piano' : 'pluck'; for (const x of n < 12 ? [2] : [[0, 5], [2, 9], [0, 8], [5]][k % 4]) comp(g, c, t, x * e, .4, .036); }, jazz);
+  })();
+  const latte = (() => { // 拿鐵拉花：慢巴薩諾瓦
+    const A = '78:3 76:1 73:4|74:1 76:1 78:2 81:4|79:3 78:1 74:4|76:1 78:1 79:2 73:4|71:2 74:2 79:3 78:1|76:3 78:1 76:2 73:2|78:6 0:2|75:2 78:2 81:2 0:2', a = 'D7M D7M Em7 A7 Em7 A7 D7M B7', B = '83:3 81:1 78:4|82:3 79:1 76:4|81:3 78:1 76:4|75:1 76:1 78:2 81:4|79:3 78:1 74:4|73:1 74:1 76:2 79:4|78:4 76:2 73:2|74:6 0:2', b = 'G7M Gm6 F#m7 B7 Em7 A7 D7M D7M';
+    return tune(.25, [[A, a, Q.flute], [A, a, Q.piano], [B, b, Q.flute], [A, a, Q.piano], [B, b, Q.piano], [A, a, Q.flute], [B, b, Q.flute]], (c, t, n, e, k) => { [[0, 0, 2.7], [3, 1, .9], [4, 1, 2.7], [7, 0, .8]].forEach(([x, f, d]) => I.bass(f ? low(c, c.fi) : c[0], t + x * e, d * e, x % 4 ? .13 : .2)); for (const x of k % 2 ? [2, 5] : [0, 3, 6]) comp('pluck', c, t, x * e, e * 1.7, .05); for (let i = 0; i < n; i++) I.ns(t + i * e, .05, i % 2 ? .009 : .015, 7000, 'highpass'); }, jazz);
+  })();
+  const window3 = (() => { // 雨天靠窗的位子：慢圓舞曲
+    const A = '76:6 72:3|74:6 71:3|69:3 72:3 76:3|79:7 0:2|77:6 74:3|76:3 72:3 69:3|71:3 74:3 77:3|76:3 71:3 68:3', a = 'Am7 Em7 F7M C7M Dm7 Am7 Bm7b5 E7', E = '76:6 72:3|74:6 71:3|69:3 72:3 76:3|79:7 0:2|77:6 74:3|76:3 71:3 74:3|72:6 71:3|69:7 0:2', z = 'Am7 Em7 F7M C7M Dm7 E7 Am7 Am7', B = '81:6 79:3|77:3 74:3 71:3|79:6 76:3|76:6 72:3|74:3 77:3 81:3|79:3 77:3 71:3|76:6 74:3|71:3 74:3 80:3', b = 'F7M G7 Em7 Am7 Dm7 G7 C7M E7';
+    return tune(.215, [[A, a, Q.piano], [E, z, Q.piano], [B, b, Q.piano], [E, z, Q.piano], [A, a, Q.ep], [E, z, Q.ep], [B, b, Q.piano], [E, z, Q.piano]], (c, t, n, e, k) => { I.bass(c[0], t, 5.5 * e, .2); if (k % 2) I.bass(low(c, c.fi), t + 6 * e, 2.6 * e, .14); const g = k > 31 && k < 48 ? 'piano' : 'ep'; comp(g, c, t, 3 * e, e * 2.2, .036); comp(g, c, t, (k % 4 === 3 ? 5 : 6) * e, e * 2.2, .03); for (const x of [0, 3, 6]) I.ns(t + x * e, .16, x ? .017 : .01, 4400); }, jazz);
+  })();
+  const second = (() => { // 午後第二杯：慵懶的電鋼琴
+    const A = '74:5 70:1 67:6|69:3 72:3 66:6|70:5 74:1 77:6|75:3 72:3 74:3 70:3|79:5 77:1 74:6|72:3 69:3 66:3 69:3|70:9 0:3|0:12', a = 'Eb7M D7 Gm7 Fm7/Bb7 Eb7M D7 Gm7 Gm7', B = '75:6 79:6|77:3 75:3 72:6|74:9 72:3|70:6 74:6|75:3 74:3 72:3 70:3|69:6 72:6|74:9 0:3|72:6 74:6', b = 'Cm7 F7 Bb7M Gm7 Cm7 D7 Gm7 Fm7/Bb7';
+    return tune(.26, [[A, a, Q.ep], [A, a, Q.guitar], [B, b, Q.ep], [A, a, Q.piano]], (c, t, n, e, k, nx) => { I.bass(c[0], t, Math.min(5, n) * e, .21); if (n > 6) { I.bass(low(c, c.fi), t + 8 * e, 2.6 * e, .15); I.bass(nx[0] + (nx[0] > c[0] ? -1 : 1), t + 11 * e, e, .1); } const g = k > 15 && k < 24 ? 'piano' : k < 8 ? 'pluck' : 'ep'; comp(g, c, t, 0, e * 4.5, .04); if (n > 6) comp(g, c, t, 8 * e, e * 3, .032); for (let x = 0; x < n; x += 6) { I.kick(t + x * e, .17); I.ns(t + (x + 3) * e, .16, .04, 2300); } for (let x = 0; x < n; x += 3) { I.ns(t + x * e, .05, .013, 7600, 'highpass'); I.ns(t + (x + 2) * e, .04, .008, 7600, 'highpass'); } }, jazz);
+  })();
+  const closing = (() => { // 打烊前的吉他：吉他和低音提琴
+    const h = '74:3 76:1 78:4|78:2 76:2 74:4|76:3 74:1 71:4|72:2 74:2 78:4|79:3 78:1 76:4|', A = h + '74:2 76:2 79:4|76:4 72:4|74:6 0:2', a = 'G7M Bm7 C7M D7 Em7 C7M Am7 D7', E = h + '76:2 74:2 72:4|66:2 69:2 72:4|71:6 0:2', z = 'G7M Bm7 C7M D7 Em7 Am7 D7 G7M', B = '83:4 79:4|81:2 78:2 74:4|79:3 78:1 76:4|74:6 71:2|72:2 76:2 79:4|78:4 74:4|76:2 79:2 83:4|81:6 0:2', b = 'Em7 Bm7 C7M G7M Am7 Bm7 C7M D7';
+    return tune(.41, [[A, a, Q.guitar], [E, z, Q.guitar], [B, b, Q.guitar], [E, z, Q.guitar]], (c, t, n, e, k) => { I.bass(c[0], t, 3.8 * e, .18); I.bass(low(c, c.fi), t + 4 * e, 3.4 * e, .12); (k % 2 ? [2, 3, 1, 4, 2, 3] : [1, 2, 3, 2, 4, 3]).forEach((j, i) => I.pluck(c[j], t + [1, 2, 3, 5, 6, 7][i] * e, 1.3, .05)); }, jazz);
+  })();
+  const pages = (() => { // 翻頁之間：安靜的鋼琴
+    const A = '81:6 79:2|76:8|74:6 77:2|72:8|77:6 76:2|72:4 76:4|74:4 70:4|67:8', a = 'F7M Am7 Bb7M F7M Dm7 Am7 Bb7M C7', B = '82:6 81:2|79:8|76:6 72:2|77:8|74:4 82:4|84:6 79:2|81:4 77:4|76:8', b = 'Gm7 C7 F7M Dm7 Gm7 Am7 Bb7M C7';
+    return tune(.37, [[A, a, Q.soft], [B, b, Q.soft], [A.replace(/\d+(?=:)/g, x => x - 12), a, Q.soft], [B, b, Q.soft], [A, a, Q.soft]], (c, t, n, e, k) => { I.piano(c[0], t, n * e, .1); const o = k > 15 && k < 24 ? 12 : 0; [0, 2, 3, 4, 3, 2, 3, 2].forEach((j, i) => { if (j) I.piano(c[j] + o, t + i * e, 1.9, i === 4 ? .046 : .038); }); }, jazz);
+  })();
+  const library = (() => { // 圖書館的下午：弦樂墊底，沒有鼓
+    const A = '79:4 77:4|75:8|72:2 75:2 79:4|77:8|82:4 77:4|79:4 75:4|80:4 72:4|74:6 0:2', a = 'Eb7M Cm7 Ab7M Bb7 Gm7 Cm7 Fm7 Bb7', B = '75:4 72:4|74:4 70:4|72:2 75:2 80:4|79:8|84:4 79:4|82:4 77:4|80:2 79:2 77:4|75:6 0:2', b = 'Ab7M Gm7 Fm7 Eb7M Ab7M Gm7 Fm7/Bb7 Eb7M';
+    return tune(.42, [[A, a, Q.ep], [B, b, Q.flute], [A, a, Q.piano], [B, b, Q.ep]], (c, t, n, e, k) => { I.bass(c[0], t, n * e * .95, .16); c.slice(1).forEach(m => I.pad(m, t, n * e * 1.05, .0115)); [1, 3, 2, 4].slice(0, n / 2).forEach((j, i) => I[k > 7 && k < 24 ? 'ep' : 'harp'](c[j], t + (i * 2 + 1) * e, 1.6, .036)); }, jazz);
+  })();
+  const slow = (() => { // 慢慢寫：木吉他慢節拍
+    const A = '72:3 76:3 79:6|78:5 76:1 74:6|72:3 69:3 76:6|74:3 71:3 68:6|69:3 72:3 76:6|81:5 78:1 74:6|72:6 71:6|69:9 0:3', a = 'Am7 D7 F7M E7 Am7 D7 F7M/E7 Am7', B = '77:6 74:6|71:3 74:3 77:6|76:9 74:3|72:6 69:6|74:3 77:3 81:6|80:6 76:6|79:3 76:3 72:6|76:9 0:3', b = 'Dm7 G7 C7M F7M Bm7b5 E7 Am7 Am7';
+    return tune(.25, [[A, a, Q.guitar], [B, b, Q.piano], [A, a, Q.ep], [B, b, Q.guitar], [A, a, Q.guitar]], (c, t, n, e, k) => { I.bass(c[0], t, Math.min(6, n) * e, .21); if (n > 6) I.bass(low(c, c.fi), t + 8 * e, 3 * e, .14); comp(k > 15 && k < 24 ? 'piano' : 'ep', c, t, 0, e * 5, .036); if (n > 6) comp('ep', c, t, 8 * e, e * 3, .026); I.kick(t, .2); if (n > 6) I.kick(t + 8 * e, .13); for (let x = 3; x < n; x += 6) I.ns(t + x * e, .13, .045, 2000); for (let x = 0; x < n; x += 3) I.ns(t + (x + (x % 6 ? 2 : 0)) * e, .04, .011, 7600, 'highpass'); }, jazz);
+  })();
+  const lamp = (() => { // 檯燈下：鋼琴和豎琴
+    const h = '78:4 76:2|74:6|71:2 74:2 78:2|76:6|', A = h + '81:4 78:2|74:4 78:2|79:4 78:2|76:6', a = 'D7M Bm7 G7M A7 F#m7 Bm7 Em7 A7', E = h + '79:4 78:2|76:4 74:2|74:6|0:6', z = 'D7M Bm7 G7M A7 G7M Gm6 D7M D7M', B = '79:2 83:2 86:2|85:4 81:2|81:2 78:2 76:2|78:6|83:4 81:2|79:4 76:2|78:4 76:2|74:6', b = 'Em7 A7 F#m7 Bm7 G7M A7 D7M D7M';
+    return tune(.32, [[A, a, Q.soft], [E, z, Q.soft], [B, b, Q.harp], [E, z, Q.soft], [A, a, Q.harp], [E, z, Q.harp], [B, b, Q.soft], [E, z, Q.soft]], (c, t, n, e, k) => { const g = k > 15 && k < 24 || k > 31 && k < 48 ? 'piano' : 'harp'; I.bass(c[0], t, n * e, .15); [1, 2, 3, 4, 3, 2].forEach((j, i) => I[g](c[j], t + i * e, 1.5, i % 3 ? .036 : .046)); }, jazz);
+  })();
+  const chapter = (() => { // 讀完這一章：拇指琴，明亮一點
+    const A = '76:1 79:1 83:2 79:4|74:1 76:1 79:2 71:4|72:1 76:1 81:2 79:4|77:2 74:2 71:4|72:1 76:1 79:2 76:4|74:1 79:1 83:4 79:2|81:2 79:2 76:2 72:2|74:6 0:2', a = 'C7M Em7 F7M G7 Am7 Em7 F7M G7', B = '84:4 81:4|83:4 79:4|81:2 77:2 74:4|76:8|81:2 84:2 79:4|83:2 79:2 74:4|77:2 74:2 71:2 74:2|72:6 0:2', b = 'F7M Em7 Dm7 C7M F7M Em7 Dm7/G7 C7M';
+    return tune(.33, [[A, a, Q.kal], [B, b, Q.piano], [A, a, Q.guitar], [B, b, Q.kal], [A, a, Q.piano], [B, b, Q.kal]], (c, t, n, e, k) => { I.bass(c[0], t, Math.min(3.6, n) * e, .19); if (n > 4) I.bass(low(c, c.fi), t + 4 * e, 3 * e, .13); [0, 1, 3, 2, 4, 2, 3, 2].slice(0, n).forEach((j, i) => { if (j) I.pluck(c[j], t + i * e, .8, .042); }); for (let i = 2; i < n; i += 4) I.ns(t + i * e, .09, .02, 5200, 'highpass'); }, jazz);
+  })();
+
   const tracks = [
     { name: '爐邊慢板', use: 'ep bass piano', note: 'Lo-fi 節拍', bar: lofi([[41, 57, 60, 64, 67], [40, 55, 59, 62, 67], [38, 53, 57, 60, 64], [36, 52, 55, 59, 62]], 70, [72, 74, 76, 79, 81, 84]) },
     { name: '雪夜鋼琴', use: 'piano', note: '緩慢的琶音', bar: (n, t) => { const c = [[45, 52, 57, 60, 64], [41, 53, 57, 60, 65], [48, 55, 60, 64, 67], [43, 55, 59, 62, 67]][n % 4], b = .52; I.piano(c[0], t, 4, .13); [1, 2, 3, 4, 3, 2].forEach((k, i) => I.piano(c[k], t + i * b + Math.random() * .02, 2.2, .07 + Math.random() * .02)); if (n % 2 || Math.random() < .5) { I.piano(pick([76, 79, 81, 84, 72]), t + b * pick([0, 2, 3]), 3, .1); if (Math.random() < .5) I.piano(pick([74, 76, 79]), t + b * 5, 2.5, .075); } return b * 6; } },
@@ -221,7 +272,9 @@ const Sound = (() => {
     { name: '聖誕組曲', use: 'ep bass box piano', note: '聖誕，五首連播' }, { name: 'Jingle Bells', use: 'ep bass', note: '聖誕，雪橇鈴', bar: jingle }, { name: 'We Wish You a Merry Christmas', use: 'box bass ep', note: '聖誕，音樂盒', bar: wish }, { name: 'Deck the Halls', use: 'piano box bass ep', note: '聖誕，鋼琴', bar: deck }, { name: 'O Christmas Tree', use: 'piano bass', note: '聖誕，鋼琴', bar: tannen },
     { name: '森林晨光', use: 'flute kalimba bass', note: '森林，長笛與鳥鳴', bar: dawn }, { name: '苔蘚小徑', use: 'harp flute box pad kalimba bass', note: '森林，豎琴圓舞曲', bar: moss },
     { name: '異世界酒館', use: 'pluck flute bass', note: '異世界，魯特琴舞曲', bar: tavern }, { name: '精靈之湖', use: 'flute box pad harp bass', note: '異世界，豎琴', bar: lake },
-    { name: '放學後的社團教室', use: 'piano box flute ep bass', note: '動漫，輕快', bar: club }, { name: '夏日緣廊', use: 'pluck flute piano box bass', note: '動漫，吉他與風鈴', bar: porch }
+    { name: '放學後的社團教室', use: 'piano box flute ep bass', note: '動漫，輕快', bar: club }, { name: '夏日緣廊', use: 'pluck flute piano box bass', note: '動漫，吉他與風鈴', bar: porch },
+    { name: '街角咖啡館', use: 'piano pluck bass', note: '咖啡館，搖擺鋼琴', lv: 0.9, bar: corner }, { name: '拿鐵拉花', use: 'flute piano pluck bass', note: '咖啡館，巴薩諾瓦', lv: 0.9, bar: latte }, { name: '雨天靠窗的位子', use: 'piano ep bass', note: '咖啡館，慢圓舞曲', bar: window3 }, { name: '午後第二杯', use: 'ep pluck piano bass', note: '咖啡館，慵懶電鋼琴', bar: second }, { name: '打烊前的吉他', use: 'pluck bass', note: '咖啡館，吉他與低音提琴', lv: 1.4, bar: closing },
+    { name: '翻頁之間', use: 'piano', note: '讀書，安靜鋼琴', lv: 1.3, bar: pages }, { name: '圖書館的下午', use: 'ep flute piano pad harp bass', note: '讀書，弦樂與電鋼琴', lv: 1.15, bar: library }, { name: '慢慢寫', use: 'pluck piano ep bass', note: '讀書，木吉他慢節拍', bar: slow }, { name: '檯燈下', use: 'piano harp bass', note: '讀書，鋼琴與豎琴', lv: 1.35, bar: lamp }, { name: '讀完這一章', use: 'kalimba piano pluck bass', note: '讀書，拇指琴', lv: 1.08, bar: chapter }
   ];
   { const silent = tracks.find(t => t.name === '平安夜').bar; silent.len = 24; const set = [jingle, silent, wish, tannen, deck], all = set.reduce((a, x) => a + x.len, 0); tracks.find(t => t.name === '聖誕組曲').bar = Object.assign((n, t) => { let k = n % all; for (const x of set) { if (k < x.len) return x(k, t) + (k === x.len - 1 ? 1.6 : 0); k -= x.len; } }, { len: all }); } // 每首之間停一下
   const own = []; let idx = 0, playing = false, startAt = 0, repeat = true, cb = () => { };
@@ -247,7 +300,7 @@ const Sound = (() => {
     const SPAN = 6, LEN = tr.name === '極光' ? 28 : 17, N = LEN * SR, parts = []; let bar = 0, total = 0, done = false;
     while (!done) {
       const off = new OfflineAudioContext(2, N, SR), tg = off.createGain(), mix = off.createChannelMerger(2), keep = [ac, trackGain]; let t = 0;
-      tg.verb = off.createGain(); for (const [n, c] of [[tg, 0], [tg.verb, 1]]) { n.channelCount = 1; n.channelCountMode = 'explicit'; n.connect(mix, 0, c); } mix.connect(off.destination); ac = off; trackGain = tg;
+      tg.verb = off.createGain(); tg.gain.value = tg.verb.gain.value = tr.lv || 1; for (const [n, c] of [[tg, 0], [tg.verb, 1]]) { n.channelCount = 1; n.channelCountMode = 'explicit'; n.connect(mix, 0, c); } mix.connect(off.destination); ac = off; trackGain = tg;
       try { while (t < SPAN && !done) { t += tr.bar(bar++, t); done = tr.bar.len ? bar >= tr.bar.len : total + t >= 90 && bar % 8 === 0; } } finally { [ac, trackGain] = keep; }
       const b = await off.startRendering(); if (!ok()) return null; const o = [0, 1].map(c => { const x = b.getChannelData(c), y = new Int16Array(N); for (let i = 0; i < N; i++) y[i] = Math.max(-1, Math.min(1, x[i])) * 32767; return y; });
       parts.push([Math.round(total * SR), o]); total += t;
@@ -305,7 +358,7 @@ const Sound = (() => {
   }
   let liveId = 0;
   function begin() {
-    trackGain = ac.createGain(); trackGain.verb = ac.createGain(); trackGain.connect(bus.music); trackGain.verb.connect(verb); bar = 0; live0 = next = ac.currentTime + .12;
+    trackGain = ac.createGain(); trackGain.verb = ac.createGain(); trackGain.gain.value = trackGain.verb.gain.value = cur.lv || 1; trackGain.connect(bus.music); trackGain.verb.connect(verb); bar = 0; live0 = next = ac.currentTime + .12;
     const tick = () => { if (!repeat && !file && Date.now() - startAt > 240000) return step(1); if (next < ac.currentTime) next = ac.currentTime + .05; while (next < ac.currentTime + 2.5) next += cur.bar(bar++, next); }; tick(); timer = setInterval(tick, 300);
   }
   function play(i = idx) {
