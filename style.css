@@ -75,8 +75,8 @@ dialog input[type=number]{width:90px;min-height:44px;background:var(--deep);bord
  button,.btn,select,#draft{min-height:44px}#timer button{min-height:44px}.mix{grid-template-columns:auto minmax(0,1fr)}#today{display:block}}
 @media(max-width:560px){#stage{aspect-ratio:1/1}#dock{display:block}.pane{border-left:0;border-top:4px solid var(--deep)}.pane:first-child{border-top:0}
  #list li button{min-height:44px}#list input{margin-top:12px}#list .txt{padding-block:10px}}
-#tools{display:flex;gap:8px;grid-area:1/1}#menuBtn{grid-area:1/2;justify-self:end}#loginBtn{grid-area:2/2;justify-self:end;min-width:104px;font-size:19px;min-height:46px}@media(min-width:641px){.folded #tools{display:none}}
-@media(max-width:640px){#corner{z-index:4;max-width:calc(100% - 24px)}#tools{display:none;grid-area:2/1/3/3}#loginBtn{grid-area:1/1;min-height:44px;min-width:84px}.open #tools{display:flex;flex-direction:column;flex-basis:100%;align-items:flex-end;gap:6px}#tools button{width:152px}}
+#tools{display:flex;gap:8px;grid-area:1/1}#menuBtn{grid-area:1/2;justify-self:end}@media(min-width:641px){.folded #tools{display:none}}
+@media(max-width:640px){#corner{z-index:4;max-width:calc(100% - 24px)}#tools{display:none;grid-area:2/1/3/3}.open #tools{display:flex;flex-direction:column;flex-basis:100%;align-items:flex-end;gap:6px}#tools button{width:152px}}
 @media(max-height:640px) and (min-width:900px){#dock{height:200px}}
 #spots #spot-cattree{z-index:1}#spots #spot-cat{z-index:2}#spots button:hover,#spots button:focus-visible{z-index:3}#spots #spot-cat:hover{z-index:4}
 
