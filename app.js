@@ -60,7 +60,8 @@
     ['board', '備忘板：寫便條', 436, 58, 52, 44, () => { openDock(); $('draft').focus({ preventScroll: innerWidth > 899 }); visit(462, 204, 'reach', () => { const n = notes.filter(x => !x.done).length; say(n ? `板子上還有 ${n} 張便條。` : '板子是空的，真清爽。'); }); }],
     ['tree', '聖誕樹：燈飾', 196, 34, 64, 146, () => visit(207, 204, 'reach', () => { S.tree = !S.tree; save('tree', S.tree); Sound.fx('click'); say(S.tree ? '燈亮了，真漂亮。' : '燈關了，先休息一下。'); })]
   ];
-  for (const [id, name, x, y, w, h, fn] of items) { const b = document.createElement('button'), s = document.createElement('span'); b.id = 'spot-' + id; s.textContent = name; b.append(s); b.style.cssText = `left:${(x + Scene.PAD) / Scene.CW * 100}%;top:${(y + Scene.TOP) / Scene.H * 100}%;width:${w / Scene.CW * 100}%;height:${h / Scene.H * 100}%`; if (id === 'tree') s.style.bottom = '80%'; b.onclick = e => { e.stopPropagation(); if (!drag.moved) { pan = 0; b.classList.add('hit'); wake(); fn(); } }; b.onpointerleave = b.onblur = () => b.classList.remove('hit'); $('spots').append(b); }
+  for (const [id, name, x, y, w, h, fn] of items) { const b = document.createElement('button'), s = document.createElement('span'); b.id = 'spot-' + id; s.textContent = name; b.append(s); b.style.cssText = `left:${(x + Scene.PAD) / Scene.CW * 100}%;top:${(y + Scene.TOP) / Scene.H * 100}%;width:${w / Scene.CW * 100}%;height:${h / Scene.H * 100}%`; if (id === 'tree') s.style.bottom = '80%'; b.onclick = e => { e.stopPropagation(); if (!drag.moved) { pan = 0; b.classList.add('hit'); $('spots').classList.add('still'); wake(); fn(); } }; b.onpointerleave = b.onblur = () => b.classList.remove('hit'); $('spots').append(b); }
+  $('stage').addEventListener('pointermove', () => $('spots').classList.remove('still')); // 點完東西後滑鼠沒動，就別讓別的物品名稱冒出來蓋住對話框
 
   /* ===== 散步：沒在專注時，坐一陣子就起來走走，再回座位 ===== */
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -138,7 +139,7 @@
   function draw() {
     const r = remain(), t = fmt(r), s = today(), cur = notes.find(n => n.id === curId && !n.done);
     $('time').textContent = t; $('fill').style.width = (100 - Math.max(0, r) / T.total * 100) + '%'; $('go').textContent = T.run ? '暫停' : r < T.total ? '繼續' : '開始';
-    $('phase').textContent = `${NAME[T.mode]}，今天完成 ${s.n} 顆`; $('now').textContent = cur ? cur.text : s.m ? `累計專注 ${s.m} 分鐘` : '還沒選要做的便條'; $('now').title = $('now').textContent;
+    $('phase').textContent = `${NAME[T.mode]}，今天完成 ${s.n} 顆`; $('now').textContent = cur ? cur.text : s.m ? `今天專注 ${s.m} 分鐘` : '還沒選要做的便條'; $('now').title = $('now').textContent;
     $('today').textContent = `再 ${cfg.every - T.round % cfg.every} 顆番茄就能長休息`;
     const a = T.mode === 'focus' ? act : 'rest'; document.querySelectorAll('[data-act]').forEach(b => b.setAttribute('aria-pressed', b.dataset.act === a));
     $('mini').textContent = `${NAME[T.mode]} ${t}　${T.run ? '暫停' : '開始'}`; document.title = T.run ? `${t} ${NAME[T.mode]}｜${cabin}` : cabin; S.logs = s.n;
@@ -149,6 +150,7 @@
   $('setBtn').onclick = () => { for (const k of ['focus', 'short', 'long', 'every']) $('s-' + k).value = cfg[k]; $('s-auto').checked = cfg.auto; $('s-awake').checked = cfg.awake !== false; $('s-bg').checked = Sound.bg; $('set').showModal(); };
   $('set').addEventListener('close', () => { for (const k of ['focus', 'short', 'long', 'every']) { const e = $('s-' + k), v = Math.round(+e.value); if (v) cfg[k] = Math.max(+e.min, Math.min(+e.max, v)); } cfg.auto = $('s-auto').checked; cfg.awake = $('s-awake').checked; if ($('s-bg').checked !== Sound.bg) { cfg.bg = $('s-bg').checked; Sound.bg = cfg.bg; } save('cfg', cfg); if (!T.run && T.left === T.total) setMode(T.mode); draw(); });
   $('set').addEventListener('click', e => { if (e.target === $('set')) $('set').close(); });
+  for (const k of ['focus', 'short', 'long', 'every']) { const e = $('s-' + k); e.addEventListener('change', () => { const v = Math.round(+e.value); e.value = v ? Math.max(+e.min, Math.min(+e.max, v)) : cfg[k]; }); } // 不用瀏覽器的英文錯誤訊息，直接調回範圍內
 
   /* ===== 音樂 ===== */
   for (const [k, v] of Object.entries(load('vol', {}))) if (k in Sound.vol && v >= 0 && v <= 1) Sound.vol[k] = v; Sound.repeat = load('rep', true); Sound.idx = Math.min(load('track', 0), Sound.builtin - 1);
@@ -159,7 +161,7 @@
     const G = new Map(); Sound.list().forEach((t, i) => { const [, k, n] = /^(聖誕|森林|異世界|動漫)，(.*)$/.exec(t.note || '') || [0, i < Sound.builtin ? '小木屋' : '自己的音檔', t.note]; if (!G.has(k)) { const g = document.createElement('optgroup'); g.label = k; G.set(k, g); } G.get(k).append(new Option(n ? `${t.name}（${n}）` : t.name, i)); }); return [...G.values()];
   };
   function drawMusic(err) {
-    if (Sound.playing) { ytOn = false; if (Tube.cur) return Tube.close(); } if (!ytOn && !Tube.cur) document.querySelector('#ytBar [aria-current]')?.removeAttribute('aria-current'); S.music = Sound.playing || ytOn || Tube.playing; const tv = Tube.cur; $('play').textContent = Sound.playing || Tube.playing ? '暫停' : '播放'; const sel = $('track'); sel.replaceChildren(...trackGroups()); if (tv) { const o = new Option('YouTube：' + (Tube.title || tv.name), 'yt'); sel.prepend(o); sel.value = 'yt'; $('tvName').textContent = Tube.title || tv.name; $('tvPlay').textContent = Tube.playing ? '暫停' : '播放'; } else sel.value = Sound.idx; $('del').hidden = !!tv || Sound.idx < Sound.builtin;
+    if (Sound.playing) { ytOn = false; if (Tube.cur) return Tube.close(); } if (!ytOn && !Tube.cur) document.querySelector('#ytBar [aria-current]')?.removeAttribute('aria-current'); S.music = Sound.playing || ytOn || Tube.playing; const tv = Tube.cur; $('play').textContent = Sound.playing || Tube.playing ? '暫停音樂' : '播放音樂'; const sel = $('track'); sel.replaceChildren(...trackGroups()); if (tv) { const o = new Option('YouTube：' + (Tube.title || tv.name), 'yt'); sel.prepend(o); sel.value = 'yt'; $('tvName').textContent = Tube.title || tv.name; $('tvPlay').textContent = Tube.playing ? '暫停' : '播放'; } else sel.value = Sound.idx; $('del').hidden = !!tv || Sound.idx < Sound.builtin;
     $('rep').setAttribute('aria-pressed', tv ? Tube.repeat : Sound.repeat); $('amb').setAttribute('aria-pressed', Sound.ambience); $('amb').textContent = '環境音：' + (Sound.ambience ? '開' : '關'); save('track', Sound.idx); if (err === 'error') say('這個檔案放不出來，換一首試試。'); if (err === 'loading') say('正在把樂器搬進來，等一下下…', 4); if (err === 'ready' && !told) { told = true; say('音樂準備好了，切到別的 App 也會繼續放。', 5); }
   }
   Sound.onchange(drawMusic); Sound.bg = cfg.bg ?? matchMedia('(pointer: coarse)').matches; // 手機預設開
@@ -246,7 +248,7 @@
       if (!n.done) { const p = document.createElement('button'); p.className = 'pick1'; p.textContent = n.id === curId ? '進行中' : '做這件'; p.onclick = () => { curId = n.id === curId ? null : n.id; save('cur', curId); drawNotes(); draw(); }; li.append(p); }
       const d = document.createElement('button'); d.textContent = '刪除'; d.setAttribute('aria-label', '刪除：' + n.text); d.onclick = () => remove([n]); li.append(d); return li;
     }));
-    if (!L.length) { const li = document.createElement('li'); li.className = 'none'; li.textContent = '板子是空的。寫下今晚想完成的事。'; ul.append(li); }
+    if (!L.length) { const li = document.createElement('li'); li.className = 'none'; li.textContent = '板子是空的。寫下想完成的事。'; ul.append(li); }
     $('count').textContent = L.length ? `還有 ${S.papers} 張` : ''; $('clear').hidden = !L.some(n => n.done); $('undo').hidden = !trash;
   }
   let trashT; function remove(a) { trash = a; clearTimeout(trashT); trashT = setTimeout(() => { trash = null; drawNotes(); }, 12000); notes = notes.filter(n => !a.some(x => x.id === n.id)); hold(); drawNotes(); draw(); }
@@ -283,19 +285,21 @@
   $('look').onclick = () => $('wear').showModal(); for (const d of ['wear', 'rec', 'gift', 'mail', 'night', 'week', 'bak', 'mixer', 'acct']) $(d).addEventListener('click', e => { if (e.target === $(d)) $(d).close(); });
 
   /* ===== 專注紀錄 ===== */
-  let month = 0;
+  let month = 0, recDay = 0; // recDay：在月曆上點了哪一天（0 是沒點）
   function drawRec() {
     const n = new Date(), a = new Date(n.getFullYear(), n.getMonth() + month, 1), y = a.getFullYear(), m = a.getMonth(), len = new Date(y, m + 1, 0).getDate(), get = d => log[dkey(d)] || { n: 0, m: 0 };
     $('recM').textContent = `${y} 年 ${m + 1} 月`; $('recNext').disabled = month >= 0;
-    const cells = [...'日一二三四五六'].map(t => Object.assign(document.createElement('b'), { textContent: t })); for (let i = 0; i < a.getDay(); i++) cells.push(document.createElement('i'));
-    for (let i = 1; i <= len; i++) { const r = get(new Date(y, m, i)), e = document.createElement('span'); e.textContent = i; e.dataset.n = Math.min(4, r.n); if (!month && i === n.getDate()) e.className = 'now'; e.title = r.n ? `${r.n} 顆，${r.m} 分鐘` : '沒有紀錄'; e.setAttribute('aria-label', `${m + 1} 月 ${i} 日，${e.title}`); cells.push(e); }
+    const cells = [...'一二三四五六日'].map(t => Object.assign(document.createElement('b'), { textContent: t })); for (let i = 0; i < (a.getDay() + 6) % 7; i++) cells.push(document.createElement('i')); // 星期一開頭，和一週小結一樣
+    for (let i = 1; i <= len; i++) { const r = get(new Date(y, m, i)), e = document.createElement('button'); e.type = 'button'; e.textContent = i; e.dataset.n = Math.min(4, r.n); if (!month && i === n.getDate()) e.className = 'now'; if (i === recDay) { e.classList.add('pick'); e.setAttribute('aria-pressed', 'true'); } e.onclick = () => { recDay = recDay === i ? 0 : i; drawRec(); $('recGrid').querySelectorAll('button')[i - 1]?.focus(); }; e.title = r.n ? `${r.n} 顆，${r.m} 分鐘` : '沒有紀錄'; e.setAttribute('aria-label', `${m + 1} 月 ${i} 日，${e.title}`); cells.push(e); }
     $('recGrid').replaceChildren(...cells);
     let wk = 0; for (let i = 0; i <= (n.getDay() + 6) % 7; i++) wk += get(new Date(n.getFullYear(), n.getMonth(), n.getDate() - i)).m;
     let st = 0; for (let i = get(n).n ? 0 : 1; get(new Date(n.getFullYear(), n.getMonth(), n.getDate() - i)).n; i++) st++;
     const hm = t => t < 60 ? `${t} 分鐘` : `${Math.floor(t / 60)} 小時${t % 60 ? ` ${t % 60} 分` : ''}`, all = Object.values(log).reduce((s, r) => s + r.m, 0);
-    $('recSum').textContent = S.total ? `這週專注 ${hm(wk)}，連續 ${st} 天。\n累計 ${S.total} 顆番茄，${hm(all)}。` : '還沒有紀錄。完成一顆番茄，那天就會塗上顏色，書櫃也會多一本書。';
+    const pk = recDay && get(new Date(y, m, recDay)); $('recSum').textContent = (pk ? `${m + 1} 月 ${recDay} 日：${pk.n ? `${pk.n} 顆番茄，${hm(pk.m)}。` : '那天沒有專注紀錄。'}\n` : '') + (S.total ? `這週專注 ${hm(wk)}，連續 ${st} 天。\n累計 ${S.total} 顆番茄，${hm(all)}。` : '還沒有紀錄。完成一顆番茄，那天就會塗上顏色，書櫃也會多一本書。');
   }
-  const openRec = () => { month = 0; drawRec(); $('rec').showModal(); }; $('recBtn').onclick = openRec; $('recPrev').onclick = () => { month--; drawRec(); }; $('recNext').onclick = () => { month++; drawRec(); };
+  const openRec = () => { month = 0; recDay = 0; drawRec(); $('rec').showModal(); }; $('recBtn').onclick = openRec; $('recPrev').onclick = () => { month--; recDay = 0; drawRec(); }; $('recNext').onclick = () => { month++; recDay = 0; drawRec(); };
+  // 從紀錄裡打開的一週小結、信件、備份，關掉後回到紀錄
+  let backRec = false; const fromRec = () => { backRec = true; $('rec').close(); }; for (const d of ['week', 'mail', 'bak']) $(d).addEventListener('close', () => { if (!backRec) return; backRec = false; drawRec(); $('rec').showModal(); });
 
   /* ===== 貓咪的心情和小禮物 =====
      p 是親近程度，只會增加不會減少。摸摸一天最多算 5 次。 */
@@ -332,7 +336,7 @@
   const mailSpot = () => { S.mail = post.fresh; $('spot-mail').hidden = !post.fresh; }; mailSpot();
   const drawMail = () => { const n = post.box.length, x = post.box[mailAt], l = x && Story.letter(x.i); $('letText').textContent = l ? l.text : '還沒有信。\n每天完成第一顆番茄，就會有一封信塞進門縫。'; $('letFrom').textContent = l ? l.from : ''; $('mailN').textContent = l ? `${String(x.d).replace(/^\d+-(\d+)-(\d+)$/, '$1 月 $2 日')}，第 ${mailAt + 1}／${n} 封` : ''; $('mailPrev').disabled = mailAt <= 0; $('mailNext').disabled = mailAt >= n - 1; };
   const openMail = () => { mailAt = Math.max(0, post.box.length - 1); if (post.fresh) { post.fresh = 0; save('mail', post); mailSpot(); } drawMail(); $('mail').showModal(); };
-  $('mailPrev').onclick = () => { mailAt--; drawMail(); }; $('mailNext').onclick = () => { mailAt++; drawMail(); }; $('mailBtn').onclick = () => { $('rec').close(); openMail(); };
+  $('mailPrev').onclick = () => { mailAt--; drawMail(); }; $('mailNext').onclick = () => { mailAt++; drawMail(); }; $('mailBtn').onclick = () => { fromRec(); openMail(); };
 
   /* ===== 睡前模式 ===== */
   let nightMin = load('nightMin', 30); if (![15, 30, 45, 60].includes(nightMin)) nightMin = 30;
@@ -343,7 +347,7 @@
     $('night').close(); if (T.run) { T.left = Math.max(1, remain()); T.run = false; keep(); draw(); }
     const mix = nowMix(), amb = Sound.ambience, ms = nightMin * 60000; Sound.init();
     Scene.go(492, 216, () => { S.p.pose = 'sleep'; idle = 1e9; }); if (S.cat.at !== 'nest') Scene.catGo('nest', Scene.catPose('sleep', nightMin * 60, -1)); else S.cat.rest = nightMin * 60;
-    night = { at: Date.now(), ms, mix, amb, lamp: S.lamp }; if ($('nightMix').checked) setMix(MIX0[1][1], false); S.lamp = false; S.dimTo = .45; sky(); $('nightBtn').textContent = '起床'; say(`晚安。${nightMin} 分鐘後會全部安靜下來。`, 6);
+    night = { at: Date.now(), ms, mix, amb, lamp: S.lamp }; if ($('nightMix').checked) setMix(MIX0[1][1], false); S.lamp = false; S.dimTo = .45; sky(); $('when').textContent = '時間：夜晚'; $('nightBtn').textContent = '起床'; say(`晚安。${nightMin} 分鐘後會全部安靜下來。`, 6);
   };
   function nightTick() {
     if (!night || night.done) return; const k = Math.min(1, (Date.now() - night.at) / night.ms); S.dimTo = .45 + k * .55; Sound.fade = 1 - k ** 1.6; if (Tube.cur) Tube.volume(Sound.vol.music * Sound.fade);
@@ -351,7 +355,7 @@
   }
   const unfade = () => { if (night && !night.done) return; Sound.fade = 1; if (Tube.cur) Tube.volume(Sound.vol.music); };
   function wake() { // 點任何東西、走動或開始計時都會起床
-    roam = []; if (!night) return; const n = night; night = null; S.lamp = n.lamp; S.dimTo = 0; Object.assign(Sound.vol, n.mix); if (!n.done) { Sound.ambience = n.amb; unfade(); } drawMusic(); drawMix(); sky(); $('nightBtn').textContent = '睡前'; say(n.done ? '睡得好嗎？' : '起來走走。', 3);
+    roam = []; if (!night) return; const n = night; night = null; S.lamp = n.lamp; S.dimTo = 0; Object.assign(Sound.vol, n.mix); if (!n.done) { Sound.ambience = n.amb; unfade(); } drawMusic(); drawMix(); sky(); $('when').textContent = '時間：' + WHEN[when]; $('nightBtn').textContent = '睡前'; say(n.done ? '睡得好嗎？' : '起來走走。', 3);
   }
   setInterval(nightTick, 1000);
 
@@ -376,7 +380,7 @@
     F(lines[0], 178, 794, 28); F(lines[1], 178, 836, 28, '#dcb797'); const k = document.createElement('canvas'); k.width = k.height = 34; Scene.paintCat(k, kitty.coat, nk()); x.drawImage(k, 34, 748, 136, 136); gifts.forEach((q, i) => Story.paint(x, q.id, 640 - (i % 3) * 52, 764 + Math.floor(i / 3) * 52, 5));
     c.setAttribute('aria-label', `${md(W[0].d)} 到 ${md(W[6].d)}，專注 ${hmText(sum)}，${cnt} 顆番茄。${lines.join('，')}。`); $('weekM').textContent = weekAt ? weekAt === -1 ? '上週' : `${-weekAt} 週前` : '這週'; $('weekNext').disabled = weekAt >= 0;
   }
-  $('weekBtn').onclick = () => { weekAt = 0; $('rec').close(); drawWeek(); $('week').showModal(); }; $('weekPrev').onclick = () => { weekAt--; drawWeek(); }; $('weekNext').onclick = () => { weekAt++; drawWeek(); };
+  $('weekBtn').onclick = () => { weekAt = 0; fromRec(); drawWeek(); $('week').showModal(); }; $('weekPrev').onclick = () => { weekAt--; drawWeek(); }; $('weekNext').onclick = () => { weekAt++; drawWeek(); };
   $('weekSave').onclick = () => $('card').toBlob(b => b && giveFile(b, `小木屋-一週小結-${dkey(weekOf(weekAt)[0].d)}.png`), 'image/png');
 
   /* ===== 備份 ===== */
@@ -387,7 +391,7 @@
     notes: v => arr(v) && v.every(n => obj(n) && str(n.id) && str(n.text) && bool(n.done) && num(n.t)), yt: v => arr(v) && v.every(y => obj(y) && str(y.id) && str(y.name) && str(y.url)), bond: v => obj(v) && num(v.p) && obj(v.gifts) && Object.values(v.gifts).every(q => obj(q) && num(q.n) && str(q.d)), mail: v => obj(v) && arr(v.box) && v.box.every(q => obj(q) && str(q.i) && str(q.d)), nightMin: num, nightMix: bool, tvLeft: bool, tvW: num, tvMin: bool, fold: bool
   };
   const bakReset = () => { $('bakAsk').hidden = $('bakErr').hidden = true; back = null; }; let back = null;
-  $('bakBtn').onclick = () => { $('rec').close(); bakReset(); $('bak').showModal(); };
+  $('bakBtn').onclick = () => { fromRec(); bakReset(); $('bak').showModal(); };
   $('bakOut').onclick = () => { pull(); const data = {}; for (const k in KEEP) { const v = load(k, undefined); if (v !== undefined) data[k] = v; } giveFile(new Blob([JSON.stringify({ app: 'winter-cabin', v: 1, date: day(), data })], { type: 'application/json' }), `小木屋備份-${day()}.json`); };
   $('bakFile').onchange = async e => {
     const fl = e.target.files[0]; e.target.value = ''; bakReset(); if (!fl) return;
@@ -538,17 +542,18 @@
 
   /* ===== 主題：照今天的日期換；網址帶 ?theme= 時改成手動預覽 ===== */
   const WINTER_HI = '外面好冷，先烤一下火。'; let themeKey = '';
+  const hi = () => { const t = Scene.theme(); return (S.dayTo ? t.helloDay : t.helloNight) || t.hello || WINTER_HI; }; // 有些主題的招呼語分白天和晚上
   const label = (id, t) => $('spot-' + id).firstElementChild.textContent = t;
   const applyTheme = k => { Scene.setTheme(themeKey = k); const t = Scene.theme(); label('tree', t.slotName); label('fire', t.fireName ? '壁爐：' + t.fireName : '壁爐：添柴'); label('pot', t.tea?.[0] || '茶壺：倒熱可可'); label('rug', t.fire ? '地毯：烤火' : '地毯：吹風'); document.querySelector('label[for=v-wind]').textContent = t.out && t.fx !== 'snow' ? '風聲' : '風雪'; $('scene').setAttribute('aria-label', `小木屋裡，一個人和一隻貓。目前佈置：${t.name}`); drawWeather(); };
   const q = new URLSearchParams(location.search).get('theme');
   if (q !== null) {
-    const e = $('themeSel'), go = () => { applyTheme(e.value); history.replaceState(null, '', '?theme=' + e.value); say(Scene.theme().hello || WINTER_HI); };
+    const e = $('themeSel'), go = () => { applyTheme(e.value); history.replaceState(null, '', '?theme=' + e.value); say(hi()); };
     e.append(new Option('冬天', ''), ...Scene.themes().map(([k, n]) => new Option(n, k))); e.value = q; if (e.selectedIndex < 0) e.selectedIndex = 0; $('themeBar').hidden = false; e.onchange = go;
     for (const [id, d] of [['themePrev', -1], ['themeNext', 1]]) $(id).onclick = () => { e.selectedIndex = (e.selectedIndex + d + e.length) % e.length; go(); };
     applyTheme(e.value);
   } else {
     applyTheme(themeOn());
-    setInterval(() => { const k = themeOn(); if (k !== themeKey) { applyTheme(k); say(Scene.theme().hello || WINTER_HI); } }, 60000); // 開著過午夜也會換
+    setInterval(() => { const k = themeOn(); if (k !== themeKey) { applyTheme(k); say(hi()); } }, 60000); // 開著過午夜也會換
   }
-  Scene.start(); say(Scene.theme().hello || WINTER_HI, 8);
+  Scene.start(); say(hi(), 8);
 }

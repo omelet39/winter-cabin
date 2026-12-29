@@ -3,7 +3,7 @@
 <title>小木屋</title>
 <meta name="description" content="小木屋：像素風的掛機陪伴網頁，可切換白天與夜晚，還有會自己散步、爬貓跳台的橘貓，用來讀書、工作、休息。角色在小木屋裡烤火，可以點房間裡的書桌、扶手椅、床、壁爐、貓、唱機等物品互動。內建番茄鐘、備忘錄、合成的 lo-fi 音樂與爐火風雪聲，也能放自己的音檔，或用捷徑開啟 YT Music 歌單；角色可切換男生或女生。Cozy pixel-art cabin, lofi study room, pomodoro timer, ambient focus companion.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="fonts.css?v=20261230h"><link rel="stylesheet" href="style.css?v=20261230h"></head>
+<link rel="stylesheet" href="fonts.css?v=20261230i"><link rel="stylesheet" href="style.css?v=20261230i"></head>
 <body>
 <main id="app">
   <section id="stage" aria-label="小木屋">
@@ -51,11 +51,12 @@
     </div>
   </section>
 </main>
-<dialog id="set" aria-labelledby="setT"><form method="dialog"><h2 id="setT">番茄鐘設定</h2>
+<dialog id="set" aria-labelledby="setT"><form method="dialog" novalidate><h2 id="setT">番茄鐘設定</h2>
   <label for="s-focus">專注（分鐘）<input id="s-focus" type="number" min="1" max="180"></label>
   <label for="s-short">短休息（分鐘）<input id="s-short" type="number" min="1" max="60"></label>
   <label for="s-long">長休息（分鐘）<input id="s-long" type="number" min="1" max="90"></label>
   <label for="s-every">幾顆番茄後長休息<input id="s-every" type="number" min="2" max="10"></label>
+  <p class="tip">超出範圍的數字會自動調到最接近的。</p>
   <label for="s-auto" class="chk"><input id="s-auto" type="checkbox">時間到自動接下一段</label>
   <label for="s-awake" class="chk"><input id="s-awake" type="checkbox">計時的時候螢幕不要關</label>
   <label for="s-bg" class="chk"><input id="s-bg" type="checkbox">切到別的 App 時音樂繼續放</label>
@@ -124,5 +125,5 @@
   <form id="ytAdd"><p>把常聽的歌單存成捷徑</p><label class="sr" for="ytName">名稱</label><input id="ytName" maxlength="40" placeholder="名稱，例如：讀書歌單" autocomplete="off"><label class="sr" for="ytUrl">連結</label><input id="ytUrl" placeholder="貼上 YT Music 或 YouTube 連結" autocomplete="off"><p id="ytErr" role="alert" hidden>這不是 YT Music 或 YouTube 的連結。</p><button class="main">存成捷徑</button></form>
   <p class="tip" id="ytTip">音樂會在新分頁播放，暫停和切歌請在那邊操作。木屋的爐火和風雪聲會繼續。</p>
   <button id="ytClose">關閉</button></dialog>
-<script src="themes.js?v=20261230h"></script><script src="story.js?v=20261230h"></script><script src="scene.js?v=20261230h"></script><script src="audio.js?v=20261230h"></script><script src="tube.js?v=20261230h"></script><script src="cloud.js?v=20261230h"></script><script src="app.js?v=20261230h"></script>
+<script src="themes.js?v=20261230i"></script><script src="story.js?v=20261230i"></script><script src="scene.js?v=20261230i"></script><script src="audio.js?v=20261230i"></script><script src="tube.js?v=20261230i"></script><script src="cloud.js?v=20261230i"></script><script src="app.js?v=20261230i"></script>
 </body></html>

@@ -203,6 +203,7 @@ const Scene = (() => {
     }
     if (dy > 0) { g.globalAlpha = dy; sky(TH.skyD || ['#6fb3df', '#86c2e6', '#9dd0ea', '#b6deef', '#cfe9f3', '#e4f2f5']); if (S.weather !== 2 && !(TH.out && !S.weather)) { g.globalAlpha = dy * (S.weather ? TH.out ? .3 : .75 : .3); R(g, x, y, w, h, '#b9c8d4'); g.globalAlpha = dy; } g.drawImage(dayImg, x, y); g.globalAlpha = 1; }
     if (S.tw > 0) { const T = TWI[S.twK], k = S.weather === 1 ? .55 : 1; g.globalAlpha = S.tw * k; sky(T.sky); g.globalAlpha = S.tw; g.drawImage(dayImg, x, y); g.globalAlpha = S.tw * .3; R(g, x, y, w, h, T.tint); g.globalAlpha = 1; }
+    if (S.weather === 1) { const v = Math.max(dy, S.tw); if (v > 0) { g.globalAlpha = v * (TH.out ? .3 : .42); R(g, x, y, w, h, '#cfd8e0'); g.globalAlpha = 1; } } // 風雪（大雨）的白天：蓋一層霧，太陽就不會亮晃晃的
     scenery(x, y, w, h);
     TH.sky?.(g, x, y, w, t, S); particles(x, y, w, h);
     g.restore();
