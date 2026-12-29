@@ -46,7 +46,7 @@
     ['lamp', '檯燈：開關', 12, 134, 20, 26, () => visit(26, 204, 'reach', () => { S.lamp = !S.lamp; save('lamp', S.lamp); Sound.fx('click'); say(S.lamp ? '亮一點比較好讀。' : '只留爐火的光。'); })],
     ['desk', '書桌：工作', 33, 138, 58, 64, () => { setAct('work'); say(T.run ? '繼續工作。' : '坐好了，按「開始」就專心。'); }],
     ['shelf', '書櫃：抽一本書', 262, 60, 38, 130, () => visit(284, 204, 'reach', () => { Sound.fx('page'); say(pick(Scene.theme().poems || POEMS), 9); }, 9)],
-    ['fire', '壁爐：添柴', 330, 122, 50, 68, () => visit(355, 204, 'reach', () => { S.fire = 1; S.glow = 1.18; Sound.fx('log'); say(pick(Scene.theme().log || ['添了柴，火又旺起來了。'])); })],
+    ['fire', '壁爐：添柴', 330, 122, 50, 68, () => visit(355, 204, 'reach', () => { S.fire = 1; S.glow = 1.18; if (Sound.warm === 'fire') Sound.fx('log'); say(pick(Scene.theme().log || ['添了柴，火又旺起來了。'])); })],
     ['cal', '月曆：專注紀錄', 587, 50, 29, 37, () => openRec()],
     ['jars', '玻璃罐：星星和小禮物', 506, 72, 64, 24, () => openGift()],
     ['mail', '信：打開看看', -82, 168, 26, 20, () => visit(-50, 206, 'reach', () => { S.p.dir = -1; Sound.fx('page'); openMail(); }, 3)],
@@ -153,6 +153,7 @@
   for (const k of ['focus', 'short', 'long', 'every']) { const e = $('s-' + k); e.addEventListener('change', () => { const v = Math.round(+e.value); e.value = v ? Math.max(+e.min, Math.min(+e.max, v)) : cfg[k]; }); } // 不用瀏覽器的英文錯誤訊息，直接調回範圍內
 
   /* ===== 音樂 ===== */
+  const rookie = load('track', null) === null; if (rookie) { Object.assign(Sound.vol, { fire: .3, wind: 0 }); save('vol', Sound.vol); save('amb', true); } // 第一次來：只放三成的爐火（夏天是電風扇或蟬鳴）
   for (const [k, v] of Object.entries(load('vol', {}))) if (k in Sound.vol && v >= 0 && v <= 1) Sound.vol[k] = v; Sound.repeat = load('rep', true); Sound.idx = Math.min(load('track', 0), Sound.builtin - 1); if (Sound.away(Sound.cur)) Sound.idx = 0;
   let ytOn = false; // 使用者剛從捷徑開了 YT Music；只影響唱機動畫，無法得知那邊的播放狀態
   const toggleMusic = () => { if (Tube.cur) Tube.toggle(); else if (ytOn && !Sound.playing) { ytOn = false; drawMusic(); } else if (Sound.playing) Sound.pause(); else Sound.play(); };
@@ -170,7 +171,7 @@
   const lockInfo = () => { if (!Sound.bg || !Sound.playing) return; const e = new Date(T.end), t = T.run ? `小木屋・${NAME[T.mode]}到 ${e.getHours()}:${String(e.getMinutes()).padStart(2, '0')}` : '小木屋', k = t + Sound.idx; if (k !== shown) { shown = k; Sound.setInfo(t, cover()); } };
   setInterval(lockInfo, 1000);
   $('play').onclick = () => Tube.cur ? Tube.toggle() : Sound.playing ? Sound.pause() : Sound.play(); $('prev').onclick = () => Tube.cur ? Tube.prev() : Sound.step(-1); $('next').onclick = () => Tube.cur ? Tube.next() : Sound.step(1); $('track').onchange = e => { if (e.target.value !== 'yt') Sound.play(+e.target.value); };
-  $('rep').onclick = () => { if (Tube.cur) { Tube.repeat = !Tube.repeat; drawMusic(); return; } Sound.repeat = !Sound.repeat; save('rep', Sound.repeat); drawMusic(); }; $('amb').onclick = () => { Sound.ambience = !Sound.ambience; drawMusic(); };
+  $('rep').onclick = () => { if (Tube.cur) { Tube.repeat = !Tube.repeat; drawMusic(); return; } Sound.repeat = !Sound.repeat; save('rep', Sound.repeat); drawMusic(); }; $('amb').onclick = () => { Sound.ambience = !Sound.ambience; save('amb', Sound.ambience); drawMusic(); };
   const keepVol = () => save('vol', night ? { ...Sound.vol, ...night.mix } : Sound.vol); // 睡前模式的音量只是暫時的
   for (const k of ['music', 'fire', 'wind']) { const e = $('v-' + k); e.value = Sound.vol[k] * 100; e.oninput = () => { Sound.vol[k] = e.value / 100; if (k !== 'music' && !Sound.ambience) { Sound.ambience = true; drawMusic(); } Sound.applyVol(); if (k === 'music') Tube.volume(Sound.vol.music); keepVol(); }; }
   // 環境音調配：每種聲音各自調，也可以存成組合
@@ -394,7 +395,7 @@
   const KEEP = { // 每一項都要長得對才收
     name: str, act: v => ['work', 'read'].includes(v), look: v => ['boy', 'girl'].includes(v), when: v => v in WHEN, weather: v => [0, 1, 2, 3].includes(v), lamp: bool, tree: bool, rep: bool, track: v => Number.isInteger(v) && v >= 0, cur: v => v === null || str(v), wear: obj, kitty: v => obj(v) && Scene.coats().some(c => c[0] === v.coat) && (v.name === undefined || str(v.name)),
     cfg: v => obj(v) && ['focus', 'short', 'long', 'every'].every(k => v[k] === undefined || num(v[k]) && v[k] > 0 && v[k] <= 180), stat: v => obj(v) && (v.n === undefined || num(v.n) && num(v.m)), log: v => obj(v) && Object.entries(v).every(([k, r]) => /^\d+-\d+-\d+$/.test(k) && obj(r) && num(r.n) && num(r.m)), vol: obj, mix: v => arr(v) && v.every(m => arr(m) && str(m[0]) && obj(m[1])),
-    notes: v => arr(v) && v.every(n => obj(n) && str(n.id) && str(n.text) && bool(n.done) && num(n.t)), yt: v => arr(v) && v.every(y => obj(y) && str(y.id) && str(y.name) && str(y.url)), bond: v => obj(v) && num(v.p) && obj(v.gifts) && Object.values(v.gifts).every(q => obj(q) && num(q.n) && str(q.d)), mail: v => obj(v) && arr(v.box) && v.box.every(q => obj(q) && str(q.i) && str(q.d)), nightMin: num, nightMix: bool, tvLeft: bool, tvW: num, tvMin: bool, fold: bool
+    notes: v => arr(v) && v.every(n => obj(n) && str(n.id) && str(n.text) && bool(n.done) && num(n.t)), yt: v => arr(v) && v.every(y => obj(y) && str(y.id) && str(y.name) && str(y.url)), bond: v => obj(v) && num(v.p) && obj(v.gifts) && Object.values(v.gifts).every(q => obj(q) && num(q.n) && str(q.d)), mail: v => obj(v) && arr(v.box) && v.box.every(q => obj(q) && str(q.i) && str(q.d)), nightMin: num, nightMix: bool, amb: bool, tvLeft: bool, tvW: num, tvMin: bool, fold: bool
   };
   const bakReset = () => { $('bakAsk').hidden = $('bakErr').hidden = true; back = null; }; let back = null;
   $('bakBtn').onclick = () => { fromRec(); bakReset(); $('bak').showModal(); };
@@ -552,8 +553,9 @@
   const cheer = () => { const was = S.party; S.party = party(); if (S.party !== was && S.party && !night) say(hi(), 8); newYear(); };
   const WINTER_HI = '外面好冷，先烤一下火。'; let themeKey = '';
   const hi = () => { if (S.party) return S.party > 1 ? `${S.party} 新年快樂！` : '外面在放煙火，一起跨年吧。'; const t = Scene.theme(); return (S.dayTo ? t.helloDay : t.helloNight) || t.hello || WINTER_HI; }; // 有些主題的招呼語分白天和晚上
+  const WARM = { fire: ['爐火', '爐火的聲音'], fan: ['電風扇', '電風扇的風聲'], cicada: ['蟬鳴', '外面的蟬鳴'] };
   const label = (id, t) => $('spot-' + id).firstElementChild.textContent = t;
-  const applyTheme = k => { Scene.setTheme(themeKey = k); const t = Scene.theme(); if (S.weather === 3 && !(t.wx.length > 4)) { S.weather = 0; save('weather', 0); } label('tree', t.slotName); label('fire', t.fireName ? '壁爐：' + t.fireName : '壁爐：添柴'); label('pot', t.tea?.[0] || '茶壺：倒熱可可'); label('rug', t.fire ? '地毯：烤火' : '地毯：吹風'); document.querySelector('label[for=v-wind]').textContent = t.out && t.fx !== 'snow' ? '風聲' : '風雪'; $('scene').setAttribute('aria-label', `小木屋裡，一個人和一隻貓。目前佈置：${t.name}`); drawWeather(); };
+  const applyTheme = k => { Scene.setTheme(themeKey = k); const t = Scene.theme(); if (S.weather === 3 && !(t.wx.length > 4)) { S.weather = 0; save('weather', 0); } label('tree', t.slotName); label('fire', t.fireName ? '壁爐：' + t.fireName : '壁爐：添柴'); label('pot', t.tea?.[0] || '茶壺：倒熱可可'); Sound.warm = t.warm || 'fire'; MIXN.fire = WARM[Sound.warm][0]; for (const k of ['v-fire', 'm-fire']) $(k).labels[0].textContent = MIXN.fire; label('rug', t.fire ? '地毯：烤火' : '地毯：吹風'); document.querySelector('label[for=v-wind]').textContent = t.out && t.fx !== 'snow' ? '風聲' : '風雪'; $('scene').setAttribute('aria-label', `小木屋裡，一個人和一隻貓。目前佈置：${t.name}`); drawWeather(); };
   const q = new URLSearchParams(location.search).get('theme');
   if (q !== null) {
     const e = $('themeSel'), go = () => { applyTheme(e.value); history.replaceState(null, '', '?theme=' + e.value); say(hi()); };
@@ -566,4 +568,12 @@
   }
   S.party = party(); setInterval(cheer, 1000); // 每秒看一次，零點就會換
   Scene.start(); say(hi(), 8);
+  /* 環境音自動播放：第一次來的人預設開，之後照上次按的。瀏覽器規定要先碰過網頁才能出聲，所以不行的話等第一次點擊 */
+  if (load('amb', false)) {
+    const on = () => { if (!Sound.ambience) { Sound.ambience = true; drawMusic(); } else Sound.init(); setTimeout(() => Sound.ready && off(), 200); };
+    const tap = e => e.target.closest?.('#amb') ? off() : on(), EVS = ['click', 'touchend', 'keydown'], off = () => EVS.forEach(k => document.removeEventListener(k, tap, true));
+    EVS.forEach(k => document.addEventListener(k, tap, true));
+    let probe; try { probe = new (window.AudioContext || window.webkitAudioContext)(); } catch { }
+    setTimeout(() => { const ok = probe?.state === 'running'; probe?.close(); if (Sound.ambience) return; if (ok) on(); else if (rookie) say(`${hi()}\n點一下畫面，就能聽到${WARM[Sound.warm][1]}。`, 10); }, 400);
+  }
 }

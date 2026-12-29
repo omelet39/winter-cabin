@@ -29,3 +29,5 @@
 | night.mp3 | [Lisa Redfern](https://soundbible.com/2083-Crickets-Chirping-At-Night.html) | 公有領域 |
 
 更動：剪取片段、頭尾交疊成循環、調整音色和音量、轉成 MP3；爐火另外壓低了背景雜訊。
+
+`fan.mp3`（電風扇）和 `cicada.mp3`（蟬鳴）是自己用程式合成的，沒有使用別人的錄音。
