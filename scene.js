@@ -290,13 +290,13 @@ const Scene = (() => {
   }
   function drawWood() { if (!TH.fire) return; const n = Math.min(10, 3 + S.logs); for (let i = 0; i < n; i++) { const row = i < 4 ? 0 : i < 7 ? 1 : i < 9 ? 2 : 3, col = i - [0, 4, 7, 9][row], x = 319 + col * 7 + row * 3.5, y = 184 - row * 6; R(g, x, y, 7, 7, '#5e3428'); R(g, x + 1, y, 5, 6, '#d29a66'); R(g, x + 2, y + 2, 3, 2, '#a86a45'); } }
   function drawClock() { const d = new Date(), cx = 30, cy = 84; disc(g, cx, cy, 11, 11, '#4a2824'); disc(g, cx, cy, 10, 10, '#c58a59'); disc(g, cx, cy, 8, 8, '#f7ecd8'); for (let i = 0; i < 4; i++) R(g, cx + [0, 7, 0, -7][i], cy + [-7, 0, 7, 0][i], 1, 1, '#4a2824'); const m = d.getMinutes() / 60 * 6.283, h = (d.getHours() % 12 + d.getMinutes() / 60) / 12 * 6.283; line(g, cx, cy, cx + Math.sin(m) * 6, cy - Math.cos(m) * 6, '#4a2824'); line(g, cx, cy, cx + Math.sin(h) * 4, cy - Math.cos(h) * 4, '#b8453f'); }
-  // 公告木牌：時鐘正下方的深色小木牌，不寫字（使用者指定）；下緣要高過坐在書桌前的帽子頂
+  // 公告木牌：時鐘下方用麻繩吊著的深色小木牌，不寫字、貼一張小紙條（使用者選的）；下緣要高過坐在書桌前的帽子頂
   function drawNotice() {
-    const x = 16, y = 102, w = 28, h = 16;
-    if (S.nb === 'B') { line(g, x + 4, y, 30, y - 5, '#c9a06c'); line(g, x + w - 5, y, 30, y - 5, '#c9a06c'); R(g, 29, y - 6, 2, 2, '#e8c890'); } // 麻繩掛在釘子上
+    const x = 16, y = 106, w = 28, h = 16;
+    line(g, x + 4, y, 30, 98, '#c9a06c'); line(g, x + w - 5, y, 30, 98, '#c9a06c'); R(g, 29, 97, 2, 2, '#e8c890');
     R(g, x + 1, y + 2, w, h, 'rgba(30,12,20,.4)'); R(g, x, y, w, h, '#1f0f16'); R(g, x + 1, y + 1, w - 2, h - 2, '#4a2824'); R(g, x + 1, y + 1, w - 2, 1, '#7a4a38'); R(g, x + 1, y + h - 2, w - 2, 1, '#351a1c');
-    R(g, x + 1, y + 8, w - 2, 1, '#2b1518'); for (const [a, b, n] of [[6, 4, 9], [17, 5, 6], [4, 11, 7], [14, 12, 9]]) R(g, x + a, y + b, n, 1, '#5e362c'); // 兩片木板和木紋
-    if (S.nb !== 'B') for (const a of [2, w - 4]) for (const b of [3, h - 5]) R(g, x + a, y + b, 2, 2, '#d9a866'); // 四角銅釘
+    R(g, x + 1, y + 8, w - 2, 1, '#2b1518'); for (const [a, b, n] of [[4, 4, 8], [3, 11, 6], [10, 12, 4]]) R(g, x + a, y + b, n, 1, '#5e362c'); // 兩片木板和木紋
+    R(g, x + 17, y + 4, 8, 9, 'rgba(20,8,14,.45)'); R(g, x + 16, y + 3, 8, 9, '#fff3cf'); R(g, x + 19, y + 2, 2, 2, '#d2483f'); for (let k = 0; k < 3; k++) R(g, x + 17, y + 6 + k * 2, [6, 5, 3][k], 1, '#b08a70'); // 小紙條
   }
   function drawBoard() { const cs = ['#fff3cf', '#ffd0b0', '#cfe6ee', '#f7ecd8', '#ffe08f', '#d9ecc8']; for (let i = 0; i < Math.min(6, S.papers); i++) { const x = 350 + (i % 3) * 14, y = 66 + Math.floor(i / 3) * 15 + (i % 2); R(g, x, y, 12, 12, 'rgba(40,16,24,.35)'); R(g, x, y, 11, 11, cs[i]); R(g, x + 5, y, 2, 2, '#b8453f'); for (let k = 0; k < 3; k++) R(g, x + 2, y + 4 + k * 2, 7 - k, 1, '#9a7c6c'); } }
   function drawGram() {
