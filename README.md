@@ -25,4 +25,4 @@ Firebase JS SDK：Google LLC，Apache License 2.0。
 
 字型：俐方體11號（Cubic 11），SIL Open Font License 1.1，見 `OFL.txt`。
 
-樂器取樣：FluidR3 GM（Frank Wen），CC BY 3.0，見 `samples/CREDITS.md`。環境錄音：alex36917（雨，CC BY）、felix.blume（風，CC0）、ezwa（爐火）、Lisa Redfern（蟲鳴），出處同上。
+樂器取樣：FluidR3 GM（Frank Wen），CC BY 3.0，見 `samples/CREDITS.md`。環境錄音：alex36917（雨，CC BY）、felix.blume（風，CC0）、Luftrum（海浪，CC BY）、ezwa（爐火）、Lisa Redfern（蟲鳴），出處同上。

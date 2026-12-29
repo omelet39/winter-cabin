@@ -28,12 +28,12 @@ const Sound = (() => {
   const now = k => ambience && vol[k] && fade > .02 && ac.state === 'running', every = (a, b, f) => { const go = () => setTimeout(() => { f(); go(); }, (a + Math.random() * (b - a)) * 1000); go(); };
   /* 實地錄音。檔案是「一整圈再多接半秒」，所以從 .2 秒起取剛好一圈，頭尾一定接得上。
      同一段再疊一層速度、位置不同的，兩層要很久才會重合，聽不出在重複。載不到（離線、file://）才用 synth。 */
-  // 「爐火」這一條的聲音跟著佈置換：fire 爐火、fan 電風扇、cicada 蟬鳴
-  const warmG = { fire: null, fan: null, cicada: null }; let warm = 'fire';
+  // 「爐火」這一條的聲音跟著佈置換：fire 爐火、waves 海浪、cicada 蟬鳴
+  const warmG = { fire: null, waves: null, cicada: null }; let warm = 'fire';
   const setWarm = k => { warm = k in warmG ? k : 'fire'; if (!ac) return; if (!warmG[warm]) { warmG[warm] = ac.createGain(); warmG[warm].gain.value = 0; warmG[warm].connect(bus.fire); make[warm](); } for (const q in warmG) warmG[q]?.gain.setTargetAtTime(q === warm ? 1 : 0, ac.currentTime, .4); };
   const real = async (k, sec, vol, layers, fallback) => {
     try {
-      const q = await fetch(`samples/${k}.mp3?v=3`); if (!q.ok) throw 0; const b = await ac.decodeAudioData(await q.arrayBuffer());
+      const q = await fetch(`samples/${k}.mp3?v=4`); if (!q.ok) throw 0; const b = await ac.decodeAudioData(await q.arrayBuffer());
       const out = ac.createGain(); out.gain.setValueAtTime(0, ac.currentTime); out.gain.linearRampToValueAtTime(vol, ac.currentTime + 1.5); out.connect(k in warmG ? warmG[k] : bus[k === 'night' ? 'cricket' : k]);
       layers.forEach(([rate, at, v], i) => {
         const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.loop = true; s.loopStart = .2; s.loopEnd = .2 + sec; s.playbackRate.value = rate; g.gain.value = v; s.connect(g); s.start(0, .2 + at);
@@ -69,7 +69,7 @@ const Sound = (() => {
     for (let k = 0; k < 150; k++) { const at = Math.floor(Math.random() * (fd.length - 3000)), amp = .1 + Math.random() ** 4 * .8, len = 60 + Math.random() * 700; for (let i = 0; i < len; i++) fd[at + i] += (Math.random() * 2 - 1) * amp * Math.exp(-i / len * 6); }
     loop(fb).connect(warmG.fire);
     },
-    fan() { const g = ac.createGain(); g.gain.value = .3; chain(loop(noise), filt('lowpass', 700), g, warmG.fan); },
+    waves() { const g = ac.createGain(), o = ac.createOscillator(), m = ac.createGain(); g.gain.value = .17; o.frequency.value = .14; m.gain.value = .11; o.connect(m); m.connect(g.gain); o.start(); chain(loop(noise), filt('lowpass', 1100), g, warmG.waves); },
     cicada() { const g = ac.createGain(), o = ac.createOscillator(), m = ac.createGain(); g.gain.value = .32; o.frequency.value = 4; m.gain.value = .13; o.connect(m); m.connect(g.gain); o.start(); chain(loop(noise), filt('bandpass', 4600, 9), g, warmG.cicada); },
     wind() {
     const wf = ac.createBiquadFilter(); wf.type = 'bandpass'; wf.frequency.value = 420; wf.Q.value = 1.4; const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = .07; lg.gain.value = 220; lfo.connect(lg); lg.connect(wf.frequency); lfo.start();
@@ -84,7 +84,7 @@ const Sound = (() => {
   };
   const make = {
     fire: () => real('fire', 23.4922449, .9, [[1, 0, 1], [.93, 11, .4]], synth.fire),
-    fan: () => real('fan', 24, .9, [[1, 0, 1]], synth.fan),
+    waves: () => real('waves', 37.5, 1, [[1, 0, 1]], synth.waves),
     cicada: () => real('cicada', 36, 1, [[1, 0, 1]], synth.cicada),
     wind: () => real('wind', 12.2946032, .5, [[1, 0, .75], [.79, 6, .7]], synth.wind),
     rain: () => real('rain', 35, .78, [[1, 0, .75], [.91, 17, .6]], synth.rain),

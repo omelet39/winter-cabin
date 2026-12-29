@@ -27,7 +27,8 @@
 | wind.mp3 | [felix.blume](https://freesound.org/people/felix.blume/sounds/217506/)，Porrumentzio 編輯 | CC0 |
 | fire.mp3 | [ezwa](https://soundbible.com/1543-Fireplace.html) | 公有領域 |
 | night.mp3 | [Lisa Redfern](https://soundbible.com/2083-Crickets-Chirping-At-Night.html) | 公有領域 |
+| waves.mp3 | [Luftrum](https://freesound.org/people/Luftrum/sounds/48412/)，Porrumentzio 編輯 | [CC BY](https://creativecommons.org/licenses/by/4.0/) |
 
-更動：剪取片段、頭尾交疊成循環、調整音色和音量、轉成 MP3；爐火另外壓低了背景雜訊。
+更動：剪取片段、頭尾交疊成循環、調整音色和音量、轉成 MP3；爐火另外壓低了背景雜訊；海浪另外壓低了大浪和高音。
 
-`fan.mp3`（電風扇）和 `cicada.mp3`（蟬鳴）是自己用程式合成的，沒有使用別人的錄音。
+`cicada.mp3`（蟬鳴）是自己用程式合成的，沒有使用別人的錄音。

@@ -153,7 +153,7 @@
   for (const k of ['focus', 'short', 'long', 'every']) { const e = $('s-' + k); e.addEventListener('change', () => { const v = Math.round(+e.value); e.value = v ? Math.max(+e.min, Math.min(+e.max, v)) : cfg[k]; }); } // 不用瀏覽器的英文錯誤訊息，直接調回範圍內
 
   /* ===== 音樂 ===== */
-  const rookie = load('track', null) === null; if (rookie) { Object.assign(Sound.vol, { fire: .3, wind: 0 }); save('vol', Sound.vol); save('amb', true); } // 第一次來：只放三成的爐火（夏天是電風扇或蟬鳴）
+  const rookie = load('track', null) === null; if (rookie) { Object.assign(Sound.vol, { fire: .3, wind: 0 }); save('vol', Sound.vol); save('amb', true); } // 第一次來：只放三成的爐火（夏天是海浪或蟬鳴）
   for (const [k, v] of Object.entries(load('vol', {}))) if (k in Sound.vol && v >= 0 && v <= 1) Sound.vol[k] = v; Sound.repeat = load('rep', true); Sound.idx = Math.min(load('track', 0), Sound.builtin - 1); if (Sound.away(Sound.cur)) Sound.idx = 0;
   let ytOn = false; // 使用者剛從捷徑開了 YT Music；只影響唱機動畫，無法得知那邊的播放狀態
   const toggleMusic = () => { if (Tube.cur) Tube.toggle(); else if (ytOn && !Sound.playing) { ytOn = false; drawMusic(); } else if (Sound.playing) Sound.pause(); else Sound.play(); };
@@ -553,7 +553,7 @@
   const cheer = () => { const was = S.party; S.party = party(); if (S.party !== was && S.party && !night) say(hi(), 8); newYear(); };
   const WINTER_HI = '外面好冷，先烤一下火。'; let themeKey = '';
   const hi = () => { if (S.party) return S.party > 1 ? `${S.party} 新年快樂！` : '外面在放煙火，一起跨年吧。'; const t = Scene.theme(); return (S.dayTo ? t.helloDay : t.helloNight) || t.hello || WINTER_HI; }; // 有些主題的招呼語分白天和晚上
-  const WARM = { fire: ['爐火', '爐火的聲音'], fan: ['電風扇', '電風扇的風聲'], cicada: ['蟬鳴', '外面的蟬鳴'] };
+  const WARM = { fire: ['爐火', '爐火的聲音'], waves: ['海浪', '外面的海浪聲'], cicada: ['蟬鳴', '外面的蟬鳴'] };
   const label = (id, t) => $('spot-' + id).firstElementChild.textContent = t;
   const applyTheme = k => { Scene.setTheme(themeKey = k); const t = Scene.theme(); if (S.weather === 3 && !(t.wx.length > 4)) { S.weather = 0; save('weather', 0); } label('tree', t.slotName); label('fire', t.fireName ? '壁爐：' + t.fireName : '壁爐：添柴'); label('pot', t.tea?.[0] || '茶壺：倒熱可可'); Sound.warm = t.warm || 'fire'; MIXN.fire = WARM[Sound.warm][0]; for (const k of ['v-fire', 'm-fire']) $(k).labels[0].textContent = MIXN.fire; label('rug', t.fire ? '地毯：烤火' : '地毯：吹風'); document.querySelector('label[for=v-wind]').textContent = t.out && t.fx !== 'snow' ? '風聲' : '風雪'; $('scene').setAttribute('aria-label', `小木屋裡，一個人和一隻貓。目前佈置：${t.name}`); drawWeather(); };
   const q = new URLSearchParams(location.search).get('theme');
