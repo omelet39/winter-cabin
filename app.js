@@ -428,7 +428,7 @@
   /* ===== 備份 ===== */
   const obj = v => v && typeof v === 'object' && !Array.isArray(v), str = v => typeof v === 'string', num = v => Number.isFinite(v), bool = v => typeof v === 'boolean', arr = Array.isArray;
   const KEEP = { // 每一項都要長得對才收
-    name: str, act: v => ['work', 'read'].includes(v), look: v => ['boy', 'girl'].includes(v), when: v => v in WHEN, weather: v => [0, 1, 2, 3].includes(v), lamp: bool, tree: bool, ping: bool, tips: num, rep: v => bool(v) || ['one', 'group', 'all'].includes(v), track: v => Number.isInteger(v) && v >= 0, cur: v => v === null || str(v), wear: obj, kitty: v => obj(v) && Scene.coats().some(c => c[0] === v.coat) && (v.name === undefined || str(v.name)),
+    name: str, act: v => ['work', 'read'].includes(v), look: v => ['boy', 'girl'].includes(v), when: v => v in WHEN, weather: v => [0, 1, 2, 3].includes(v), lamp: bool, tree: bool, ping: bool, tips: num, news: str, rep: v => bool(v) || ['one', 'group', 'all'].includes(v), track: v => Number.isInteger(v) && v >= 0, cur: v => v === null || str(v), wear: obj, kitty: v => obj(v) && Scene.coats().some(c => c[0] === v.coat) && (v.name === undefined || str(v.name)),
     cfg: v => obj(v) && ['focus', 'short', 'long', 'every'].every(k => v[k] === undefined || num(v[k]) && v[k] > 0 && v[k] <= 180), stat: v => obj(v) && (v.n === undefined || num(v.n) && num(v.m)), log: v => obj(v) && Object.entries(v).every(([k, r]) => /^\d+-\d+-\d+$/.test(k) && obj(r) && num(r.n) && num(r.m)), vol: obj, mix: v => arr(v) && v.every(m => arr(m) && str(m[0]) && obj(m[1])), mix0: v => obj(v) && Object.entries(v).every(([k, m]) => k in MIX0 && arr(m) && str(m[0]) && obj(m[1]) && Object.values(m[1]).every(x => num(x) && x >= 0 && x <= 1)),
     notes: v => arr(v) && v.every(n => obj(n) && str(n.id) && str(n.text) && bool(n.done) && num(n.t)), yt: v => arr(v) && v.every(y => obj(y) && str(y.id) && str(y.name) && str(y.url)), bond: v => obj(v) && num(v.p) && obj(v.gifts) && Object.values(v.gifts).every(q => obj(q) && num(q.n) && str(q.d)), mail: v => obj(v) && arr(v.box) && v.box.every(q => obj(q) && str(q.i) && str(q.d)), nightMin: num, nightMix: bool, amb: bool, tvLeft: bool, tvW: num, tvMin: bool, fold: bool
   };
@@ -614,6 +614,11 @@
   }
   S.party = party(); setInterval(cheer, 1000); // 每秒看一次，零點就會換
   Scene.start(); say(hi(), 8);
+  /* 公告：每次打開都在左上角貼一張便條，按「收起」後同一則就不再出現（使用者選的樣式）。第一次來的人不貼，專注中也先不貼；「紀錄」裡可以重看 */
+  const news = $('news'), newsAt = () => { if (news.hidden) return; const box = document.querySelector('#corner')?.getBoundingClientRect(), bar = $('themeBar'), low = !bar.hidden ? bar.getBoundingClientRect().bottom : 0; news.style.top = Math.max(16, box && box.left < 340 || innerWidth < 641 ? box ? $('menuBtn').offsetParent ? $('menuBtn').getBoundingClientRect().bottom + scrollY + 14 : box.bottom + scrollY + 14 : 16 : 16, low ? low + scrollY + 14 : 0) + 'px'; };
+  const showNews = () => { const N = Story.NEWS; $('newsL').replaceChildren(...N.items.map(t => { const li = document.createElement('li'), s = document.createElement('span'); s.textContent = t; li.append(s); return li; })); $('newsD').textContent = N.date; news.hidden = false; newsAt(); };
+  $('newsOff').onclick = () => { news.hidden = true; save('news', Story.NEWS.id); }; $('newsBtn').onclick = () => { $('rec').close(); showNews(); $('newsOff').focus(); }; addEventListener('resize', newsAt);
+  if (rookie) save('news', Story.NEWS.id); else if (load('news', '') !== Story.NEWS.id && !focusing()) showNews();
   /* 環境音自動播放：第一次來的人預設開，之後照上次按的。瀏覽器規定要先碰過網頁才能出聲，所以不行的話等第一次點擊 */
   if (load('amb', false)) {
     const on = () => { if (!Sound.ambience) { Sound.ambience = true; drawMusic(); } else Sound.init(); setTimeout(() => Sound.ready && off(), 200); };
