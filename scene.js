@@ -13,7 +13,7 @@ const Scene = (() => {
   const S = {
     t: 0, fire: 1, lamp: true, tree: true, weather: 0, music: false, logs: 0, papers: 2,
     p: { x: 380, y: 261, dir: 1, pose: 'warm', path: [], cb: null, f: 0, cozy: false, swap: 0, sip: 0, thirst: 40 },
-    cat: { awake: 0 }, glow: 1, day: 0, dayTo: 0, door: 0, doorTo: 0, total: 0, days: {}, ev: null, parcel: 0,
+    cat: { awake: 0 }, glow: 1, day: 0, dayTo: 0, door: 0, doorTo: 0, total: 0, days: {}, ev: null, parcel: 0, party: 0,
     tw: 0, twTo: 0, twK: 'dusk', dim: 0, dimTo: 0, bond: 0, carry: null, mail: 0 // 晨昏、睡前變暗、貓的親近程度、貓叼著的東西、門口的信
   };
   // 清晨和黃昏：在白天的底子上換天色和光。amb 房間、beam 窗光、tint 蓋在風景上
@@ -205,7 +205,7 @@ const Scene = (() => {
     if (S.tw > 0) { const T = TWI[S.twK], k = S.weather === 1 ? .55 : 1; g.globalAlpha = S.tw * k; sky(T.sky); g.globalAlpha = S.tw; g.drawImage(dayImg, x, y); g.globalAlpha = S.tw * .3; R(g, x, y, w, h, T.tint); g.globalAlpha = 1; }
     if (S.weather === 1 || S.weather === 3) { const v = Math.max(dy, S.tw); if (v > 0) { g.globalAlpha = v * (TH.out ? .3 : .42); R(g, x, y, w, h, '#cfd8e0'); g.globalAlpha = 1; } } // 風雪（大雨）的白天：蓋一層霧，太陽就不會亮晃晃的
     scenery(x, y, w, h);
-    TH.sky?.(g, x, y, w, t, S); particles(x, y, w, h);
+    if (S.party) fireworks(x, y, w); TH.sky?.(g, x, y, w, t, S); particles(x, y, w, h);
     g.restore();
   }
   const mod = (a, n) => (a % n + n) % n;
@@ -221,6 +221,26 @@ const Scene = (() => {
     else if (fx === 'ghost') { for (let i = 0; i < (k ? 6 : 2); i++) { const q = f(i); TK.ghost(g, Math.round(x + mod(q[0] + t * (4 + i), w + 24) - 12), Math.round(y + h * .45 + q[1] * .3 + Math.sin(t * 1.4 + i) * 4), .35 + .3 * Math.sin(t * .8 + i * 2) ** 2, 1); } }
     else if (fx === 'skylantern') { if (S.day < .6 || S.tw > .5 && S.twK === 'dusk') for (let i = 0; i < (k ? 18 : 7); i++) { const q = f(i), py = mod(q[1] * 1.2 - t * (1.2 + q[2] * 2), h * .75), px = mod(q[0] + Math.sin(t * .2 + q[3]) * 6, w), z = q[2] > .55 ? 1 : 0; g.globalAlpha = .25; put(px - 2, py - 2, 7 + z, 8 + z, '#ffb545'); g.globalAlpha = 1; put(px, py, 3 + z, 3 + z, '#ffc56a'); put(px, py + 3 + z, 3 + z, 1, '#fff0b0'); } }
     else if (fx === 'cloud') { for (let i = 0; i < 5; i++) { const q = f(i), px = mod(q[0] + t * 2.4, w + 50) - 40, py = 8 + i * 6; g.globalAlpha = .5; put(px, py, 34, 4, '#8a9ab8'); put(px + 6, py - 2, 20, 2, '#a9b6cc'); g.globalAlpha = 1; } }
+  }
+  /* 跨年煙火：S.party 是 1（除夕夜只放煙火）或年份（元旦，另外排出數字） */
+  const DIGIT = ['111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001', '111100111001111', '111100111101111', '111001001001001', '111101111101111', '111101111001111'];
+  const BOOM = [['#ffd36a', '#fff3c4'], ['#ff7a8a', '#ffd0d6'], ['#7fd8ff', '#e2f7ff'], ['#9be88a', '#e6ffd8'], ['#d59bff', '#f3e2ff'], ['#ffa552', '#ffe6c0']];
+  function fireworks(x, y, w) {
+    const t = still ? 1.1 : S.t, year = S.party > 1 ? String(S.party) : '', show = still ? 0 : t % 20 - 13, at = (a, b, n) => { const s = Math.sin(a * 91.7 + b * 47.3 + n * 13.1) * 9173.3; return s - Math.floor(s); };
+    if (year && (still || show > 0 && show < 7)) { // 數字由一點一點的火花拼成，亮一陣子再往下落
+      const z = w > 60 ? 3 : 2, k = still ? 3 : show, gone = Math.max(0, k - 5), X = z > 2 ? [4, 16, 39, 51] : [12, 20, 29, 37];
+      if (z > 2 && S.day < .5 && S.tw < .5) { g.globalAlpha = Math.max(0, Math.min(1, k * 2) * (1 - gone / 2)); disc(g, x + 49, y + 14, 8, 8, '#1f3464'); g.globalAlpha = 1; } // 月亮先躲起來，免得擋到數字
+      for (const edge of [1, 0]) [...year].forEach((n, i) => { for (let j = 0; j < 15; j++) if (DIGIT[n][j] === '1') { const r = at(i, j, 5), on = k * 1.6 - i * .35 - r * .5; if (on < 0) continue; g.globalAlpha = Math.max(0, Math.min(1, on * 3) * (1 - gone / 2 * (1 + r * .6))); const px = x + X[i] + j % 3 * z, py = y + 7 + Math.floor(j / 3) * z + gone * gone * (2 + r * 3); if (edge) { R(g, px - 1, py - 1, z + 2, z + 2, '#1a2350'); continue; } R(g, px, py, z, z, on < .3 ? '#ffffff' : BOOM[i][0]); if (Math.sin(t * 9 + r * 40) > .5) R(g, px, py, 1, 1, '#ffffff'); } }); g.globalAlpha = 1; if (!still) return;
+    }
+    if (still && year) return;
+    for (let i = 0; i < 4; i++) {
+      const p = 2.7 + i * .55, u = (t + i * 1.3) / p, n = Math.floor(u), k = u - n, cx = x + 8 + at(n, i, 1) * (w - 16), cy = y + 9 + at(n, i, 2) * 15, [c, c2] = BOOM[Math.floor(at(n, i, 3) * 6)];
+      if (k < .24) { const q = k / .24, ry = y + 42 + (cy - y - 42) * (1 - (1 - q) ** 2); for (let j = 0; j < 4; j++) { g.globalAlpha = 1 - j * .24; R(g, cx, ry + j * 2, 1, 2, j ? c : '#ffffff'); } g.globalAlpha = 1; continue; }
+      const q = (k - .24) / .76, rad = (9 + at(n, i, 4) * 6) * (1 - (1 - q) ** 3), a = Math.min(1, (1 - q) * 1.6), m = 16, z = q < .55 ? 2 : 1;
+      if (q < .1) { g.globalAlpha = .5; disc(g, cx, cy, 4, 4, '#ffffff'); }
+      for (let j = 0; j < m * 2; j++) { const an = j / m * 6.283, rr = j < m ? rad : rad * .58, px = cx + Math.cos(an) * rr, py = cy + Math.sin(an) * rr * .92 + q * q * 7; g.globalAlpha = a * (q > .6 && Math.sin(t * 20 + j) > 0 ? .35 : 1); R(g, px, py, j < m ? z : 1, j < m ? z : 1, j < m ? c : c2); g.globalAlpha = a * .4; if (j < m) R(g, cx + Math.cos(an) * rr * .84, cy + Math.sin(an) * rr * .77 + q * q * 5, 1, 1, c); }
+      g.globalAlpha = 1;
+    }
   }
   function snowman(x, y, n) { // 累計 3、6、10 顆番茄各多一段
     if (n < 3) return; disc(g, x, y - 3, 4, 3, '#fff'); R(g, x - 4, y, 9, 1, '#9fb8d4'); if (n < 6) return; disc(g, x, y - 9, 3, 3, '#fff'); R(g, x, y - 9, 1, 1, '#3b1d20'); if (n < 10) return;

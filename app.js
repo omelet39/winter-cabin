@@ -541,8 +541,12 @@
   }
 
   /* ===== 主題：照今天的日期換；網址帶 ?theme= 時改成手動預覽 ===== */
+  // 跨年：12/31 晚上六點起窗外有煙火，元旦整天多了年份。網址帶 ?fireworks 可以先看
+  const early = new URLSearchParams(location.search).has('fireworks');
+  const party = (d = new Date()) => early ? d.getFullYear() + (d.getMonth() > 5) : d.getMonth() === 0 && d.getDate() === 1 ? d.getFullYear() : d.getMonth() === 11 && d.getDate() === 31 && d.getHours() >= 18 ? 1 : 0;
+  const cheer = () => { const was = S.party; S.party = party(); if (S.party !== was && S.party && !night) say(hi(), 8); };
   const WINTER_HI = '外面好冷，先烤一下火。'; let themeKey = '';
-  const hi = () => { const t = Scene.theme(); return (S.dayTo ? t.helloDay : t.helloNight) || t.hello || WINTER_HI; }; // 有些主題的招呼語分白天和晚上
+  const hi = () => { if (S.party) return S.party > 1 ? `${S.party} 新年快樂！` : '外面在放煙火，一起跨年吧。'; const t = Scene.theme(); return (S.dayTo ? t.helloDay : t.helloNight) || t.hello || WINTER_HI; }; // 有些主題的招呼語分白天和晚上
   const label = (id, t) => $('spot-' + id).firstElementChild.textContent = t;
   const applyTheme = k => { Scene.setTheme(themeKey = k); const t = Scene.theme(); if (S.weather === 3 && !(t.wx.length > 4)) { S.weather = 0; save('weather', 0); } label('tree', t.slotName); label('fire', t.fireName ? '壁爐：' + t.fireName : '壁爐：添柴'); label('pot', t.tea?.[0] || '茶壺：倒熱可可'); label('rug', t.fire ? '地毯：烤火' : '地毯：吹風'); document.querySelector('label[for=v-wind]').textContent = t.out && t.fx !== 'snow' ? '風聲' : '風雪'; $('scene').setAttribute('aria-label', `小木屋裡，一個人和一隻貓。目前佈置：${t.name}`); drawWeather(); };
   const q = new URLSearchParams(location.search).get('theme');
@@ -555,5 +559,6 @@
     applyTheme(themeOn());
     setInterval(() => { const k = themeOn(); if (k !== themeKey) { applyTheme(k); say(hi()); } }, 60000); // 開著過午夜也會換
   }
+  S.party = party(); setInterval(cheer, 1000); // 每秒看一次，零點就會換
   Scene.start(); say(hi(), 8);
 }
