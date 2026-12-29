@@ -50,6 +50,7 @@
     ['bed', '床：小睡', 506, 124, 68, 110, () => Scene.go(492, 216, () => { S.p.pose = 'sleep'; idle = 1e9; restless = STAY(); say(vary(['躺一下就好…', '床好軟。', '瞇一會兒。'])); })],
     ['lamp', '檯燈：開關', 12, 134, 20, 26, () => visit(26, 204, 'reach', () => { S.lamp = !S.lamp; save('lamp', S.lamp); Sound.fx('click'); say(S.lamp ? '亮一點比較好讀。' : '只留爐火的光。'); })],
     ['desk', '書桌：工作', 33, 138, 58, 64, () => { setAct('work'); say(T.run ? '繼續工作。' : '坐好了，按「開始」就專心。'); }],
+    ['notice', '公告欄：看公告', 7, 98, 46, 25, () => showNews()], // 不用走過去，坐著的人才不會被叫起來
     ['shelf', '書櫃：抽一本書', 262, 60, 38, 130, () => visit(284, 204, 'reach', () => { Sound.fx('page'); say(vary(Scene.theme().poems || POEMS), 9); }, 9)],
     ['fire', '壁爐：添柴', 330, 122, 50, 68, () => visit(355, 204, 'reach', () => { S.fire = 1; S.glow = 1.18; if (Sound.warm === 'fire') Sound.fx('log'); say(vary(Scene.theme().log || ['添了柴，火又旺起來了。'])); })],
     ['cal', '月曆：專注紀錄', 587, 50, 29, 37, () => openRec()],

@@ -290,6 +290,20 @@ const Scene = (() => {
   }
   function drawWood() { if (!TH.fire) return; const n = Math.min(10, 3 + S.logs); for (let i = 0; i < n; i++) { const row = i < 4 ? 0 : i < 7 ? 1 : i < 9 ? 2 : 3, col = i - [0, 4, 7, 9][row], x = 319 + col * 7 + row * 3.5, y = 184 - row * 6; R(g, x, y, 7, 7, '#5e3428'); R(g, x + 1, y, 5, 6, '#d29a66'); R(g, x + 2, y + 2, 3, 2, '#a86a45'); } }
   function drawClock() { const d = new Date(), cx = 30, cy = 84; disc(g, cx, cy, 11, 11, '#4a2824'); disc(g, cx, cy, 10, 10, '#c58a59'); disc(g, cx, cy, 8, 8, '#f7ecd8'); for (let i = 0; i < 4; i++) R(g, cx + [0, 7, 0, -7][i], cy + [-7, 0, 7, 0][i], 1, 1, '#4a2824'); const m = d.getMinutes() / 60 * 6.283, h = (d.getHours() % 12 + d.getMinutes() / 60) / 12 * 6.283; line(g, cx, cy, cx + Math.sin(m) * 6, cy - Math.cos(m) * 6, '#4a2824'); line(g, cx, cy, cx + Math.sin(h) * 4, cy - Math.cos(h) * 4, '#b8453f'); }
+  // 公告欄：時鐘正下方，下緣要高過坐在書桌前的帽子頂。「公告」兩字是 Cubic 11 的點陣，每列一個 11 位元的數
+  const GONG = [120, 260, 260, 514, 514, 1105, 1105, 132, 132, 278, 484], GAO = [288, 288, 510, 544, 1056, 2047, 0, 508, 260, 260, 508];
+  function drawNotice() {
+    const x = 7, y = 98, w = 46, h = 25, word = (gx, gy, col) => [GONG, GAO].forEach((G, k) => G.forEach((n, r) => { for (let i = 0; i < 11; i++) if (n >> 10 - i & 1) R(g, gx + k * 12 + i, gy + r, 1, 1, col); }));
+    R(g, x + 1, y + 2, w, h, 'rgba(30,12,20,.4)'); R(g, x, y, w, h, '#4a2824'); R(g, x + 1, y + 1, w - 2, h - 2, '#c58a59'); R(g, x + 1, y + h - 2, w - 2, 1, '#8f573d');
+    if (S.nb !== 'B') { // 軟木板＋一張寫著公告的紙
+      R(g, x + 3, y + 3, w - 6, h - 6, '#9a6440'); for (let i = 0; i < 14; i++) R(g, x + 4 + i * 17 % 38, y + 4 + i * 7 % 17, 1, 1, '#b57a4e');
+      R(g, x + 10, y + 5, 27, 16, 'rgba(40,16,24,.35)'); R(g, x + 9, y + 4, 27, 16, '#fff3cf'); word(x + 11, y + 7, '#5a2f2a'); R(g, x + 22, y + 3, 2, 2, '#d2483f');
+      R(g, x + 4, y + 5, 4, 5, '#cfe6ee'); R(g, x + 4, y + 13, 4, 5, '#ffd0b0'); R(g, x + 38, y + 6, 4, 5, '#ffe08f'); R(g, x + 38, y + 14, 4, 4, '#d9ecc8');
+    } else { // 木牌標題＋下面一條紙
+      R(g, x + 2, y + 2, w - 4, 13, '#5a2f2a'); word(x + 12, y + 3, '#ffe6b0'); R(g, x + 4, y + 8, 3, 1, '#c58a59'); R(g, x + w - 7, y + 8, 3, 1, '#c58a59');
+      R(g, x + 3, y + 16, w - 6, 7, '#fff3cf'); R(g, x + 5, y + 18, 3, 1, '#d2483f'); R(g, x + 9, y + 18, 28, 1, '#c0594e'); R(g, x + 5, y + 20, 3, 1, '#9a7c6c'); R(g, x + 9, y + 20, 22, 1, '#9a7c6c');
+    }
+  }
   function drawBoard() { const cs = ['#fff3cf', '#ffd0b0', '#cfe6ee', '#f7ecd8', '#ffe08f', '#d9ecc8']; for (let i = 0; i < Math.min(6, S.papers); i++) { const x = 350 + (i % 3) * 14, y = 66 + Math.floor(i / 3) * 15 + (i % 2); R(g, x, y, 12, 12, 'rgba(40,16,24,.35)'); R(g, x, y, 11, 11, cs[i]); R(g, x + 5, y, 2, 2, '#b8453f'); for (let k = 0; k < 3; k++) R(g, x + 2, y + 4 + k * 2, 7 - k, 1, '#9a7c6c'); } }
   function drawGram() {
     g.save(); g.translate(0, 12);
@@ -638,7 +652,7 @@ const Scene = (() => {
   }
   let focus = null; // [x, y, 寬, 高]：小視窗只看得到這塊，其他地方不畫
   function render() {
-    g.drawImage(bg, -PAD, -TOP); drawWindow(); drawDoor(); wires(); drawClock(); at(g, 'fire', () => { drawFlame(); drawWood(); }); at(g, 'gram', () => { drawBoard(); drawGram(); }); at(g, 'shelf', drawBooks); at(g, 'jars', drawStars); drawCalendar();
+    g.drawImage(bg, -PAD, -TOP); drawWindow(); drawDoor(); wires(); drawClock(); drawNotice(); at(g, 'fire', () => { drawFlame(); drawWood(); }); at(g, 'gram', () => { drawBoard(); drawGram(); }); at(g, 'shelf', drawBooks); at(g, 'jars', drawStars); drawCalendar();
     const p = S.p, q = [];
     q.push([200, () => at(g, 'desk', drawSeat)], [181, () => at(g, 'tree', drawTree)], [234, () => { drawBed(); if (p.pose === 'sleep') drawPerson(); }], [214, () => at(g, 'cattree', drawCatTree)], [NEST.y, drawNest], [180, drawMail], [cat.at === 'desk' || cat.jump && cat.jump.at === 'desk' ? 199 : cat.at === 'bed' || cat.jump && cat.jump.at === 'bed' ? 235 : cat.at === 'nest' || cat.jump && cat.jump.at === 'nest' ? NEST.y + 1 : cat.at !== 'floor' || cat.jump ? 215 : Math.max(cat.y, 214.5), () => inNest() || drawCat()], [255, () => at(g, 'table', drawTable)], [254, () => at(g, 'chair', () => { drawChairBack(); if (p.pose === 'read') drawPerson(); drawChairFront(); })]);
     if (p.pose === 'work') q.push([201, () => at(g, 'desk', drawPerson)]); else if (p.pose !== 'sleep' && p.pose !== 'read') q.push([p.y, drawPerson]);
