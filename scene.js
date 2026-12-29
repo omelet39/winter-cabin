@@ -499,7 +499,7 @@ const Scene = (() => {
   function catHold(sec) { S.carry = null; if (cat.jump) { cat.x = cat.jump.x1; cat.y = cat.jump.y1; cat.at = cat.jump.at; cat.jump = null; } cat.path = []; cat.cb = null; if (cat.pose !== 'sleep') cat.pose = 'sit'; cat.rest = sec; return [cat.x, cat.y, cat.at]; }
   function catStep(dt) {
     if (cat.awake > 0) { cat.awake -= dt; if (cat.awake <= 0) { cat.pose = 'sit'; cat.rest = 4; } return; }
-    if (cat.jump) { const j = cat.jump; j.k = Math.min(1, j.k + dt / .42); cat.x = j.x0 + (j.x1 - j.x0) * j.k; cat.y = j.y0 + (j.y1 - j.y0) * j.k - Math.sin(j.k * 3.14) * 13; if (j.k >= 1) { cat.x = j.x1; cat.y = j.y1; cat.at = j.at; cat.jump = null; } }
+    if (cat.jump) { const j = cat.jump, n = j.at === 'nest' || cat.at === 'nest'; j.k = Math.min(1, j.k + dt / (n ? .6 : .42)); cat.x = j.x0 + (j.x1 - j.x0) * j.k; cat.y = j.y0 + (j.y1 - j.y0) * j.k - Math.sin(j.k * 3.14) * (n ? 18 : 13); if (j.k >= 1) { cat.x = j.x1; cat.y = j.y1; cat.at = j.at; cat.jump = null; } }
     else if (cat.pose === 'walk') {
       const n = cat.path[0];
       if (!n) { cat.pose = 'sit'; cat.rest = 5; const cb = cat.cb; cat.cb = null; if (cb) cb(); return; }
@@ -547,7 +547,8 @@ const Scene = (() => {
     cols(25, top, bot, (i, u) => u < 11 && SEAM.some(v => Math.abs(i - Math.round(v * (1 - u * .012))) < 1) ? (u < 1 ? '#dda56a' : '#e6b67c') : u < 4 ? '#fff6e0' : u < 8 ? '#fde6c0' : Math.abs(i) > 21 ? '#eebf86' : '#fbdcae');
     cols(16, k => Y - 5 - 10 * arc(k), bot, (i, u) => u < 1 ? '#a8703f' : u < 3 ? '#cf9558' : u < 5 ? '#eebf86' : '#ffe3ae'); return cv2; // 睡出來的凹窩
   });
-  const inNest = () => cat.at === 'nest' || cat.jump && cat.jump.at === 'nest';
+  // 進出都要跳過前緣：在筐外那半段畫在前緣前面，越過之後才畫到後面
+  const inNest = () => cat.jump ? cat.jump.at === 'nest' ? cat.jump.k > .55 : cat.at === 'nest' && cat.jump.k < .45 : cat.at === 'nest';
   function drawNest() { nestArt.forEach((a, front) => { if (front && inNest()) drawCat(); g.drawImage(a, NEST.x - 30, NEST.y - 30); }); }
   function drawCat() {
     const t = S.t, { x, y } = cat, happy = cat.awake > 0, pose = happy ? 'happy' : cat.pose;
@@ -599,7 +600,7 @@ const Scene = (() => {
   function render() {
     g.drawImage(bg, -PAD, -TOP); drawWindow(); drawDoor(); wires(); drawClock(); at(g, 'fire', () => { drawFlame(); drawWood(); }); at(g, 'gram', () => { drawBoard(); drawGram(); }); at(g, 'shelf', drawBooks); at(g, 'jars', drawStars); drawCalendar();
     const p = S.p, q = [];
-    q.push([200, () => at(g, 'desk', drawSeat)], [181, () => at(g, 'tree', drawTree)], [234, () => { drawBed(); if (p.pose === 'sleep') drawPerson(); }], [214, () => at(g, 'cattree', drawCatTree)], [NEST.y, drawNest], [180, drawMail], [cat.at === 'desk' || cat.jump && cat.jump.at === 'desk' ? 199 : cat.at === 'bed' || cat.jump && cat.jump.at === 'bed' ? 235 : cat.at !== 'floor' || cat.jump ? 215 : Math.max(cat.y, 214.5), () => inNest() || drawCat()], [255, () => at(g, 'table', drawTable)], [254, () => at(g, 'chair', () => { drawChairBack(); if (p.pose === 'read') drawPerson(); drawChairFront(); })]);
+    q.push([200, () => at(g, 'desk', drawSeat)], [181, () => at(g, 'tree', drawTree)], [234, () => { drawBed(); if (p.pose === 'sleep') drawPerson(); }], [214, () => at(g, 'cattree', drawCatTree)], [NEST.y, drawNest], [180, drawMail], [cat.at === 'desk' || cat.jump && cat.jump.at === 'desk' ? 199 : cat.at === 'bed' || cat.jump && cat.jump.at === 'bed' ? 235 : cat.at === 'nest' || cat.jump && cat.jump.at === 'nest' ? NEST.y + 1 : cat.at !== 'floor' || cat.jump ? 215 : Math.max(cat.y, 214.5), () => inNest() || drawCat()], [255, () => at(g, 'table', drawTable)], [254, () => at(g, 'chair', () => { drawChairBack(); if (p.pose === 'read') drawPerson(); drawChairFront(); })]);
     if (p.pose === 'work') q.push([201, () => at(g, 'desk', drawPerson)]); else if (p.pose !== 'sleep' && p.pose !== 'read') q.push([p.y, drawPerson]);
     q.sort((a, c) => a[0] - c[0]).forEach(e => e[1]()); light(); emissive(); drawDraft(); if (S.dim > 0) { g.globalAlpha = S.dim * .34; R(g, -PAD, -TOP, CW, H, '#0a0716'); g.globalAlpha = 1; }
   }
