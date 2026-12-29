@@ -340,16 +340,16 @@ const Scene = (() => {
   const extra = [[38, 34], [31, 60], [45, 52], [26, 90], [50, 84], [36, 74], [20, 122], [48, 112], [30, 104], [58, 126], [40, 90], [28, 68], [52, 100], [14, 126], [44, 124], [36, 110]];
   function drawTree() { if (TH.slot) { g.drawImage(slotC, 378, 70); return; } disc(g, 432, 211, 34, 5, 'rgba(30,12,20,.38)'); g.drawImage(treeC, 394, 66); extra.slice(0, S.total).forEach(([x, y], i) => { const c = ['#f3c4ea', '#ffd36a', '#8fd6ef', '#ff8a6a'][i % 4]; R(g, 394 + x, 66 + y, 4, 4, c); R(g, 395 + x, 67 + y, 1, 1, '#fff'); R(g, 395 + x, 65 + y, 1, 1, '#f0dcc0'); });
     for (const [x, y, w, h, c, r] of [[398, 197, 17, 14, '#b8453f', '#f0dcc0'], [437, 194, 20, 17, '#35616b', '#ffd36a'], [417, 203, 12, 9, '#e9c27c', '#b8453f']]) { R(g, x, y, w, h, c); R(g, x, y, w, 2, 'rgba(255,240,210,.3)'); R(g, x + w / 2 - 1, y, 3, h, r); R(g, x, y + h / 2 - 1, w, 2, r); R(g, x + w / 2 - 3, y - 2, 3, 2, r); R(g, x + w / 2 + 1, y - 2, 3, 2, r); R(g, x, y + h - 1, w, 1, '#3a1f1f'); } }
-  function drawBulbs() { const cs = ['#ff6a55', '#ffd36a', '#7fe0ff', '#9df08a']; if (!S.tree) return; if (TH.slot) { g.save(); g.translate(432, 210); TH.emit?.(g, S.t); g.restore(); return; } bulbs.forEach(([x, y, c], i) => { if (still || Math.sin(S.t * 2.2 + i * 1.7) > -.55) R(g, 394 + x, 66 + y, 2, 2, cs[c]); });
+  function drawBulbs() { const cs = ['#ff6a55', '#ffd36a', '#7fe0ff', '#9df08a']; if (TH.slot) { g.save(); g.translate(432, 210); TH.emit?.(g, S.t); g.restore(); return; } bulbs.forEach(([x, y, c], i) => { if (still || Math.sin(S.t * 2.2 + i * 1.7) > -.55) R(g, 394 + x, 66 + y, 2, 2, cs[c]); });
   }
   const wireY = x => 1 + Math.sin(((x + 1194) / 120 % 1) * 3.14) * 9, hidden = x => x > 318 && x < 392; // 煙囪前不掛
   const LIT = ['bulb', 'lantern', 'round', 'paper', 'pumpkin', 'ghost'];
   function drawString(lit) {
-    const [kind, cs] = TH.string || ['bulb', ['#ff6a55', '#ffd36a', '#7fe0ff', '#9df08a']]; if (lit !== LIT.includes(kind) || (lit && !S.tree && kind === 'bulb')) return;
+    const [kind, cs] = TH.string || ['bulb', ['#ff6a55', '#ffd36a', '#7fe0ff', '#9df08a']]; if (lit !== LIT.includes(kind)) return;
     const gap = { bulb: 12, flag: 12, lantern: 36, round: 24, paper: 28, pumpkin: 26, ghost: 30, sachet: 26 }[kind];
     for (let x = 6 - 12 * 16, i = 0; x < XR; x += gap, i++) {
-      if (hidden(x)) continue; const y = Math.round(wireY(x)) + 1, c = cs[i % cs.length], on = S.tree, sw = still ? 0 : Math.round(Math.sin(S.t * 1.1 + i) * .8);
-      if (kind === 'bulb') R(g, x, y, 2, 3, Math.sin(S.t * 1.6 + i * 2.1) > -.6 || still ? c : '#6a4a3a');
+      if (hidden(x)) continue; const y = Math.round(wireY(x)) + 1, c = cs[i % cs.length], on = S.string, sw = still ? 0 : Math.round(Math.sin(S.t * 1.1 + i) * .8);
+      if (kind === 'bulb') R(g, x, y, 2, 3, on && (Math.sin(S.t * 1.6 + i * 2.1) > -.6 || still) ? c : on ? '#6a4a3a' : '#4a3230');
       else if (kind === 'flag') for (let k = 0; k < 9; k++) { const w = 9 - k; R(g, x - w / 2, y + k, w, 1, c); if (k > 6) break; }
       else if (kind === 'sachet') TK.sachet(g, x + sw, y + 4, c, '#ffe9b0');
       else { if (lit && on) { g.globalAlpha = .16; disc(g, x + sw, y + 9, 13, 11, kind === 'ghost' ? '#9af0b8' : '#ffc070'); g.globalAlpha = 1; } const dim = on ? 1 : .55; g.globalAlpha = dim;
@@ -633,7 +633,7 @@ const Scene = (() => {
     glow(355, 178, 250 * fl * (.75 + f * .25), f1, .62 * f, .8); glow(355, 170, 105 * fl, f2, .75 * f, .85);
     glow(NEST.x, NEST.y - 8, 40, '#ffb870', .42, .8);
     if (S.lamp) { glow(22, 148, 66, '#ffc878', .8); glow(56, 150, 32, '#a8c8e0', .4); }
-    if (S.tree) { glow(228, 108, 82, TH.slotGlow || '#e89a78', .5, 1.1); if (!TH.slot) glow(228, 44, 24, '#ffd890', .6); }
+    glow(228, 108, 82, TH.slotGlow || '#e89a78', .5, 1.1); if (!TH.slot) glow(228, 44, 24, '#ffd890', .6);
     glow(66, 128, 84, '#e0a070', .5); for (const x of [-120, -46]) { glow(x, 78, 78, '#f0b070', .72, 1.15); glow(x, 72, 30, '#ffe2ae', .7); } glow(-83, 128, 74, '#f0b070', .5, 1.1); glow(538, 84, 92, '#e8a468', .62); glow(540, 178, 74, '#e0a070', .5); glow(602, 118, 66, '#e0a070', .42); glow(324, 98, 30, '#ffc070', .4); glow(385, 98, 24, '#ffc070', .35);
     const beam = S.tw ? mix([255, 240, 205], TWI[S.twK].beam, S.tw) : mix([111, 143, 192], [255, 240, 205], S.day); l.fillStyle = beam; l.globalAlpha = .28 + S.day * (S.weather === 2 ? .3 : .08) + S.tw * .14; l.beginPath(); l.moveTo(130, 114); l.lineTo(196, 114); l.lineTo(232, 290); l.lineTo(120, 290); l.fill(); l.globalAlpha = 1;
     if (S.door > 0) { // 門外的光斜照進地板
@@ -654,7 +654,7 @@ const Scene = (() => {
     for (const x of [536]) { R(g, x - 2, 58, 9, 2, '#3a1f1f'); R(g, x - 1, 60, 7, 9, '#e9a34f'); R(g, x + 1, 62, 3, 5, '#fff3c4'); R(g, x - 2, 69, 9, 2, '#3a1f1f'); }
     R(g, 60, 113, 5, 7, '#ffc266'); R(g, 61, 115 + (still || Math.sin(t * 5) > 0 ? 0 : 1), 3, 4, '#fff3c4'); drawString(true); g.save(); // 樹靠牆後，人會從前面走過，燈泡要讓開人的位置
     const P = S.p; if (P.pose !== 'read' && P.pose !== 'sleep' && P.pose !== 'work' && Math.abs(P.x - 228) < 55) { g.beginPath(); g.rect(-PAD, -TOP, CW, H); g.rect(Math.round(P.x) - 14, Math.round(P.y) - 58, 28, 58); g.clip('evenodd'); }
-    at(g, 'tree', () => { drawBulbs(); if (S.tree && !TH.slot) { R(g, 430, 70, 5, 11, '#ffe08a'); R(g, 426, 74, 13, 3, '#ffe08a'); R(g, 431, 73, 3, 3, '#fff'); } }); g.restore();
+    at(g, 'tree', () => { drawBulbs(); if (!TH.slot) { R(g, 430, 70, 5, 11, '#ffe08a'); R(g, 426, 74, 13, 3, '#ffe08a'); R(g, 431, 73, 3, 3, '#fff'); } }); g.restore();
   }
 
   function drawMail() { // 門口地上的信
@@ -703,5 +703,6 @@ const Scene = (() => {
     const dt = Math.min(.2, (now - last) / 1000); last = now; step(dt); if (focus) for (const c of [g, l]) { c.save(); c.beginPath(); c.rect(...focus); c.clip(); } render(); if (focus) { g.restore(); l.restore(); } hooks.forEach(f => f(dt)); }
   // 換裝視窗裡的貓：畫在傳進來的小畫布上
   const paintCat = (cv2, k, nk) => { const [t1, c1] = mk(34, 34), [t2, c2] = mk(34, 34), c = cv2.getContext('2d'); c1.translate(17, 31); const t = S.t; S.t = 1; catArt(c1, 'sit', COATS[k], nk, { f: 0 }); S.t = t; c2.drawImage(t1, 0, 0); c2.globalCompositeOperation = 'source-in'; c2.fillStyle = '#2b1420'; c2.fillRect(0, 0, 34, 34); c.clearRect(0, 0, 34, 34); for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) c.drawImage(t2, x, y); c.drawImage(t1, 0, 0); };
-  return { S, setLook, setCat, paintCat, coats: () => Object.entries(COATS).map(([k, v]) => [k, v.name]), setTheme, theme: () => TH, themes: () => Object.entries(TK.T).map(([k, t]) => [k, t.name]), catGo, catHold, catPose, free, blocked, spot, FLOOR, PAD, TOP, XR, CW, H, LANE, go, anchor, onFrame: f => hooks.push(f), tick: step, view, start: () => view(window), set focus(r) { focus = r; } };
+  const canLight = () => LIT.includes(TH.string?.[0] || 'bulb'); // 旗子和香包本來就不會亮
+  return { S, canLight, setLook, setCat, paintCat, coats: () => Object.entries(COATS).map(([k, v]) => [k, v.name]), setTheme, theme: () => TH, themes: () => Object.entries(TK.T).map(([k, t]) => [k, t.name]), catGo, catHold, catPose, free, blocked, spot, FLOOR, PAD, TOP, XR, CW, H, LANE, go, anchor, onFrame: f => hooks.push(f), tick: step, view, start: () => view(window), set focus(r) { focus = r; } };
 })();

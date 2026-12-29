@@ -75,10 +75,12 @@
     }],
     ['gram', '唱機：播放音樂', 436, 106, 50, 84, () => visit(460, 204, 'reach', () => { if (Tube.cur) { const was = Tube.playing; toggleMusic(); say(was ? '唱針抬起來了。' : '繼續放。'); return; } const y = ytOn; toggleMusic(); say(y && !Sound.playing ? '唱針抬起來了。YT Music 要到它的分頁暫停。' : Sound.playing ? `正在放〈${Sound.cur.name}〉` : '唱針抬起來了。'); })],
     ['board', '備忘板：寫便條', 436, 58, 52, 44, () => { openDock(); $('draft').focus({ preventScroll: innerWidth > 899 }); visit(462, 204, 'reach', () => { const n = notes.filter(x => !x.done).length; say(n ? `板子上還有 ${n} 張便條。` : '板子是空的，真清爽。'); }); }],
-    ['tree', '聖誕樹：燈飾', 196, 34, 64, 146, () => visit(207, 204, 'reach', () => { S.tree = !S.tree; save('tree', S.tree); Sound.fx('click'); say(S.tree ? '燈亮了，真漂亮。' : '燈關了，先休息一下。'); })]
+    ['string', '燈串：關燈', -187, -2, 880, 26, () => { S.string = !S.string; save('string', S.string); stringSpot(); Sound.fx('click'); say(S.string ? '燈串亮了，真漂亮。' : '燈串關了，先休息一下。'); }], // 只管天花板的燈串；不用走過去
+    ['tree', '聖誕樹：看看', 196, 34, 64, 146, () => visit(207, 204, 'stand', () => say(vary(['今天也很漂亮。', '站在這裡看一下，心情就變好了。'])))] // 樹上的燈固定亮著，沒有開關（使用者要求）
   ];
+  const stringSpot = () => { const b = $('spot-string'); b.hidden = !Scene.canLight(); b.style.display = b.hidden ? 'none' : ''; b.firstElementChild.textContent = S.string ? '燈串：關燈' : '燈串：開燈'; };
   const used = new Set(); // 這次點過的東西
-  for (const [id, name, x, y, w, h, fn] of items) { const b = document.createElement('button'), s = document.createElement('span'); b.id = 'spot-' + id; s.textContent = name; b.append(s); b.style.cssText = `left:${(x + Scene.PAD) / Scene.CW * 100}%;top:${(y + Scene.TOP) / Scene.H * 100}%;width:${w / Scene.CW * 100}%;height:${h / Scene.H * 100}%`; if (id === 'tree') s.style.bottom = '80%'; b.onclick = e => { e.stopPropagation(); if (!drag.moved) { pan = 0; used.add(id); b.classList.add('hit'); $('spots').classList.add('still'); wake(); fn(); } }; b.onpointerleave = b.onblur = () => b.classList.remove('hit'); $('spots').append(b); }
+  for (const [id, name, x, y, w, h, fn] of items) { const b = document.createElement('button'), s = document.createElement('span'); b.id = 'spot-' + id; s.textContent = name; b.append(s); b.style.cssText = `left:${(x + Scene.PAD) / Scene.CW * 100}%;top:${(y + Scene.TOP) / Scene.H * 100}%;width:${w / Scene.CW * 100}%;height:${h / Scene.H * 100}%`; if (id === 'tree') s.style.bottom = '80%'; if (id === 'string') s.style.cssText = 'bottom:auto;top:100%'; b.onclick = e => { e.stopPropagation(); if (!drag.moved) { pan = 0; used.add(id); b.classList.add('hit'); $('spots').classList.add('still'); wake(); fn(); } }; b.onpointerleave = b.onblur = () => b.classList.remove('hit'); $('spots').append(b); }
   $('stage').addEventListener('pointermove', () => $('spots').classList.remove('still')); // 點完東西後滑鼠沒動，就別讓別的物品名稱冒出來蓋住對話框
 
   /* ===== 待機：沒在專注時，一件事做 5 分鐘左右再換下一件。每次起身都有目的，不在地板上亂逛 ===== */
@@ -432,7 +434,7 @@
   /* ===== 備份 ===== */
   const obj = v => v && typeof v === 'object' && !Array.isArray(v), str = v => typeof v === 'string', num = v => Number.isFinite(v), bool = v => typeof v === 'boolean', arr = Array.isArray;
   const KEEP = { // 每一項都要長得對才收
-    name: str, act: v => ['work', 'read'].includes(v), look: v => ['boy', 'girl'].includes(v), when: v => v in WHEN, weather: v => [0, 1, 2, 3].includes(v), lamp: bool, tree: bool, ping: bool, tips: num, news: str, rep: v => bool(v) || ['one', 'group', 'all'].includes(v), track: v => Number.isInteger(v) && v >= 0, cur: v => v === null || str(v), wear: obj, kitty: v => obj(v) && Scene.coats().some(c => c[0] === v.coat) && (v.name === undefined || str(v.name)),
+    name: str, act: v => ['work', 'read'].includes(v), look: v => ['boy', 'girl'].includes(v), when: v => v in WHEN, weather: v => [0, 1, 2, 3].includes(v), lamp: bool, tree: bool, string: bool, ping: bool, tips: num, news: str, rep: v => bool(v) || ['one', 'group', 'all'].includes(v), track: v => Number.isInteger(v) && v >= 0, cur: v => v === null || str(v), wear: obj, kitty: v => obj(v) && Scene.coats().some(c => c[0] === v.coat) && (v.name === undefined || str(v.name)),
     cfg: v => obj(v) && ['focus', 'short', 'long', 'every'].every(k => v[k] === undefined || num(v[k]) && v[k] > 0 && v[k] <= 180), stat: v => obj(v) && (v.n === undefined || num(v.n) && num(v.m)), log: v => obj(v) && Object.entries(v).every(([k, r]) => /^\d+-\d+-\d+$/.test(k) && obj(r) && num(r.n) && num(r.m)), vol: obj, mix: v => arr(v) && v.every(m => arr(m) && str(m[0]) && obj(m[1])), mix0: v => obj(v) && Object.entries(v).every(([k, m]) => k in MIX0 && arr(m) && str(m[0]) && obj(m[1]) && Object.values(m[1]).every(x => num(x) && x >= 0 && x <= 1)),
     notes: v => arr(v) && v.every(n => obj(n) && str(n.id) && str(n.text) && bool(n.done) && num(n.t)), yt: v => arr(v) && v.every(y => obj(y) && str(y.id) && str(y.name) && str(y.url)), bond: v => obj(v) && num(v.p) && obj(v.gifts) && Object.values(v.gifts).every(q => obj(q) && num(q.n) && str(q.d)), mail: v => obj(v) && arr(v.box) && v.box.every(q => obj(q) && str(q.i) && str(q.d)), nightMin: num, nightMix: bool, amb: bool, tvLeft: bool, tvW: num, tvMin: bool, fold: bool
   };
@@ -563,7 +565,7 @@
   setWhen(WHEN[when] ? when : 'auto', true); setInterval(sky, 60000, false);
   $('when').onclick = () => { wake(); const ks = Object.keys(WHEN); setWhen(ks[(ks.indexOf(when) + 1) % ks.length]); const k = nowIs(); say(when === 'auto' ? `照現在的時間，是${k === 'night' ? '晚上' : WHEN[k]}。` : k === 'dawn' ? '天剛亮，還帶一點粉紅色。' : k === 'dusk' ? '夕陽照進來了，整間屋子都是橘色的。' : k === 'day' ? '太陽升高了，早安。' : Scene.theme().out ? '天黑了，晚安。' : '天黑了，把火生旺一點。'); };
 
-  S.weather = load('weather', 0); S.lamp = load('lamp', true); S.tree = load('tree', true);
+  S.weather = load('weather', 0); S.lamp = load('lamp', true); S.string = load('string', load('tree', true)); // 以前樹和燈串共用 tree 這個開關
   if (T.run && remain() <= 0) { const m = T.mode; if (m === 'focus') { record(Math.round(T.total / 60), new Date(T.end)); T.round++; setTimeout(reward); } setMode(m !== 'focus' ? 'focus' : T.round % cfg.every ? 'short' : 'long'); } // 關著網頁時響的，記在響的那一天
   if (T.run && T.mode === 'focus') { home = act; const p = S.p; p.pose = act; if (act === 'read') p.x = 312; }
   drawMusic(); drawNotes(); draw(); const beat = () => { if (T.run && remain() <= 0) pull(); if (T.run && remain() <= 0) finish(false); else draw(); }; // 先看別的分頁是不是已經記了這一顆
@@ -605,7 +607,7 @@
   const hi = () => { if (S.party) return S.party > 1 ? `${S.party} 新年快樂！` : '外面在放煙火，一起跨年吧。'; const t = Scene.theme(); return (S.dayTo ? t.helloDay : t.helloNight) || t.hello || WINTER_HI; }; // 有些主題的招呼語分白天和晚上
   const WARM = { fire: ['爐火', '爐火的聲音'], waves: ['海浪', '外面的海浪聲'], cicada: ['蟬鳴', '外面的蟬鳴'] };
   const label = (id, t) => $('spot-' + id).firstElementChild.textContent = t;
-  const applyTheme = k => { Scene.setTheme(themeKey = k); const t = Scene.theme(); if (S.weather === 3 && !(t.wx.length > 4)) { S.weather = 0; save('weather', 0); } label('tree', t.slotName); label('fire', t.fireName ? '壁爐：' + t.fireName : '壁爐：添柴'); label('pot', t.tea?.[0] || '茶壺：倒熱可可'); Sound.warm = t.warm || 'fire'; MIXN.fire = WARM[Sound.warm][0]; for (const k of ['v-fire', 'm-fire']) $(k).labels[0].textContent = MIXN.fire; label('rug', t.fire ? '地毯：烤火' : '地毯：吹風'); document.querySelector('label[for=v-wind]').textContent = t.out && t.fx !== 'snow' ? '風聲' : '風雪'; $('scene').setAttribute('aria-label', `小木屋裡，一個人和一隻貓。目前佈置：${t.name}`); drawWeather(); };
+  const applyTheme = k => { Scene.setTheme(themeKey = k); const t = Scene.theme(); if (S.weather === 3 && !(t.wx.length > 4)) { S.weather = 0; save('weather', 0); } label('tree', (t.slotName || '聖誕樹').split('：')[0] + '：看看'); stringSpot(); label('fire', t.fireName ? '壁爐：' + t.fireName : '壁爐：添柴'); label('pot', t.tea?.[0] || '茶壺：倒熱可可'); Sound.warm = t.warm || 'fire'; MIXN.fire = WARM[Sound.warm][0]; for (const k of ['v-fire', 'm-fire']) $(k).labels[0].textContent = MIXN.fire; label('rug', t.fire ? '地毯：烤火' : '地毯：吹風'); document.querySelector('label[for=v-wind]').textContent = t.out && t.fx !== 'snow' ? '風聲' : '風雪'; $('scene').setAttribute('aria-label', `小木屋裡，一個人和一隻貓。目前佈置：${t.name}`); drawWeather(); };
   const q = new URLSearchParams(location.search).get('theme');
   if (q !== null) {
     const e = $('themeSel'), go = () => { applyTheme(e.value); history.replaceState(null, '', '?theme=' + e.value); say(hi()); };
