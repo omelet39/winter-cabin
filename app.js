@@ -169,7 +169,7 @@
   const toggleMusic = () => { if (Tube.cur) Tube.toggle(); else if (ytOn && !Sound.playing) { ytOn = false; drawMusic(); } else if (Sound.playing) Sound.pause(); else Sound.play(); };
   let told = false;
   const trackGroups = () => { // 說明開頭是「風格，」的就歸到那一組
-    const G = new Map(); Sound.list().forEach((t, i) => { if (Sound.away(t) && i !== Sound.idx) return; const [, k, n] = /^(聖誕|森林|異世界|動漫)，(.*)$/.exec(t.note || '') || [0, i < Sound.builtin ? '小木屋' : '自己的音檔', t.note]; if (!G.has(k)) { const g = document.createElement('optgroup'); g.label = k; G.set(k, g); } G.get(k).append(new Option(n ? `${t.name}（${n}）` : t.name, i)); }); return [...G.values()];
+    const G = new Map(); Sound.list().forEach((t, i) => { if (Sound.away(t) && i !== Sound.idx) return; const [, k, n] = /^(聖誕|森林|動漫)，(.*)$/.exec(t.note || '') || [0, i < Sound.builtin ? '小木屋' : '自己的音檔', t.note]; if (!G.has(k)) { const g = document.createElement('optgroup'); g.label = k; G.set(k, g); } G.get(k).append(new Option(n ? `${t.name}（${n}）` : t.name, i)); }); return [...G.values()];
   };
   function drawMusic(err) {
     if (Sound.playing) { ytOn = false; if (Tube.cur) return Tube.close(); } if (!ytOn && !Tube.cur) document.querySelector('#ytBar [aria-current]')?.removeAttribute('aria-current'); S.music = Sound.playing || ytOn || Tube.playing; const tv = Tube.cur; $('play').textContent = Sound.playing || Tube.playing ? '暫停音樂' : '播放音樂'; const sel = $('track'); sel.replaceChildren(...trackGroups()); if (tv) { const o = new Option('YouTube：' + (Tube.title || tv.name), 'yt'); sel.prepend(o); sel.value = 'yt'; $('tvName').textContent = Tube.title || tv.name; $('tvPlay').textContent = Tube.playing ? '暫停' : '播放'; } else sel.value = Sound.idx; $('del').hidden = !!tv || Sound.idx < Sound.builtin;
