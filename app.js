@@ -144,7 +144,7 @@
     const G = new Map(); Sound.list().forEach((t, i) => { const [, k, n] = /^(聖誕|森林|異世界|動漫)，(.*)$/.exec(t.note || '') || [0, i < Sound.builtin ? '小木屋' : '自己的音檔', t.note]; if (!G.has(k)) { const g = document.createElement('optgroup'); g.label = k; G.set(k, g); } G.get(k).append(new Option(n ? `${t.name}（${n}）` : t.name, i)); }); return [...G.values()];
   };
   function drawMusic(err) {
-    if (Sound.playing) { ytOn = false; if (Tube.cur) return Tube.close(); } if (!ytOn && !Tube.cur) document.querySelector('#ytBar [aria-current]')?.removeAttribute('aria-current'); S.music = Sound.playing || ytOn || Tube.playing; const tv = Tube.cur; $('play').textContent = Sound.playing || Tube.playing ? '暫停' : '播放'; const sel = $('track'); sel.replaceChildren(...trackGroups()); if (tv) { $('tvApp').href = Tube.link(); const o = new Option('YouTube：' + (Tube.title || tv.name), 'yt'); sel.prepend(o); sel.value = 'yt'; $('tvName').textContent = Tube.title || tv.name; $('tvPlay').textContent = Tube.playing ? '暫停' : '播放'; } else sel.value = Sound.idx; $('del').hidden = !!tv || Sound.idx < Sound.builtin;
+    if (Sound.playing) { ytOn = false; if (Tube.cur) return Tube.close(); } if (!ytOn && !Tube.cur) document.querySelector('#ytBar [aria-current]')?.removeAttribute('aria-current'); S.music = Sound.playing || ytOn || Tube.playing; const tv = Tube.cur; $('play').textContent = Sound.playing || Tube.playing ? '暫停' : '播放'; const sel = $('track'); sel.replaceChildren(...trackGroups()); if (tv) { const o = new Option('YouTube：' + (Tube.title || tv.name), 'yt'); sel.prepend(o); sel.value = 'yt'; $('tvName').textContent = Tube.title || tv.name; $('tvPlay').textContent = Tube.playing ? '暫停' : '播放'; } else sel.value = Sound.idx; $('del').hidden = !!tv || Sound.idx < Sound.builtin;
     $('rep').setAttribute('aria-pressed', tv ? Tube.repeat : Sound.repeat); $('amb').setAttribute('aria-pressed', Sound.ambience); $('amb').textContent = '環境音：' + (Sound.ambience ? '開' : '關'); save('track', Sound.idx); if (err === 'error') say('這個檔案放不出來，換一首試試。'); if (err === 'loading') say('正在把樂器搬進來，等一下下…', 4); if (err === 'ready' && !told) { told = true; say('音樂準備好了，切到別的 App 也會繼續放。', 5); }
   }
   Sound.onchange(drawMusic); Sound.bg = cfg.bg ?? matchMedia('(pointer: coarse)').matches; // 手機預設開
@@ -179,14 +179,13 @@
   /* ===== YT Music 捷徑 ===== */
   let yts = load('yt', []), ytGone = load('ytGone', []), ytCol = null;
   const ytUrl = v => { try { const u = new URL(/^https?:/i.test(v.trim()) ? v.trim() : 'https://' + v.trim()); u.protocol = 'https:'; return /^(music\.|www\.|m\.)?youtube\.com$|^youtu\.be$/.test(u.hostname) ? u.href : null; } catch { return null; } };
-  const ytOpened = (t = 'YT Music 在新分頁開好了。\n這裡幫你留著環境音。') => { if (Sound.playing) Sound.pause(); ytOn = true; Sound.ambience = true; drawMusic(); $('yt').close(); say(t, 6); };
+  const ytOpened = () => { if (Sound.playing) Sound.pause(); ytOn = true; Sound.ambience = true; drawMusic(); $('yt').close(); say('YT Music 在新分頁開好了。\n這裡幫你留著環境音。', 6); };
   // 點捷徑：能內嵌就在木屋裡播，否則讓連結照常開新分頁
   const ytPick = (y, e) => {
     if (Tube.can(y.url)) { e.preventDefault(); if (Sound.playing) Sound.pause(); ytOn = false; ytCur = y.id; Sound.ambience = true; $('yt').close(); Tube.volume(Sound.vol.music); Tube.open(y); say(`唱機換上〈${y.name}〉。`); drawYt(); }
     else setTimeout(() => { if (Tube.cur) Tube.close(); ytCur = y.id; ytOpened(); drawYt(); });
   };
   Tube.onchange(why => { drawMusic(); drawYt(); if (why === 'skip') say('這首不開放嵌入，跳下一首。'); if (why === 'error') say('這個歌單沒辦法在這裡播。\n可能是私人歌單，或不開放嵌入。', 8); if (why === 'offline') say('連不上 YouTube，等一下再試。', 6); });
-  $('tvApp').onclick = () => { $('tvApp').href = Tube.link(); setTimeout(() => { Tube.close(); ytOpened('交給 YT Music 播了。\n這裡幫你留著環境音。'); }); }; // 手機限定：內嵌播放器切出去會停
   $('tvClose').onclick = () => Tube.close(); $('tvSide').onclick = () => save('tvLeft', $('tv').classList.toggle('left')); $('tv').classList.toggle('left', load('tvLeft', false));
   // 播放器大小：拖角落調整；「縮小」只留播放列，影片仍在載入中所以聲音不斷
   let tvW = load('tvW', 300);
@@ -216,7 +215,7 @@
   $('ytBar').addEventListener('wheel', e => { const b = $('ytBar'); if (b.scrollWidth > b.clientWidth && e.deltaY) { b.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
   drawYt(); $('ytBtn').onclick = () => { drawYt(); $('yt').showModal(); }; $('ytClose').onclick = () => $('yt').close(); $('yt').addEventListener('click', e => { if (e.target === $('yt')) $('yt').close(); });
   $('ytQ').oninput = () => { const q = $('ytQ').value.trim(); $('ytGo').href = 'https://music.youtube.com/' + (q ? 'search?q=' + encodeURIComponent(q) : ''); $('ytGo').textContent = q ? '搜尋' : '開啟'; };
-  $('ytGo').onclick = () => { if (!Tube.on) setTimeout(() => ytOpened()); }; $('ytFind').onsubmit = e => { e.preventDefault(); $('ytGo').click(); };
+  $('ytGo').onclick = () => { if (!Tube.on) setTimeout(ytOpened); }; $('ytFind').onsubmit = e => { e.preventDefault(); $('ytGo').click(); };
   $('ytAdd').onsubmit = e => { e.preventDefault(); const url = ytUrl($('ytUrl').value); $('ytErr').hidden = !!url; if (!url) return; const t = Date.now(); yts.push({ id: 'y' + t.toString(36) + Math.random().toString(36).slice(2, 6), name: $('ytName').value.trim() || '我的歌單', url, t, fresh: true }); $('ytAdd').reset(); ytHold(); drawYt(); ytFlush(); };
 
   /* ===== 備忘錄：先存本機，登入時同步到自己的私人資料 ===== */
