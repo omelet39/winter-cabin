@@ -359,7 +359,7 @@ const Scene = (() => {
   function drawTable() { const x = 172, y = 240; R(g, x - 2, y - 1, 28, 3, 'rgba(30,12,20,.4)'); R(g, x + 2, y - 20, 3, 21, '#8f5a3c'); R(g, x + 19, y - 20, 3, 21, '#6a3b2b'); R(g, x - 2, y - 24, 28, 4, '#c58a59'); R(g, x - 2, y - 24, 28, 1, '#e8b880'); R(g, x - 2, y - 20, 28, 1, '#4a2824');
     if (TH.pot) { g.save(); g.translate(x, y - 24); TH.pot(g); g.restore(); if (TH.fire < .8) return; } else {
     R(g, x + 3, y - 32, 9, 8, '#35616b'); R(g, x + 4, y - 34, 7, 2, '#4d8791'); R(g, x + 7, y - 35, 1, 1, '#e9c27c'); R(g, x + 12, y - 30, 2, 2, '#35616b'); R(g, x + 13, y - 32, 2, 2, '#35616b'); R(g, x + 1, y - 31, 2, 5, '#35616b'); R(g, x + 4, y - 31, 1, 5, '#7ab8ba'); }
-    if (S.p.pose === 'drink' || S.p.pose === 'read' && S.p.sip > 0) return;
+    if (S.p.pose === 'drink' || ['read', 'warm'].includes(S.p.pose) && S.p.sip > 0) return;
     R(g, x + 18, y - 29, 6, 5, '#f7ecd8'); R(g, x + 24, y - 28, 1, 3, '#f7ecd8'); steam(x + 20, y - 32); }
   function steam(x, y) { for (let i = 0; i < 4; i++) { const p = (S.t * .5 + i / 4) % 1; g.globalAlpha = .6 * (1 - p); R(g, x + Math.sin(S.t * 2 + i * 2) * 2, y - p * 12, 2, 2, '#fff'); } g.globalAlpha = 1; }
 
@@ -408,8 +408,15 @@ const Scene = (() => {
     } else if (p.pose === 'read') {
       figure(227, 243, 1, c => { R(c, -4, -18, 24, 5, C.pant); R(c, 16, -15, 4, 3, C.pantD); R(c, 16, -13, 7, 3, C.boot); torso(c, -14, 13); head(c, -26 + br, false, blink, 1); scarf(c, -27 + br); if (p.sip > 0) { R(c, 0, -24, 9, 4, C.swD); R(c, 7, -27 + br, 6, 6, C.cream); R(c, 13, -25 + br, 1, 2, C.cream); R(c, 7, -24 + br, 2, 3, C.skin); R(c, 2, -19, 12, 2, C.book); R(c, 3, -20, 10, 1, C.cream); return; } R(c, 0, -23, 8, 4, C.swD); R(c, 7, -29, 3, 11, C.book); R(c, 10, -28, 6, 9, C.cream); R(c, 10, -28, 6, 1, '#fff'); R(c, 16, -29, 1, 11, C.book); if (t % 9 < .5) R(c, 8, -30, 6, 9, '#fff'); R(c, 7, -22, 3, 3, C.skin); });
       if (p.sip > 0) steam(242, 199);
+    } else if (p.pose === 'pet') { // 蹲在貓旁邊摸臉頰，手上下動一格
+      g.fillStyle = 'rgba(30,12,20,.35)'; g.fillRect(Math.round(p.x) - 14, Math.round(p.y) - 1, 28, 4); const k = still || Math.sin(t * 5) > 0 ? 0 : 1;
+      figure(p.x, p.y, p.dir, c => { R(c, -7, -8, 15, 6, C.pant); R(c, -7, -4, 15, 2, C.pantD); R(c, -7, -3, 7, 3, C.boot); R(c, 3, -3, 7, 3, C.boot); if (girl) { R(c, -8, -9, 16, 5, C.swD); R(c, -8, -5, 16, 1, C.cream); } torso(c, -6, 12); head(c, -16 + br, false, blink, 1); scarf(c, -17 + br); R(c, 3, -14, 5, 4, C.swD); R(c, 8, -13 + k, 3, 3, C.skin); });
     } else if (p.pose === 'warm') {
       g.fillStyle = 'rgba(30,12,20,.4)'; g.fillRect(p.x - 20, p.y - 1, 41, 4);
+      if (p.sip > 0) { // 坐在地毯上，轉向小桌喝
+        figure(p.x, p.y, -1, c => { R(c, -8, -7, 17, 6, C.pant); R(c, -8, -3, 17, 2, C.pantD); R(c, 7, -5, 6, 4, C.boot); torso(c, -4, 14); head(c, -17 + br, false, true, 1); scarf(c, -18 + br); R(c, -1, -14, 9, 4, C.swD); R(c, 6, -18 + br, 6, 6, C.cream); R(c, 12, -16 + br, 1, 2, C.cream); R(c, 6, -15 + br, 2, 3, C.skin); });
+        steam(p.x - 11, p.y - 22); return;
+      }
       figure(p.x, p.y, 1, c => { R(c, -11, -7, 22, 6, C.pant); R(c, -11, -3, 22, 2, C.pantD); R(c, -12, -5, 5, 4, C.boot); R(c, 8, -5, 5, 4, C.boot); torso(c, -4, 14); R(c, -11, -17 + br, 5, 7, C.sw); R(c, 7, -17 + br, 5, 7, C.swD); R(c, -12, -20 + br, 4, 4, C.skin); R(c, 9, -20 + br, 4, 4, C.skin); head(c, -17 + br, true, false); if (TH.scarf) R(c, -7, -17 + br, 14, 4, C.hat); if (girl) R(c, -6, -13 + br, 12, 7, C.hair); else if (TH.scarf) R(c, 2, -13 + br, 4, 5, C.hat); });
     } else if (p.pose === 'sleep') {
       for (let i = 0; i < 3; i++) { const q = (t * .3 + i / 3) % 1, X = 557 + q * 14, Y = 142 - q * 24, z = 3 + Math.floor(q * 3); g.globalAlpha = 1 - q; R(g, X, Y, z, 1, '#fff'); line(g, X + z - 1, Y + 1, X, Y + z - 1, '#fff'); R(g, X, Y + z, z, 1, '#fff'); g.globalAlpha = 1; }
@@ -636,7 +643,7 @@ const Scene = (() => {
     const p = S.p; S.t += dt; S.fire = Math.max(.3, S.fire - dt / 900); catStep(dt); if (S.ev && (S.ev.t += dt) > 10) S.ev = null; if (S.door !== S.doorTo) S.door = still ? S.doorTo : S.door < S.doorTo ? Math.min(1, S.door + dt * 1.3) : Math.max(0, S.door - dt * 1.6); if (S.day !== S.dayTo) S.day = S.day < S.dayTo ? Math.min(S.dayTo, S.day + dt * .7) : Math.max(S.dayTo, S.day - dt * .7);
     for (const [k, v] of [['tw', 1.2], ['dim', .35]]) { const to = S[k + 'To']; if (S[k] !== to) S[k] = S[k] < to ? Math.min(to, S[k] + dt * v) : Math.max(to, S[k] - dt * v); }
     if (p.pose === 'read' && (p.swap -= dt) <= 0) { p.cozy = Math.random() < .5; p.swap = 45 + Math.random() * 75; }
-    if (p.pose !== 'read') p.sip = 0; else if (p.sip > 0) p.sip -= dt; else if ((p.thirst -= dt) <= 0) { p.sip = 4; p.thirst = 60 + Math.random() * 90; } // 伸手拿小桌上的可可喝一口
+    if (p.pose === 'warm') p.sip = Math.max(0, p.sip - dt); else if (p.pose !== 'read') p.sip = 0; else if (p.sip > 0) p.sip -= dt; else if ((p.thirst -= dt) <= 0) { p.sip = 4; p.thirst = 60 + Math.random() * 90; } // 伸手拿小桌上的可可喝一口
     // 讀書時偶爾蓋上或拿開被子
     if (p.pose !== 'walk') return; let left = dt * 88; p.f += dt * 8;
     while (left > 0 && p.path.length) { const [x, y] = p.path[0], dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy); if (Math.abs(dx) > 1) p.dir = Math.sign(dx); if (d <= left) { p.x = x; p.y = y; p.path.shift(); left -= d; } else { p.x += dx / d * left; p.y += dy / d * left; left = 0; } }
@@ -648,7 +655,7 @@ const Scene = (() => {
     b.clearRect(-PAD, -TOP, CW, H); bakeAll(); lf.clearRect(0, 0, DOOR.w, DOOR.h); bakeLeaf(); far = mkFar(false); farDay = mkFar(true); yard = mkYard(false); yardDay = mkYard(true); bakeSlot(); quilts = [quilt(0), quilt(6), quilt(7)]; setLook(...worn);
   }
   // 目前角色頭頂位置，給對話框與鏡頭用
-  const anchor = () => { const p = S.p; return ({ sleep: [540, 126], work: [44, 132], read: [282, 182], warm: [p.x, p.y - 66] })[p.pose] || [p.x, p.y - 72]; };
+  const anchor = () => { const p = S.p; return ({ sleep: [540, 126], work: [44, 132], read: [282, 182], warm: [p.x, p.y - 66], pet: [p.x, p.y - 64] })[p.pose] || [p.x, p.y - 72]; };
   let last = 0; const hooks = [];
   // view(w)：改由哪個視窗推動畫面。搬進置頂小視窗後，原本的分頁可能被蓋住而停格
   let loop = 0;

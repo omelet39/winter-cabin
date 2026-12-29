@@ -51,11 +51,21 @@
     ['jars', '玻璃罐：星星和小禮物', 506, 72, 64, 24, () => openGift()],
     ['mail', '信：打開看看', -82, 168, 26, 20, () => visit(-50, 206, 'reach', () => { S.p.dir = -1; Sound.fx('page'); openMail(); }, 3)],
     ['chair', '扶手椅：讀書', 254, 186, 54, 70, () => { setAct('read'); say(T.run ? '翻到剛剛那一頁。' : '書翻開了，按「開始」就專心。'); }],
-    ['pot', '茶壺：倒熱可可', 324, 218, 30, 38, () => { const sip = () => { Sound.fx('pour'); say(pick(Scene.theme().tea?.[1] || ['熱可可，加兩顆棉花糖。', '好燙，慢慢喝。', '手也暖起來了。'])); }; if (S.p.pose === 'read') { S.p.sip = 6; sip(); } else visit(376, 250, 'drink', () => { S.p.dir = -1; sip(); }, 7); }],
+    ['pot', '茶壺：倒熱可可', 324, 218, 30, 38, () => { const sip = () => { Sound.fx('pour'); say(pick(Scene.theme().tea?.[1] || ['熱可可，加兩顆棉花糖。', '好燙，慢慢喝。', '手也暖起來了。'])); }; if (['read', 'warm'].includes(S.p.pose)) { S.p.sip = 7; restless = Math.max(restless, 15); sip(); } else visit(376, 250, 'drink', () => { S.p.dir = -1; sip(); }, 7); }],
     ['rug', '地毯：烤火', 360, 226, 40, 38, () => { setAct('rest'); say(pick(Scene.theme().rest || ['把手伸近一點，好暖。'])); }],
     ['cattree', '貓跳台：叫貓來玩', 138, 132, 52, 84, () => { const top = Math.random() < .5; Scene.catGo(top ? 'top' : [128, 216], Scene.catPose(top ? 'sit' : 'play', 12, top ? -1 : 1)); visit(100, 218, 'stand', () => { S.p.dir = 1; say(top ? `${kitty.name || '喵喵'}，跳上去！` : '看，紅色的球球！', 4); }, 8); }],
     ['nest', '貓窩：叫貓回窩', 446, 209, 54, 27, () => { const at = S.cat.at === 'nest'; if (!at) Scene.catGo('nest', Scene.catPose('sleep', 60, -1)); visit(436, 226, 'stand', () => { S.p.dir = 1; say(at ? '噓…睡得正香。' : pick([`${kitty.name || '喵喵'}，回窩睡覺囉！`, '被子拍鬆了，快來躺。']), 4); }, 8); }],
-    ['cat', '貓：摸摸', 296, 212, 34, 28, () => { const [x, y, at] = Scene.catHold(20), bed = at === 'nest' || at === 'bed', up = at !== 'floor' && !bed, left = !up && x > 200; visit(bed ? at === 'bed' ? 492 : 436 : up ? 100 : x + (left ? -31 : 31), bed ? at === 'bed' ? 216 : 226 : up ? 218 : Math.max(206, Math.min(288, y - 2)), 'stand', () => { S.p.dir = up || left ? 1 : -1; S.cat.dir = -S.p.dir; S.cat.awake = 6; Sound.fx('cat'); love(1, 'pet'); say(pick(bed ? ['睡眼惺忪地抬起頭，呼嚕呼嚕…', '暖呼呼的，剛睡醒。'] : up ? [kitty.name ? `${kitty.name}在上面當國王。` : '牠在上面當國王。', '伸手才摸得到，呼嚕呼嚕…'] : ['呼嚕呼嚕…', `${kitty.name || '牠'}把頭靠過來蹭了蹭。`, catName() + '說：喵。']), 4); }); }],
+    ['cat', '貓：摸摸', 296, 212, 34, 28, () => {
+      const same = S.p.pose === 'pet', [x, y, at] = Scene.catHold(20), p = S.p, bed = at === 'nest' || at === 'bed', up = at !== 'floor' && !bed;
+      const pet = () => { p.dir = S.cat.x < p.x ? -1 : 1; S.cat.dir = -p.dir; S.cat.awake = 10; Sound.fx('cat'); love(1, 'pet'); say(pick(bed ? ['睡眼惺忪地抬起頭，呼嚕呼嚕…', '暖呼呼的，剛睡醒。'] : up ? [kitty.name ? `${kitty.name}在上面當國王。` : '牠在上面當國王。', '伸手才摸得到，呼嚕呼嚕…'] : ['呼嚕呼嚕…', `${kitty.name || '牠'}把頭靠過來蹭了蹭。`, catName() + '說：喵。']), 4); };
+      if (same) { idle = 10; return pet(); }
+      if (bed || up) return visit(...at === 'bed' ? [492, 216] : bed ? [436, 226] : [100, 218], 'stand', pet, 10);
+      // 蹲在貓旁邊；本來就離牠很近的話，從前面（或後面）繞到另一側，才不會只走一步
+      const F = Scene.FLOOR, ok = (a, b) => a > F[0] && a < F[1] && b >= F[2] && b <= F[3] && !Scene.blocked(a, b), yy = Math.max(206, Math.min(288, y + 1)), my = p.x < x ? -1 : 1, near = Math.hypot(p.x - x, p.y - y) < 60;
+      const w = p.y < y ? -18 : 18, via = [y + w, y - w].find(b => ok(x, b)), side = [near && via ? -my : my, near && via ? my : -my].find(k => ok(x + k * 25, yy));
+      if (!side) return visit(...Scene.free(x + my * 31, yy), 'stand', pet, 10);
+      const sit = () => visit(x + side * 25, yy, 'pet', pet, 10); via && side !== my ? Scene.go(x, via, sit) : sit();
+    }],
     ['gram', '唱機：播放音樂', 436, 106, 50, 84, () => visit(460, 204, 'reach', () => { if (Tube.cur) { const was = Tube.playing; toggleMusic(); say(was ? '唱針抬起來了。' : '繼續放。'); return; } const y = ytOn; toggleMusic(); say(y && !Sound.playing ? '唱針抬起來了。YT Music 要到它的分頁暫停。' : Sound.playing ? `正在放〈${Sound.cur.name}〉` : '唱針抬起來了。'); })],
     ['board', '備忘板：寫便條', 436, 58, 52, 44, () => { openDock(); $('draft').focus({ preventScroll: innerWidth > 899 }); visit(462, 204, 'reach', () => { const n = notes.filter(x => !x.done).length; say(n ? `板子上還有 ${n} 張便條。` : '板子是空的，真清爽。'); }); }],
     ['tree', '聖誕樹：燈飾', 196, 34, 64, 146, () => visit(207, 204, 'reach', () => { S.tree = !S.tree; save('tree', S.tree); Sound.fx('click'); say(S.tree ? '燈亮了，真漂亮。' : '燈關了，先休息一下。'); })]
@@ -97,7 +107,7 @@
     const kx = (keys.ArrowRight || 0) - (keys.ArrowLeft || 0), ky = (keys.ArrowDown || 0) - (keys.ArrowUp || 0);
     if (kx || ky) { pan = 0; wake(); const p = S.p, up = ['work', 'read', 'sleep'].includes(p.pose), F = Scene.FLOOR, ok = (x, y) => x > F[0] && x < F[1] && y > F[2] && y < F[3] && !Scene.blocked(x, y), t = up ? Scene.free(p.x + kx * 30, 262) : [[p.x + kx * 10, p.y + ky * 7], [p.x + kx * 10, p.y], [p.x, p.y + ky * 7]].find(q => (q[0] !== p.x || q[1] !== p.y) && ok(...q)); if (t) Scene.go(...t, () => idle = 40); } // 撞到家具就貼著邊滑過去
     if (S.glow > 1) S.glow = Math.max(1, S.glow - dt * .05);
-    if (['stand', 'reach', 'drink'].includes(S.p.pose)) { idle -= dt; if (idle <= 0) roam.length ? roam.shift()() : seat[home](); }
+    if (['stand', 'reach', 'drink', 'pet'].includes(S.p.pose)) { idle -= dt; if (idle <= 0) roam.length ? roam.shift()() : seat[home](); }
     else if (['warm', 'work', 'read'].includes(S.p.pose) && !night && !bringing && !(T.run && T.mode === 'focus')) { if ((restless -= dt) <= 0) wander(); } // 專注中就好好坐著
     if (bubT > 0 && (bubT -= dt) <= 0) $('bubble').hidden = true;
     if (tell.length && bubT <= 0 && !night && !bringing) tell.shift()(); // 排隊等著說的話
