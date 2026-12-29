@@ -106,3 +106,4 @@ dialog input[type=number]{width:90px;min-height:44px;background:var(--deep);bord
 .pip .open #tools{grid-template-columns:1fr 1fr}
 .wide{width:100%;margin-top:12px}#acctAsk{border-top:2px solid var(--plank);margin-top:12px;padding-top:12px}#acctAsk p{margin-bottom:10px}#acctErr{color:#ffb39a;margin-top:10px}#acct .last{margin-top:12px}#acctWho{overflow-wrap:anywhere}
 @media(min-width:641px){#corner{align-items:start}#tools{flex-wrap:wrap;justify-content:flex-end}}@media(max-width:640px){#corner{grid-template-columns:1fr auto}body:not(.pip) #menuBtn{min-width:104px}}
+#tvApp{display:none}@media(pointer:coarse){#tvApp{display:flex;align-items:center;justify-content:center;min-height:44px;margin:6px;text-decoration:none}}

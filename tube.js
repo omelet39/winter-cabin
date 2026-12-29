@@ -38,5 +38,7 @@ const Tube = (() => {
     if (!p) p = new YT.Player('tvBox', { width: '100%', height: '100%', playerVars: { playsinline: 1, rel: 0, origin: location.origin }, events: { onReady: () => { up = true; start(); }, onStateChange: state, onError: error } });
   }
   function close() { if (up) p.stopVideo(); cur = null; playing = false; $('tv').hidden = true; cb(); }
-  return { on, can, parse, open, close, toggle() { if (up) playing ? p.pauseVideo() : p.playVideo(); }, next() { if (up && cur) parse(cur.url).list ? p.nextVideo() : p.seekTo(0); }, prev() { if (up && cur) parse(cur.url).list ? p.previousVideo() : p.seekTo(0); }, volume(v) { vol = Math.round(v * 100); if (up) p.setVolume(vol); }, onchange: f => cb = f, get cur() { return cur; }, get playing() { return playing; }, get title() { return title; }, get repeat() { return repeat; }, set repeat(v) { repeat = v; } };
+  // 目前這首在 YT Music 的連結；清單會從正在播的那首開始
+  function link() { if (!cur) return ''; const c = parse(cur.url), v = up && p.getVideoData?.()?.video_id || c.v; return 'https://music.youtube.com/' + (v ? 'watch?v=' + v + (c.list ? '&list=' + c.list : '') : 'playlist?list=' + c.list); }
+  return { on, can, link, parse, open, close, toggle() { if (up) playing ? p.pauseVideo() : p.playVideo(); }, next() { if (up && cur) parse(cur.url).list ? p.nextVideo() : p.seekTo(0); }, prev() { if (up && cur) parse(cur.url).list ? p.previousVideo() : p.seekTo(0); }, volume(v) { vol = Math.round(v * 100); if (up) p.setVolume(vol); }, onchange: f => cb = f, get cur() { return cur; }, get playing() { return playing; }, get title() { return title; }, get repeat() { return repeat; }, set repeat(v) { repeat = v; } };
 })();
