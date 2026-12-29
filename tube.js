@@ -1,7 +1,7 @@
 // 內嵌 YouTube 播放器（官方 IFrame API）。只在自己的網站上啟用；
-// Claude artifact 會擋外部 iframe，file:// 沒有 referrer 會被 YouTube 拒絕，兩者都退回開新分頁。
+// file:// 沒有 referrer 會被 YouTube 拒絕，退回開新分頁。
 const Tube = (() => {
-  const on = /^https?:$/.test(location.protocol) && !window.claude && !/claude/.test(location.hostname);
+  const on = /^https?:$/.test(location.protocol);
   const $ = id => document.getElementById(id);
   let p = null, up = false, api = null, cur = null, playing = false, title = '', idx = 0, errs = 0, repeat = false, vol = 60, cb = () => { };
   // 把 YT Music / YouTube 連結拆成播放清單或單曲
@@ -38,5 +38,5 @@ const Tube = (() => {
     if (!p) p = new YT.Player('tvBox', { width: '100%', height: '100%', playerVars: { playsinline: 1, rel: 0, origin: location.origin }, events: { onReady: () => { up = true; start(); }, onStateChange: state, onError: error } });
   }
   function close() { if (up) p.stopVideo(); cur = null; playing = false; $('tv').hidden = true; cb(); }
-  return { on, can, parse, open, close, toggle() { if (up) playing ? p.pauseVideo() : p.playVideo(); }, next() { if (up && cur) parse(cur.url).list ? p.nextVideo() : p.seekTo(0); }, prev() { if (up && cur) parse(cur.url).list ? p.previousVideo() : p.seekTo(0); }, volume(v) { vol = Math.round(v * 100); if (up) p.setVolume(vol); }, onchange: f => cb = f, get cur() { return cur; }, get playing() { return playing; }, get title() { return title; }, get repeat() { return repeat; }, set repeat(v) { repeat = v; } };
+  return { on, can, open, close, toggle() { if (up) playing ? p.pauseVideo() : p.playVideo(); }, next() { if (up && cur) parse(cur.url).list ? p.nextVideo() : p.seekTo(0); }, prev() { if (up && cur) parse(cur.url).list ? p.previousVideo() : p.seekTo(0); }, volume(v) { vol = Math.round(v * 100); if (up) p.setVolume(vol); }, onchange: f => cb = f, get cur() { return cur; }, get playing() { return playing; }, get title() { return title; }, get repeat() { return repeat; }, set repeat(v) { repeat = v; } };
 })();

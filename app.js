@@ -177,7 +177,7 @@
   $('del').onclick = () => { const i = Sound.idx, o = Sound.own[i - Sound.builtin]; if (o?.key !== undefined) try { store('readwrite').delete(o.key); } catch { } Sound.removeOwn(i); };
 
   /* ===== YT Music 捷徑 ===== */
-  let yts = load('yt', []), ytGone = load('ytGone', []), ytCol = null;
+  let yts = load('yt', []);
   const ytUrl = v => { try { const u = new URL(/^https?:/i.test(v.trim()) ? v.trim() : 'https://' + v.trim()); u.protocol = 'https:'; return /^(music\.|www\.|m\.)?youtube\.com$|^youtu\.be$/.test(u.hostname) ? u.href : null; } catch { return null; } };
   const ytOpened = () => { if (Sound.playing) Sound.pause(); ytOn = true; Sound.ambience = true; drawMusic(); $('yt').close(); say('YT Music 在新分頁開好了。\n這裡幫你留著環境音。', 6); };
   // 點捷徑：能內嵌就在木屋裡播，否則讓連結照常開新分頁
@@ -201,32 +201,21 @@
   $('tvGrip').onkeydown = e => { const d = { ArrowUp: 24, ArrowLeft: 24, ArrowDown: -24, ArrowRight: -24 }[e.key]; if (d) { e.preventDefault(); setTvW(tvW + d); save('tvW', tvW); } };
   $('tvPlay').onclick = () => Tube.toggle(); $('tvPrev').onclick = () => Tube.prev(); $('tvNext').onclick = () => Tube.next();
   if (Tube.on) $('ytTip').textContent = '存好的歌單會在木屋裡播放，歌單要設為公開或不公開（有連結可看）。搜尋會開新分頁，找到後把連結貼回來。';
-  const ytHold = () => { save('yt', yts); save('ytGone', ytGone); };
   let ytCur = null;
   function drawYt() {
     $('ytBar').replaceChildren(...yts.filter(y => ytUrl(y.url)).sort((a, b) => a.t - b.t).map(y => { const a = document.createElement('a'), s = document.createElement('span'); a.className = 'btn'; a.href = ytUrl(y.url); a.target = '_blank'; a.rel = 'noopener'; a.title = '在 YT Music 播放：' + y.name; s.textContent = y.name; a.append(s); if ((ytOn || Tube.cur) && ytCur === y.id) a.setAttribute('aria-current', 'true'); a.onclick = e => ytPick(y, e); return a; }));
-    $('ytList').replaceChildren(...yts.filter(y => ytUrl(y.url)).sort((a, b) => a.t - b.t).map(y => { const li = document.createElement('li'), a = document.createElement('a'), d = document.createElement('button'); a.className = 'btn'; a.href = ytUrl(y.url); a.target = '_blank'; a.rel = 'noopener'; a.textContent = y.name; a.onclick = e => ytPick(y, e); d.type = 'button'; d.textContent = '刪除'; d.setAttribute('aria-label', '刪除捷徑：' + y.name); d.onclick = () => { yts = yts.filter(x => x.id !== y.id); ytGone.push(y.id); ytHold(); drawYt(); ytFlush(); }; li.append(a, d); return li; }));
-  }
-  let ytBusy = false; async function ytFlush() {
-    if (!ytCol || ytBusy) return; ytBusy = true;
-    try { for (let id; id = ytGone[0];) { await ytCol.doc(id).delete(); ytGone.shift(); ytHold(); } for (let y; y = yts.find(x => x.fresh);) { await ytCol.doc(y.id).set({ name: y.name, url: y.url, t: y.t }); delete y.fresh; ytHold(); } } catch { setTimeout(ytFlush, 30000); }
-    ytBusy = false;
+    $('ytList').replaceChildren(...yts.filter(y => ytUrl(y.url)).sort((a, b) => a.t - b.t).map(y => { const li = document.createElement('li'), a = document.createElement('a'), d = document.createElement('button'); a.className = 'btn'; a.href = ytUrl(y.url); a.target = '_blank'; a.rel = 'noopener'; a.textContent = y.name; a.onclick = e => ytPick(y, e); d.type = 'button'; d.textContent = '刪除'; d.setAttribute('aria-label', '刪除捷徑：' + y.name); d.onclick = () => { yts = yts.filter(x => x.id !== y.id); save('yt', yts); drawYt(); }; li.append(a, d); return li; }));
   }
   $('ytBar').addEventListener('wheel', e => { const b = $('ytBar'); if (b.scrollWidth > b.clientWidth && e.deltaY) { b.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
   drawYt(); $('ytBtn').onclick = () => { drawYt(); $('yt').showModal(); }; $('ytClose').onclick = () => $('yt').close(); $('yt').addEventListener('click', e => { if (e.target === $('yt')) $('yt').close(); });
   $('ytQ').oninput = () => { const q = $('ytQ').value.trim(); $('ytGo').href = 'https://music.youtube.com/' + (q ? 'search?q=' + encodeURIComponent(q) : ''); $('ytGo').textContent = q ? '搜尋' : '開啟'; };
   $('ytGo').onclick = () => { if (!Tube.on) setTimeout(ytOpened); }; $('ytFind').onsubmit = e => { e.preventDefault(); $('ytGo').click(); };
-  $('ytAdd').onsubmit = e => { e.preventDefault(); const url = ytUrl($('ytUrl').value); $('ytErr').hidden = !!url; if (!url) return; const t = Date.now(); yts.push({ id: 'y' + t.toString(36) + Math.random().toString(36).slice(2, 6), name: $('ytName').value.trim() || '我的歌單', url, t, fresh: true }); $('ytAdd').reset(); ytHold(); drawYt(); ytFlush(); };
+  $('ytAdd').onsubmit = e => { e.preventDefault(); const url = ytUrl($('ytUrl').value); $('ytErr').hidden = !!url; if (!url) return; const t = Date.now(); yts.push({ id: 'y' + t.toString(36) + Math.random().toString(36).slice(2, 6), name: $('ytName').value.trim() || '我的歌單', url, t }); $('ytAdd').reset(); save('yt', yts); drawYt(); };
 
-  /* ===== 備忘錄：先存本機，登入時同步到自己的私人資料 ===== */
-  let notes = load('notes', []), dirty = load('dirty', {}), curId = load('cur', null), trash = null, col = null, busy = false;
-  const hold = () => { save('notes', notes); save('dirty', dirty); };
-  const touch = (n, del) => { dirty[n.id] = del ? 'del' : 'set'; hold(); drawNotes(); flush(); };
-  async function flush() {
-    if (!col || busy) return; busy = true;
-    try { for (let id; id = Object.keys(dirty)[0];) { const n = notes.find(x => x.id === id), sent = JSON.stringify(n); if (n) await col.doc(id).set(JSON.parse(sent)); else await col.doc(id).delete(); if (JSON.stringify(notes.find(x => x.id === id)) === sent) delete dirty[id]; hold(); } } catch { setTimeout(flush, 30000); }
-    busy = false;
-  }
+  /* ===== 備忘錄 ===== */
+  let notes = load('notes', []), curId = load('cur', null), trash = null;
+  const hold = () => save('notes', notes), touch = () => { hold(); drawNotes(); };
+  for (const k of ['dirty', 'ytGone']) try { localStorage.removeItem('cabin.' + k); } catch { } // 舊版留下的
   let press = false, late = false; $('list').addEventListener('pointerdown', () => press = true); // 按著的時候不重畫，不然按鈕被換掉，那一下就白按了
   for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => { if (press) setTimeout(() => { press = false; if (late) { late = false; drawNotes(); } }, 80); });
   function drawNotes() {
@@ -235,9 +224,9 @@
     const L = [...notes].sort((a, b) => a.done - b.done || b.t - a.t);
     ul.replaceChildren(...L.map(n => {
       const li = document.createElement('li'); li.className = (n.done ? 'done ' : '') + (n.id === curId && !n.done ? 'cur' : '');
-      const c = document.createElement('input'); c.type = 'checkbox'; c.checked = n.done; c.setAttribute('aria-label', '完成：' + n.text); c.onchange = () => { const live = notes.find(x => x.id === n.id); if (!live) return drawNotes(); live.done = c.checked; touch(live); draw(); if (live.done) say('又撕下一張便條！'); };
+      const c = document.createElement('input'); c.type = 'checkbox'; c.checked = n.done; c.setAttribute('aria-label', '完成：' + n.text); c.onchange = () => { const live = notes.find(x => x.id === n.id); if (!live) return drawNotes(); live.done = c.checked; touch(); draw(); if (live.done) say('又撕下一張便條！'); };
       const t = document.createElement('div'); t.className = 'txt'; t.textContent = n.text; t.contentEditable = 'true'; t.setAttribute('role', 'textbox'); t.setAttribute('aria-label', '編輯便條'); t.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); t.blur(); } if (e.key === 'Escape') { t.textContent = n.text; t.blur(); } }; t.onpaste = e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); };
-      t.onblur = () => { const v = t.innerText.trim(); if (v && v !== n.text) { const live = notes.find(x => x.id === n.id); if (live) { live.text = v; touch(live); draw(); } } else setTimeout(drawNotes); };
+      t.onblur = () => { const v = t.innerText.trim(); if (v && v !== n.text) { const live = notes.find(x => x.id === n.id); if (live) { live.text = v; touch(); draw(); } } else setTimeout(drawNotes); };
       li.append(c, t);
       if (!n.done) { const p = document.createElement('button'); p.className = 'pick1'; p.textContent = n.id === curId ? '進行中' : '做這件'; p.onclick = () => { curId = n.id === curId ? null : n.id; save('cur', curId); drawNotes(); draw(); }; li.append(p); }
       const d = document.createElement('button'); d.textContent = '刪除'; d.setAttribute('aria-label', '刪除：' + n.text); d.onclick = () => remove([n]); li.append(d); return li;
@@ -245,20 +234,11 @@
     if (!L.length) { const li = document.createElement('li'); li.className = 'none'; li.textContent = '板子是空的。寫下今晚想完成的事。'; ul.append(li); }
     $('count').textContent = L.length ? `還有 ${S.papers} 張` : ''; $('clear').hidden = !L.some(n => n.done); $('undo').hidden = !trash;
   }
-  let trashT; function remove(a) { trash = a; clearTimeout(trashT); trashT = setTimeout(() => { trash = null; drawNotes(); }, 12000); notes = notes.filter(n => !a.some(x => x.id === n.id)); a.forEach(n => dirty[n.id] = 'del'); hold(); drawNotes(); draw(); flush(); }
-  $('undo').onclick = () => { if (!trash) return; for (const n of trash) { notes.push(n); dirty[n.id] = 'set'; } trash = null; hold(); drawNotes(); draw(); flush(); };
+  let trashT; function remove(a) { trash = a; clearTimeout(trashT); trashT = setTimeout(() => { trash = null; drawNotes(); }, 12000); notes = notes.filter(n => !a.some(x => x.id === n.id)); hold(); drawNotes(); draw(); }
+  $('undo').onclick = () => { if (!trash) return; notes.push(...trash); trash = null; hold(); drawNotes(); draw(); };
   $('clear').onclick = () => remove(notes.filter(n => n.done));
   $('draft').value = load('draft', ''); $('draft').oninput = e => save('draft', e.target.value);
-  $('add').onsubmit = e => { e.preventDefault(); const v = $('draft').value.trim(); if (!v) return; const n = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), text: v, done: false, t: Date.now() }; notes.push(n); $('draft').value = ''; save('draft', ''); touch(n); };
-  (async () => {
-    try {
-      const [db, user] = await Promise.all([window.claude?.use?.('db'), window.claude?.use?.('user')]); const id = user && await user.id(); if (!db || !id) return;
-      ytCol = db.collection('data/users/' + id + '/lists/yt');
-      ytCol.onSnapshot(s => { if (s.metadata?.fromCache) return; const mine = yts.filter(y => y.fresh); yts = [...s.docs.map(d => ({ ...d.data(), id: d.id })).filter(y => !ytGone.includes(y.id) && !mine.some(m => m.id === y.id)), ...mine]; ytHold(); drawYt(); ytFlush(); }, () => { });
-      col = db.collection('data/users/' + id);
-      col.onSnapshot(s => { if (s.metadata?.fromCache) return; const remote = s.docs.map(d => ({ done: false, t: 0, text: '', ...d.data(), id: d.id })).filter(n => !dirty[n.id]); notes = [...remote, ...notes.filter(n => dirty[n.id] === 'set')]; hold(); drawNotes(); draw(); flush(); }, () => { });
-    } catch { }
-  })();
+  $('add').onsubmit = e => { e.preventDefault(); const v = $('draft').value.trim(); if (!v) return; const n = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), text: v, done: false, t: Date.now() }; notes.push(n); $('draft').value = ''; save('draft', ''); touch(); };
 
   /* ===== 門牌 ===== */
   $('door').querySelector('form').onsubmit = () => { cabin = $('doorName').value.trim() || '小木屋'; save('name', cabin); drawPlate(); draw(); say(`「${cabin}」，歡迎回家。`); };
@@ -399,7 +379,7 @@
     try { if (fl.size > 5e6) throw 0; const j = JSON.parse(await fl.text()); if (j.app !== 'winter-cabin' || !obj(j.data)) throw 0; const d = Object.entries(j.data).filter(([k, v]) => Object.hasOwn(KEEP, k) && KEEP[k](v)); if (!d.length) throw 0; back = Object.fromEntries(d); const n = Object.values(back.log || {}).reduce((a, r) => a + r.n, 0); $('bakSay').textContent = `這份備份${str(j.date) ? `是 ${j.date.slice(0, 10)} 存的，` : ''}有 ${n} 顆番茄、${(back.notes || []).length} 張便條。現在這裡的 ${S.total} 顆番茄和 ${notes.length} 張便條會被換掉。`; $('bakAsk').hidden = false; $('bakYes').focus(); } catch { $('bakErr').textContent = '這個檔案不是小木屋的備份，或是內容壞了。原本的資料沒有動。'; $('bakErr').hidden = false; }
   };
   $('bakNo').onclick = bakReset;
-  $('bakYes').onclick = () => { if (!back) return; const ks = [...Object.keys(KEEP), 'timer', 'dirty'].map(k => 'cabin.' + k), old = ks.map(k => localStorage.getItem(k)), put = vs => ks.forEach((k, i) => vs[i] == null ? localStorage.removeItem(k) : localStorage.setItem(k, vs[i])); try { put(ks.map(k => { const v = back[k.slice(6)]; return v === undefined ? null : JSON.stringify(v); })); } catch { put(old); $('bakErr').textContent = '這個瀏覽器存不下，原本的資料沒有動。'; $('bakErr').hidden = false; return; } if (pip) pip.close(); allReload(); };
+  $('bakYes').onclick = () => { if (!back) return; const ks = [...Object.keys(KEEP), 'timer'].map(k => 'cabin.' + k), old = ks.map(k => localStorage.getItem(k)), put = vs => ks.forEach((k, i) => vs[i] == null ? localStorage.removeItem(k) : localStorage.setItem(k, vs[i])); try { put(ks.map(k => { const v = back[k.slice(6)]; return v === undefined ? null : JSON.stringify(v); })); } catch { put(old); $('bakErr').textContent = '這個瀏覽器存不下，原本的資料沒有動。'; $('bakErr').hidden = false; return; } if (pip) pip.close(); allReload(); };
 
   /* ===== 把整份資料換成新的（同步和多分頁共用） =====
      同一個瀏覽器開兩個分頁時，一邊存了什麼，另一邊馬上跟著換，才不會拿舊的內容蓋掉新的。 */
@@ -455,7 +435,7 @@
       $('acctWho').textContent = u.email || u.displayName || '已登入'; $('acctState').textContent = t || (last ? `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')} 同步過了。` : '還沒同步。');
     }
     let yes = null; const ask = (t, f) => { yes = f; $('acctAskT').textContent = t; $('acctAsk').hidden = !t; }; $('acctNo').onclick = () => ask(''); $('acctYes').onclick = () => { const f = yes; ask(''); f?.(); };
-    const clearHere = () => { applying = true; for (const k of [...Object.keys(KEEP), 'timer', 'dirty', 'draft', 'ytGone', 'base', 'sent']) localStorage.removeItem('cabin.' + k); allReload(); };
+    const clearHere = () => { applying = true; for (const k of [...Object.keys(KEEP), 'timer', 'draft', 'base', 'sent']) localStorage.removeItem('cabin.' + k); allReload(); };
     const swapAsk = () => { paint('先停在這裡，等你決定。'); ask('這台裝置上是另一個帳號的資料。要換成現在這個帳號的話，這台的資料會清空。', clearHere); if (!$('acct').open && !asked) $('acct').showModal(); asked = true; }; // 只主動跳出來問一次
     const prep = async () => { const b = $('acctGo'); b.disabled = true; try { await Cloud.ready(); b.disabled = false; } catch { err('登入需要的檔案載不到，檢查網路後再開一次。'); } };
     $('loginBtn').hidden = false; $('loginBtn').onclick = () => { menu(false); err(); ask(''); paint(); $('acct').showModal(); prep(); };
