@@ -47,7 +47,7 @@
       if (S.doorTo && S.parcel) { setTimeout(() => S.parcel = 0, 5000); return say(vary(['有包裹！裡面是一盒手工餅乾。', '有包裹！是朋友寄來的明信片。', '有包裹！裡面是一雙毛線襪。', '有包裹！是一包可可粉，剛好快喝完了。', '有包裹！寄件人寫著「過路的狐狸」。']), 7); }
       say(!S.doorTo ? Scene.theme().out ? '門關好了。' : '門關好了，暖和多了。' : Scene.theme().out ? wxText(Scene.theme().wsay) : (S.dayTo ? ['外面一片白茫茫。', '風雪灌進來了，快關上！', '陽光好亮，雪都在發光。', '雨打在雪地上，濕濕冷冷的。'] : ['雪落在門口，好安靜。', '風雪灌進來了，快關上！', '哇，極光就在門外！', '夜裡下著雨，快關門。'])[S.weather]);
     }, 7)], // id, 名稱, 熱區 x y w h, 動作
-    ['bed', '床：小睡', 506, 124, 68, 110, () => Scene.go(492, 216, () => { S.p.pose = 'sleep'; idle = 1e9; say('躺一下就好…'); })],
+    ['bed', '床：小睡', 506, 124, 68, 110, () => Scene.go(492, 216, () => { S.p.pose = 'sleep'; idle = 1e9; restless = STAY(); say(vary(['躺一下就好…', '床好軟。', '瞇一會兒。'])); })],
     ['lamp', '檯燈：開關', 12, 134, 20, 26, () => visit(26, 204, 'reach', () => { S.lamp = !S.lamp; save('lamp', S.lamp); Sound.fx('click'); say(S.lamp ? '亮一點比較好讀。' : '只留爐火的光。'); })],
     ['desk', '書桌：工作', 33, 138, 58, 64, () => { setAct('work'); say(T.run ? '繼續工作。' : '坐好了，按「開始」就專心。'); }],
     ['shelf', '書櫃：抽一本書', 262, 60, 38, 130, () => visit(284, 204, 'reach', () => { Sound.fx('page'); say(vary(Scene.theme().poems || POEMS), 9); }, 9)],
@@ -75,7 +75,8 @@
     ['board', '備忘板：寫便條', 436, 58, 52, 44, () => { openDock(); $('draft').focus({ preventScroll: innerWidth > 899 }); visit(462, 204, 'reach', () => { const n = notes.filter(x => !x.done).length; say(n ? `板子上還有 ${n} 張便條。` : '板子是空的，真清爽。'); }); }],
     ['tree', '聖誕樹：燈飾', 196, 34, 64, 146, () => visit(207, 204, 'reach', () => { S.tree = !S.tree; save('tree', S.tree); Sound.fx('click'); say(S.tree ? '燈亮了，真漂亮。' : '燈關了，先休息一下。'); })]
   ];
-  for (const [id, name, x, y, w, h, fn] of items) { const b = document.createElement('button'), s = document.createElement('span'); b.id = 'spot-' + id; s.textContent = name; b.append(s); b.style.cssText = `left:${(x + Scene.PAD) / Scene.CW * 100}%;top:${(y + Scene.TOP) / Scene.H * 100}%;width:${w / Scene.CW * 100}%;height:${h / Scene.H * 100}%`; if (id === 'tree') s.style.bottom = '80%'; b.onclick = e => { e.stopPropagation(); if (!drag.moved) { pan = 0; b.classList.add('hit'); $('spots').classList.add('still'); wake(); fn(); } }; b.onpointerleave = b.onblur = () => b.classList.remove('hit'); $('spots').append(b); }
+  const used = new Set(); // 這次點過的東西
+  for (const [id, name, x, y, w, h, fn] of items) { const b = document.createElement('button'), s = document.createElement('span'); b.id = 'spot-' + id; s.textContent = name; b.append(s); b.style.cssText = `left:${(x + Scene.PAD) / Scene.CW * 100}%;top:${(y + Scene.TOP) / Scene.H * 100}%;width:${w / Scene.CW * 100}%;height:${h / Scene.H * 100}%`; if (id === 'tree') s.style.bottom = '80%'; b.onclick = e => { e.stopPropagation(); if (!drag.moved) { pan = 0; used.add(id); b.classList.add('hit'); $('spots').classList.add('still'); wake(); fn(); } }; b.onpointerleave = b.onblur = () => b.classList.remove('hit'); $('spots').append(b); }
   $('stage').addEventListener('pointermove', () => $('spots').classList.remove('still')); // 點完東西後滑鼠沒動，就別讓別的物品名稱冒出來蓋住對話框
 
   /* ===== 待機：沒在專注時，一件事做 5 分鐘左右再換下一件。每次起身都有目的，不在地板上亂逛 ===== */
@@ -118,6 +119,7 @@
     if (S.glow > 1) S.glow = Math.max(1, S.glow - dt * .05);
     if (['stand', 'reach', 'drink', 'pet'].includes(S.p.pose)) { idle -= dt; if (idle <= 0) goHome(); }
     else if (['warm', 'work', 'read'].includes(S.p.pose) && !night && !bringing && !focusing()) { if ((restless -= dt) <= 0) wander(); } // 專注中就好好坐著
+    else if (S.p.pose === 'sleep' && !night && (restless -= dt) <= 0) { say(vary(['睡飽了。', '嗯…起床吧。', '精神好多了。']), 4); if (focusing()) { restless = STAY(); seat[home](); } else { did = []; wander(); } } // 小睡 5 分鐘左右自己起來
     if (bubT > 0 && (bubT -= dt) <= 0) $('bubble').hidden = true;
     if (tell.length && bubT <= 0 && !night && !bringing) tell.shift()(); // 排隊等著說的話
     // 鏡頭用畫布座標（含左右延伸）。寬螢幕整個房間置中；窄螢幕跟著角色走
@@ -150,10 +152,14 @@
     if (a !== 'rest') { act = a; save('act', a); if (T.mode !== 'focus') setMode('focus'); } else if (T.mode === 'focus') { if (!T.run) setMode('short'); }
     settle(a); draw();
   }
+  let waiting = false; // 休息結束，等人按開始
+  /* 時間到的系統通知：電腦才有（手機瀏覽器不支援這種寫法）。要不要開由使用者在設定裡勾，每台各自記 */
+  const canPing = 'Notification' in window && matchMedia('(pointer: fine)').matches, pingOn = () => canPing && load('ping', false) && Notification.permission === 'granted';
+  const ping = t => { if (!pingOn() || !document.hidden && document.hasFocus()) return; try { const n = new Notification(cabin, { body: t, tag: 'cabin' }); n.onclick = () => { window.focus(); n.close(); }; } catch { } };
   function finish(skipped) {
-    const was = T.mode, run = cfg.auto && !(skipped && !T.run);
-    if (was === 'focus') { if (!skipped) { record(Math.round(T.total / 60)); T.round++; } setMode(!skipped && T.round % cfg.every === 0 ? 'long' : 'short', run); settle('rest'); if (!skipped) { Sound.bell(true); say('一顆番茄完成！\n' + gain(), 8); reward(); } }
-    else { setMode('focus', run); settle(act); if (!skipped) { Sound.bell(false); say('休息夠了，回到位子上。', 8); } }
+    const was = T.mode, run = cfg.auto && !(skipped && !T.run) && (was === 'focus' || skipped || !!cfg.loop); // 休息完預設等人按開始，離開座位才不會一直算番茄
+    if (was === 'focus') { if (!skipped) { record(Math.round(T.total / 60)); T.round++; } setMode(!skipped && T.round % cfg.every === 0 ? 'long' : 'short', run); settle('rest'); if (!skipped) { Sound.bell(true); say('一顆番茄完成！\n' + gain(), 8); reward(); ping('一顆番茄完成！休息一下吧。'); } }
+    else { setMode('focus', run); settle(act); if (!skipped) { waiting = !run; Sound.bell(false); say(run ? '休息夠了，回到位子上。' : '休息夠了，準備好就按「開始」。', 8); ping(run ? '休息夠了，下一顆番茄開始了。' : '休息夠了，準備好就按「開始」。'); draw(); } }
   }
   function draw() {
     const r = remain(), t = fmt(r), s = today(), cur = notes.find(n => n.id === curId && !n.done);
@@ -161,13 +167,15 @@
     $('phase').textContent = `${NAME[T.mode]}，今天完成 ${s.n} 顆`; $('now').textContent = cur ? cur.text : s.m ? `今天專注 ${s.m} 分鐘` : '還沒選要做的便條'; $('now').title = $('now').textContent;
     $('today').textContent = `再 ${cfg.every - T.round % cfg.every} 顆番茄就能長休息`;
     const a = T.mode === 'focus' ? act : 'rest'; document.querySelectorAll('[data-act]').forEach(b => b.setAttribute('aria-pressed', b.dataset.act === a));
-    $('mini').textContent = `${NAME[T.mode]} ${t}　${T.run ? '暫停' : '開始'}`; document.title = T.run ? `${t} ${NAME[T.mode]}｜${cabin}` : cabin; S.logs = s.n;
+    $('mini').textContent = `${NAME[T.mode]} ${t}　${T.run ? '暫停' : '開始'}`; if (T.run || T.mode !== 'focus') waiting = false; document.title = T.run ? `${t} ${NAME[T.mode]}｜${cabin}` : waiting ? `休息結束｜${cabin}` : cabin; S.logs = s.n;
   }
   document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => setAct(b.dataset.act));
   $('go').onclick = $('mini').onclick = () => { if (T.run) { T.left = Math.max(1, remain()); T.run = false; } else { Sound.init(); T.end = Date.now() + T.left * 1000; T.run = true; settle(T.mode === 'focus' ? act : 'rest'); say(T.mode === 'focus' ? `專心 ${Math.ceil(T.left / 60)} 分鐘，開始。` : '放鬆一下，火正旺。'); } keep(); draw(); };
   $('reset').onclick = () => setMode(T.mode); $('skip').onclick = () => finish(true);
-  $('setBtn').onclick = () => { for (const k of ['focus', 'short', 'long', 'every']) $('s-' + k).value = cfg[k]; $('s-auto').checked = cfg.auto; $('s-awake').checked = cfg.awake !== false; $('s-bg').checked = Sound.bg; $('set').showModal(); };
-  $('set').addEventListener('close', () => { for (const k of ['focus', 'short', 'long', 'every']) { const e = $('s-' + k), v = Math.round(+e.value); if (v) cfg[k] = Math.max(+e.min, Math.min(+e.max, v)); } cfg.auto = $('s-auto').checked; cfg.awake = $('s-awake').checked; if ($('s-bg').checked !== Sound.bg) { cfg.bg = $('s-bg').checked; Sound.bg = cfg.bg; } save('cfg', cfg); if (!T.run && T.left === T.total) setMode(T.mode); draw(); });
+  $('setBtn').onclick = () => { for (const k of ['focus', 'short', 'long', 'every']) $('s-' + k).value = cfg[k]; $('s-auto').checked = cfg.auto; $('s-loop').checked = !!cfg.loop; $('s-loop').disabled = !cfg.auto; $('s-pingL').hidden = !canPing; $('s-ping').checked = pingOn(); $('s-pingNo').hidden = true; $('s-awake').checked = cfg.awake !== false; $('s-bg').checked = Sound.bg; $('set').showModal(); };
+  $('s-auto').onchange = e => $('s-loop').disabled = !e.target.checked;
+  $('s-ping').onchange = async e => { const on = e.target.checked; save('ping', on); $('s-pingNo').hidden = true; if (!on) return; let p = Notification.permission; if (p === 'default') try { p = await Notification.requestPermission(); } catch { } if (p !== 'granted') { e.target.checked = false; save('ping', false); $('s-pingNo').hidden = false; } };
+  $('set').addEventListener('close', () => { for (const k of ['focus', 'short', 'long', 'every']) { const e = $('s-' + k), v = Math.round(+e.value); if (v) cfg[k] = Math.max(+e.min, Math.min(+e.max, v)); } cfg.auto = $('s-auto').checked; cfg.loop = $('s-loop').checked; cfg.awake = $('s-awake').checked; if ($('s-bg').checked !== Sound.bg) { cfg.bg = $('s-bg').checked; Sound.bg = cfg.bg; } save('cfg', cfg); if (!T.run && T.left === T.total) setMode(T.mode); draw(); });
   $('set').addEventListener('click', e => { if (e.target === $('set')) $('set').close(); });
   for (const k of ['focus', 'short', 'long', 'every']) { const e = $('s-' + k); e.addEventListener('change', () => { const v = Math.round(+e.value); e.value = v ? Math.max(+e.min, Math.min(+e.max, v)) : cfg[k]; }); } // 不用瀏覽器的英文錯誤訊息，直接調回範圍內
 
@@ -420,7 +428,7 @@
   /* ===== 備份 ===== */
   const obj = v => v && typeof v === 'object' && !Array.isArray(v), str = v => typeof v === 'string', num = v => Number.isFinite(v), bool = v => typeof v === 'boolean', arr = Array.isArray;
   const KEEP = { // 每一項都要長得對才收
-    name: str, act: v => ['work', 'read'].includes(v), look: v => ['boy', 'girl'].includes(v), when: v => v in WHEN, weather: v => [0, 1, 2, 3].includes(v), lamp: bool, tree: bool, rep: v => bool(v) || ['one', 'group', 'all'].includes(v), track: v => Number.isInteger(v) && v >= 0, cur: v => v === null || str(v), wear: obj, kitty: v => obj(v) && Scene.coats().some(c => c[0] === v.coat) && (v.name === undefined || str(v.name)),
+    name: str, act: v => ['work', 'read'].includes(v), look: v => ['boy', 'girl'].includes(v), when: v => v in WHEN, weather: v => [0, 1, 2, 3].includes(v), lamp: bool, tree: bool, ping: bool, tips: num, rep: v => bool(v) || ['one', 'group', 'all'].includes(v), track: v => Number.isInteger(v) && v >= 0, cur: v => v === null || str(v), wear: obj, kitty: v => obj(v) && Scene.coats().some(c => c[0] === v.coat) && (v.name === undefined || str(v.name)),
     cfg: v => obj(v) && ['focus', 'short', 'long', 'every'].every(k => v[k] === undefined || num(v[k]) && v[k] > 0 && v[k] <= 180), stat: v => obj(v) && (v.n === undefined || num(v.n) && num(v.m)), log: v => obj(v) && Object.entries(v).every(([k, r]) => /^\d+-\d+-\d+$/.test(k) && obj(r) && num(r.n) && num(r.m)), vol: obj, mix: v => arr(v) && v.every(m => arr(m) && str(m[0]) && obj(m[1])), mix0: v => obj(v) && Object.entries(v).every(([k, m]) => k in MIX0 && arr(m) && str(m[0]) && obj(m[1]) && Object.values(m[1]).every(x => num(x) && x >= 0 && x <= 1)),
     notes: v => arr(v) && v.every(n => obj(n) && str(n.id) && str(n.text) && bool(n.done) && num(n.t)), yt: v => arr(v) && v.every(y => obj(y) && str(y.id) && str(y.name) && str(y.url)), bond: v => obj(v) && num(v.p) && obj(v.gifts) && Object.values(v.gifts).every(q => obj(q) && num(q.n) && str(q.d)), mail: v => obj(v) && arr(v.box) && v.box.every(q => obj(q) && str(q.i) && str(q.d)), nightMin: num, nightMix: bool, amb: bool, tvLeft: bool, tvW: num, tvMin: bool, fold: bool
   };
@@ -518,6 +526,10 @@
 
   /* ===== 偶爾發生的小事 ===== */
   S.nextEv = 150 + Math.random() * 200;
+  // 第一次來的人：前幾分鐘順口提三件事，點過的就不提；專注中、開著視窗、睡前模式時先不說
+  const TIPS = [['cat', () => `點一下${kitty.name || '貓咪'}，可以摸摸牠。`], ['shelf', () => '書櫃、茶壺、窗邊的東西，都可以點點看。'], ['mix', () => '想聽雨聲或蟲鳴，按「調配」自己調。']];
+  let tips = rookie ? 0 : load('tips', TIPS.length), tipIn = 40; if (rookie) save('tips', 0); $('mixBtn').addEventListener('click', () => used.add('mix'));
+  Scene.onFrame(dt => { if (tips >= TIPS.length || night || focusing() || S.p.pose === 'sleep' || S.p.nap || (tipIn -= dt) > 0 || bubT > 0 || document.querySelector('dialog[open]')) return; const [k, t] = TIPS[tips]; save('tips', ++tips); if (k === 'shelf' ? used.size > 2 : used.has(k)) { tipIn = 5; return; } tipIn = 70; say(t(), 7); });
   const EVT = {
     fox: ['窗外有隻狐狸走過去了。', '狐狸回頭看了一眼。', '那條蓬蓬的尾巴，是狐狸。'], deer: ['噓…外面有一隻鹿。', '有隻鹿停在窗邊。', '鹿的耳朵動了一下。'],
     rabbit: ['有隻兔子跳過去了！', '兔子跑得好快。', '那團毛茸茸的是兔子！'], star: ['流星！快許願。', '又一顆流星。', '天上劃過一道光。']
@@ -530,7 +542,7 @@
   Scene.onFrame(dt => { if (night || (S.nextEv -= dt) > 0) return; S.nextEv = 240 + Math.random() * 300; const k = Object.keys(EV).filter(k => k !== 'star' || (!S.dayTo && S.weather !== 1 && S.weather !== 3)).filter(k => k !== 'parcel' || !S.parcel); EV[S.forceEv || pick(k)](); S.forceEv = null; });
 
   // 時間：夜晚／清晨／白天／黃昏／自動（照裝置時鐘，5 到 7 點是清晨、17 到 19 點是黃昏）
-  let when = load('when', 'night'); const WHEN = { night: '夜晚', dawn: '清晨', day: '白天', dusk: '黃昏', auto: '自動' };
+  let when = load('when', 'auto'); const WHEN = { night: '夜晚', dawn: '清晨', day: '白天', dusk: '黃昏', auto: '自動' };
   const wxText = a => a[S.weather === 3 ? 4 : S.weather < 2 ? S.weather : S.dayTo ? 2 : 3];
   const drawWeather = () => { $('weather').textContent = '天氣：' + wxText(Scene.theme().wx); };
   $('weather').onclick = () => { S.weather = (S.weather + 1) % (Scene.theme().wx.length > 4 ? 4 : 3); save('weather', S.weather); drawWeather(); say(wxText(Scene.theme().wsay)); };
@@ -544,7 +556,7 @@
   const nowIs = () => { if (night) return 'night'; if (when !== 'auto') return when; const h = new Date().getHours(); return h < 5 || h >= 19 ? 'night' : h < 7 ? 'dawn' : h < 17 ? 'day' : 'dusk'; };
   const sky = snap => { const k = nowIs(); S.dayTo = k === 'night' ? 0 : 1; S.twTo = k === 'dawn' || k === 'dusk' ? 1 : 0; if (S.twTo) { if (S.twK !== k && S.tw > .5) S.tw = .3; S.twK = k; } if (snap) { S.day = S.dayTo; S.tw = S.twTo; } drawWeather(); };
   const setWhen = (w, snap) => { when = w; save('when', w); $('when').textContent = '時間：' + WHEN[w]; sky(snap); };
-  setWhen(WHEN[when] ? when : 'night', true); setInterval(sky, 60000, false);
+  setWhen(WHEN[when] ? when : 'auto', true); setInterval(sky, 60000, false);
   $('when').onclick = () => { wake(); const ks = Object.keys(WHEN); setWhen(ks[(ks.indexOf(when) + 1) % ks.length]); const k = nowIs(); say(when === 'auto' ? `照現在的時間，是${k === 'night' ? '晚上' : WHEN[k]}。` : k === 'dawn' ? '天剛亮，還帶一點粉紅色。' : k === 'dusk' ? '夕陽照進來了，整間屋子都是橘色的。' : k === 'day' ? '太陽升高了，早安。' : Scene.theme().out ? '天黑了，晚安。' : '天黑了，把火生旺一點。'); };
 
   S.weather = load('weather', 0); S.lamp = load('lamp', true); S.tree = load('tree', true);
@@ -552,6 +564,8 @@
   if (T.run && T.mode === 'focus') { home = act; const p = S.p; p.pose = act; if (act === 'read') p.x = 312; }
   drawMusic(); drawNotes(); draw(); const beat = () => { if (T.run && remain() <= 0) pull(); if (T.run && remain() <= 0) finish(false); else draw(); }; // 先看別的分頁是不是已經記了這一顆
   setInterval(beat, 250);
+  // 分頁切到背景時，瀏覽器會把計時器放慢到一分鐘一次；用 Worker 叫醒，鈴聲和通知才會準
+  let ticker = null; document.addEventListener('visibilitychange', () => { if (!document.hidden) { ticker?.terminate(); ticker = null; return; } if (ticker) return; try { const u = URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 1000)'])); ticker = new Worker(u); URL.revokeObjectURL(u); ticker.onmessage = () => { if (T.run) beat(); }; } catch { } });
 
   /* ===== 置頂小視窗（電腦版 Chrome / Edge 的 Document Picture-in-Picture） =====
      把整個場景搬過去，原網頁留下番茄鐘、音樂和便條；關掉就搬回來。YouTube 播放器不搬，搬了會重新載入。 */
