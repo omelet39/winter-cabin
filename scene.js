@@ -2,7 +2,7 @@
 const Scene = (() => {
   const CW = 880, H = 334, PAD = 187, TOP = 26, XR = CW - PAD, BOT = H - TOP, LANE = 208;
   // 各組家具相對原始繪製座標的位移：要搬家具改這裡，app.js 的熱區也要跟著改
-  const AT = { desk: [-86, 0], win: [26, 0], cattree: [-234, -34], shelf: [80, 0], fire: [80, 0], chair: [54, 14], table: [156, 14], gram: [92, 0], tree: [-204, -32], jars: [17, 0], ski: [22, 0] };
+  const AT = { desk: [-86, 0], win: [26, 0], cattree: [-234, -34], shelf: [80, 0], fire: [80, 0], chair: [54, 14], table: [156, 14], gram: [92, 0], tree: [-204, -32], jars: [17, 0], robe: [0, 0] };
   const at = (c, k, fn) => { c.save(); c.translate(...AT[k]); fn(); c.restore(); };
   const cv = document.getElementById('scene'), g = cv.getContext('2d');
   cv.width = CW; cv.height = H; g.imageSmoothingEnabled = false; g.translate(PAD, TOP);
@@ -151,14 +151,24 @@ const Scene = (() => {
     R(b, 490, 92, 62, 4, '#c58a59'); R(b, 490, 96, 62, 1, '#4a2824'); R(b, 496, 97, 3, 5, '#4a2824'); R(b, 543, 97, 3, 5, '#4a2824');
     JARS.forEach(([c, h], i) => { const x = 495 + i * 14; R(b, x, 92 - h, 10, h, '#8fb0b4'); R(b, x + 1, 93 - h, 8, h - 2, '#5d5560'); R(b, x - 1, 90 - h, 12, 3, c); R(b, x - 1, 90 - h, 12, 1, 'rgba(255,245,220,.5)'); });
   }
-  function bakeSki() {
-    if (TH.lean) { R(b, 562, 188, 36, 3, 'rgba(30,12,20,.4)'); b.save(); b.translate(578, 189); TH.lean(b); b.restore(); return; }
-    for (const [x, c, d] of [[566, '#c8443f', '#f0dcc0'], [577, '#c8443f', '#f0dcc0']]) { R(b, x, 108, 6, 80, c); R(b, x + 1, 104, 4, 4, c); R(b, x, 108, 1, 80, '#e4705f'); R(b, x, 120, 6, 4, d); R(b, x, 127, 6, 2, d); R(b, x + 1, 150, 4, 8, '#39445c'); }
-    line(b, 588, 128, 594, 188, '#a9b4c4', 1); disc(b, 594, 182, 4, 1, '#39445c'); R(b, 586, 122, 3, 9, '#39445c'); R(b, 562, 188, 36, 3, 'rgba(30,12,20,.4)');
+  function bakeRobe() { // 床旁邊的衣櫃：一年四季都一樣（使用者要求，取代滑雪板和各季的擺設）
+    const x = 579, y = 95, w = 47, W = '#8a5236', L = '#c58a59', D = '#5e3428', K = '#2b1420', open = S.nb === 'B';
+    R(b, x - 3, 187, w + 8, 4, 'rgba(30,12,20,.4)');
+    R(b, x - 3, y - 1, w + 6, 6, K); R(b, x - 2, y, w + 4, 4, L); R(b, x - 2, y, w + 4, 1, '#e8b684'); R(b, x - 2, y + 3, w + 4, 1, '#8f573d'); // 頂板
+    R(b, x - 1, y + 5, w + 2, 84, K); R(b, x, y + 5, w, 83, W); R(b, x, y + 5, w, 1, D); R(b, x, y + 5, 1, 83, '#a86a45'); R(b, x + w - 2, y + 5, 2, 83, D);
+    for (const a of [2, w - 7]) { R(b, x + a - 1, y + 88, 7, 5, K); R(b, x + a, y + 88, 5, 4, D); } // 矮腳
+    const door = (X, n, k) => { R(b, X - 1, y + 7, n + 2, 60, D); R(b, X, y + 8, n, 58, '#9c6040'); R(b, X, y + 8, n, 1, L); R(b, X, y + 8, 1, 58, '#b5764e'); for (const [a, h] of [[12, 22], [38, 24]]) { R(b, X + 3, y + a, n - 6, h, D); R(b, X + 4, y + a + 1, n - 7, h - 1, '#84503a'); R(b, X + 4, y + a + h - 1, n - 7, 1, '#b5764e'); } R(b, X + k, y + 34, 2, 4, '#e9c27c'); R(b, X + k, y + 38, 2, 1, '#8a5a30'); };
+    door(x + 3, 19, 16);
+    if (open) { // 右半開著，看得到掛著的衣服
+      R(b, x + 24, y + 7, 20, 60, '#2b1518'); R(b, x + 24, y + 11, 20, 1, '#c9a06c');
+      for (const [a, n, h, c, d, l] of [[25, 6, 30, '#c8443f', '#99303a', '#e4705f'], [31, 6, 36, '#3f6f77', '#2f545c', '#5f97a0'], [37, 6, 27, '#e3a548', '#bd7d35', '#f3c477']]) { R(b, x + a + 2, y + 12, 1, 2, '#c9a06c'); R(b, x + a + 1, y + 14, n - 2, 1, l); R(b, x + a, y + 15, n, h, c); R(b, x + a, y + 15, 1, h, l); R(b, x + a + n - 1, y + 15, 1, h, d); R(b, x + a, y + 13 + h, n, 1, d); }
+      R(b, x + 25, y + 61, 9, 5, '#cfe6ee'); R(b, x + 25, y + 63, 9, 1, '#8fb0c4'); R(b, x + 35, y + 60, 8, 6, '#f0dcc0'); R(b, x + 35, y + 63, 8, 1, '#c9a98a');
+    } else door(x + 25, 19, 1);
+    R(b, x + 2, y + 70, w - 4, 15, D); R(b, x + 3, y + 71, w - 6, 13, '#9c6040'); R(b, x + 3, y + 71, w - 6, 1, L); for (const a of [12, 33]) R(b, x + a, y + 77, 3, 2, '#e9c27c'); // 抽屜
   }
   function bakeAll() {
     seed = 7; bakeRoom(); bakeSides(); bakeWindow(); bakeNook(); bakeRug();
-    for (const [k, f] of [['shelf', bakeShelf], ['fire', bakeFire], ['gram', bakeRight], ['desk', bakeDesk], ['jars', bakeJars], ['ski', bakeSki]]) at(b, k, f);
+    for (const [k, f] of [['shelf', bakeShelf], ['fire', bakeFire], ['gram', bakeRight], ['desk', bakeDesk], ['jars', bakeJars], ['robe', bakeRobe]]) at(b, k, f);
   }
   bakeAll();
 

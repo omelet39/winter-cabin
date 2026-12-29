@@ -53,6 +53,7 @@
     ['notice', '木牌：看公告', 14, 96, 32, 28, () => showNews()], // 不用走過去，坐著的人才不會被叫起來
     ['shelf', '書櫃：抽一本書', 262, 60, 38, 130, () => visit(284, 204, 'reach', () => { Sound.fx('page'); say(vary(Scene.theme().poems || POEMS), 9); }, 9)],
     ['fire', '壁爐：添柴', 330, 122, 50, 68, () => visit(355, 204, 'reach', () => { S.fire = 1; S.glow = 1.18; if (Sound.warm === 'fire') Sound.fx('log'); say(vary(Scene.theme().log || ['添了柴，火又旺起來了。'])); })],
+    ['robe', '衣櫃：換裝', 577, 94, 51, 94, () => $('wear').showModal()],
     ['cal', '月曆：專注紀錄', 587, 50, 29, 37, () => openRec()],
     ['jars', '玻璃罐：星星和小禮物', 506, 72, 64, 24, () => openGift()],
     ['mail', '信：打開看看', -82, 168, 26, 20, () => visit(-50, 206, 'reach', () => { S.p.dir = -1; Sound.fx('page'); openMail(); }, 3)],
