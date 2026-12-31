@@ -17,13 +17,21 @@
     work: () => sit(44, 205, 'work'),
     read: () => sit(312, 238, 'read', here => { S.p.nap = false; if (!here) { S.p.swap = 0; Sound.fx('page'); } }),
     nap: () => sit(312, 238, 'read', () => { S.p.nap = S.p.cozy = true; }), // 蓋著被子在扶手椅上打瞌睡
-    rest: () => sit(380, 261, 'warm')
+    rest: () => sit(380, 261, 'warm'),
+    sleep: () => bed()
   };
+  // 上床：走到床邊換好睡衣，站一下再躺。離開床就換回原本的衣服（Scene.go 裡）
+  let lie = null; const bed = fn => { if (S.p.pose === 'sleep') return fn && fn(); Scene.go(492, 216, () => { S.p.pose = 'stand'; S.p.dir = 1; S.p.pj = true; idle = 1.4; lie = fn; }); };
+  const tuck = () => { S.p.pose = 'sleep'; idle = 1e9; restless = STAY(); const f = lie; lie = null; if (f) f(); };
+  const restAt = () => T.mode === 'long' ? 'sleep' : 'rest'; // 長休息去床上睡，短休息在地毯上
   const STAY = () => 270 + Math.random() * 60; // 待機時一件事做 5 分鐘左右
   let restless = STAY(), did = []; // restless：還要在這裡待多久；did：最近做過的，先不重複
   const tell = []; let night = null; // 睡前模式進行中才有值
   let home = 'rest';
-  const settle = h => { wake(); home = h; idle = 0; restless = STAY(); seat[h](); };
+  let errand = ''; // 使用者剛點了什麼、人正要過去；坐下或自己換事做就清掉
+  const settle = h => { wake(); errand = ''; home = h; idle = 0; restless = STAY(); seat[h](); };
+  // 時間到或別的分頁換了階段：人正要去使用者點的地方時，先讓他做完，再由 goHome 帶去新位子
+  const call = h => { if (errand && (errand !== 'bed' || T.mode !== 'focus') && ['walk', 'stand', 'reach', 'drink', 'pet'].includes(S.p.pose)) { home = h; restless = STAY(); switched = false; } else settle(h); };
   const linger = () => { idle = 40; if (!focusing()) change(); }; // 被叫到地板上：站一下，再去做下一件事
   const visit = (x, y, pose, fn, stay = 5) => Scene.go(x, y, () => { S.p.pose = pose; idle = stay; fn(); });
   const POEMS = ['柴門聞犬吠，風雪夜歸人。\n劉長卿《逢雪宿芙蓉山主人》', '晚來天欲雪，能飲一杯無？\n白居易《問劉十九》', '夜深知雪重，時聞折竹聲。\n白居易《夜雪》', '寒夜客來茶當酒，竹爐湯沸火初紅。\n杜耒《寒夜》', '溪柴火軟蠻氈暖，我與狸奴不出門。\n陸游《十一月四日風雨大作》', '忽如一夜春風來，千樹萬樹梨花開。\n岑參《白雪歌送武判官歸京》', '孤舟蓑笠翁，獨釣寒江雪。\n柳宗元《江雪》', '梅須遜雪三分白，雪卻輸梅一段香。\n盧梅坡《雪梅》'];
@@ -47,7 +55,7 @@
       if (S.doorTo && S.parcel) { setTimeout(() => S.parcel = 0, 5000); return say(vary(['有包裹！裡面是一盒手工餅乾。', '有包裹！是朋友寄來的明信片。', '有包裹！裡面是一雙毛線襪。', '有包裹！是一包可可粉，剛好快喝完了。', '有包裹！寄件人寫著「過路的狐狸」。']), 7); }
       say(!S.doorTo ? Scene.theme().out ? '門關好了。' : '門關好了，暖和多了。' : Scene.theme().out ? wxText(Scene.theme().wsay) : (S.dayTo ? ['外面一片白茫茫。', '風雪灌進來了，快關上！', '陽光好亮，雪都在發光。', '雨打在雪地上，濕濕冷冷的。'] : ['雪落在門口，好安靜。', '風雪灌進來了，快關上！', '哇，極光就在門外！', '夜裡下著雨，快關門。'])[S.weather]);
     }, 7)], // id, 名稱, 熱區 x y w h, 動作
-    ['bed', '床：小睡', 506, 124, 68, 110, () => Scene.go(492, 216, () => { S.p.pose = 'sleep'; idle = 1e9; restless = STAY(); say(vary(['躺一下就好…', '床好軟。', '瞇一會兒。'])); })],
+    ['bed', '床：小睡', 506, 124, 68, 110, () => bed(() => say(vary(['躺一下就好…', '床好軟。', '瞇一會兒。'])))],
     ['lamp', '檯燈：開關', 12, 134, 20, 26, () => visit(26, 204, 'reach', () => { S.lamp = !S.lamp; save('lamp', S.lamp); Sound.fx('click'); say(S.lamp ? '亮一點比較好讀。' : '只留爐火的光。'); })],
     ['desk', '書桌：工作', 33, 138, 58, 64, () => { setAct('work'); say(T.run ? '繼續工作。' : '坐好了，按「開始」就專心。'); }],
     ['notice', '木牌：看公告', 14, 96, 32, 28, () => showNews()], // 不用走過去，坐著的人才不會被叫起來
@@ -80,7 +88,7 @@
   ];
   const stringSpot = () => { const b = $('spot-string'); b.hidden = !Scene.canLight(); b.style.display = b.hidden ? 'none' : ''; b.firstElementChild.textContent = S.string ? '燈串：關燈' : '燈串：開燈'; };
   const used = new Set(); // 這次點過的東西
-  for (const [id, name, x, y, w, h, fn] of items) { const b = document.createElement('button'), s = document.createElement('span'); b.id = 'spot-' + id; s.textContent = name; b.append(s); b.style.cssText = `left:${(x + Scene.PAD) / Scene.CW * 100}%;top:${(y + Scene.TOP) / Scene.H * 100}%;width:${w / Scene.CW * 100}%;height:${h / Scene.H * 100}%`; if (id === 'tree') s.style.bottom = '80%'; if (id === 'string') s.style.cssText = 'bottom:auto;top:100%'; b.onclick = e => { e.stopPropagation(); if (!drag.moved) { pan = 0; used.add(id); b.classList.add('hit'); $('spots').classList.add('still'); wake(); fn(); } }; b.onpointerleave = b.onblur = () => b.classList.remove('hit'); $('spots').append(b); }
+  for (const [id, name, x, y, w, h, fn] of items) { const b = document.createElement('button'), s = document.createElement('span'); b.id = 'spot-' + id; s.textContent = name; b.append(s); b.style.cssText = `left:${(x + Scene.PAD) / Scene.CW * 100}%;top:${(y + Scene.TOP) / Scene.H * 100}%;width:${w / Scene.CW * 100}%;height:${h / Scene.H * 100}%`; if (id === 'tree') s.style.bottom = '80%'; if (id === 'string') s.style.cssText = 'bottom:auto;top:100%'; b.onclick = e => { e.stopPropagation(); if (!drag.moved) { pan = 0; used.add(id); b.classList.add('hit'); $('spots').classList.add('still'); wake(); errand = id; fn(); } }; b.onpointerleave = b.onblur = () => b.classList.remove('hit'); $('spots').append(b); }
   $('stage').addEventListener('pointermove', () => $('spots').classList.remove('still')); // 點完東西後滑鼠沒動，就別讓別的物品名稱冒出來蓋住對話框
 
   /* ===== 待機：沒在專注時，一件事做 5 分鐘左右再換下一件。每次起身都有目的，不在地板上亂逛 ===== */
@@ -90,8 +98,9 @@
     nap: ['有點睏，瞇一下…', '眼睛休息一會兒。', '毯子借我蓋一下…', '十分鐘就好…'], rest: ['去地毯上坐坐。', '坐在地上比較舒服。', '休息一下。', '發個呆。']
   }; let switched = false; // switched：剛換了新的事，坐下時才說話；點完東西回到原位就不囉嗦
   const change = () => { did = [...did, home].slice(-2); home = pick(Object.keys(NEXT).filter(k => !did.includes(k))); restless = STAY(); switched = true; };
-  const goHome = () => { if (home === 'nap' && focusing()) home = act; seat[home](); const fresh = switched; switched = false; if (fresh && !focusing() && bubT <= 0 && Math.random() < .5) say(vary(NEXT[home]), 3.5); };
+  const goHome = () => { errand = ''; if (home === 'nap' && focusing()) home = act; seat[home](); const fresh = switched; switched = false; if (fresh && !focusing() && bubT <= 0 && Math.random() < .5) say(vary(NEXT[home]), 3.5); };
   function wander() {
+    errand = '';
     if (calm.matches || cam !== null && Math.abs(pan) > 8 && stage.clientWidth / sc < 480) { restless = 20; return; } // 手機上正拖著看別的地方，就別把鏡頭帶走
     const chair = S.p.pose === 'read'; change(); if (chair && ['read', 'nap'].includes(home) || Math.random() < .4) return goHome(); // 看書看到睡著，不用站起來
     const look = (x, y, dir, pose, sec, lines) => () => Scene.go(x, y, () => { S.p.pose = pose; if (dir) S.p.dir = dir; idle = sec; if (lines && bubT <= 0 && Math.random() < .5) say(vary(lines), 3.5); });
@@ -112,18 +121,18 @@
   w.addEventListener('keyup', e => { delete keys[e.key]; }); w.addEventListener('blur', () => { for (const k in keys) delete keys[k]; });
   w.addEventListener('pointerdown', e => { if (!$('corner').contains(e.target)) menu(false); }); w.addEventListener('keydown', e => { if (e.key === 'Escape' && $('corner').classList.contains('open')) { menu(false); $('menuBtn').focus(); } });
   };
-  world.addEventListener('click', e => { if (drag.moved) return; const r = world.getBoundingClientRect(), x = (e.clientX - r.left) / sc - Scene.PAD, y = (e.clientY - r.top) / sc - Scene.TOP; if (y > 168) { pan = 0; wake(); Scene.go(...Scene.free(x, y), linger); } });
+  world.addEventListener('click', e => { if (drag.moved) return; const r = world.getBoundingClientRect(), x = (e.clientX - r.left) / sc - Scene.PAD, y = (e.clientY - r.top) / sc - Scene.TOP; if (y > 168) { pan = 0; wake(); errand = 'floor'; Scene.go(...Scene.free(x, y), linger); } });
   const keys = {};
   const typing = e => /INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName) || e.target.isContentEditable || $('set').open || $('yt').open || e.target.ownerDocument.querySelector('dialog[open]');
   const catSpot = $('spot-cat').style;
   Scene.onFrame(dt => {
     catSpot.left = (S.cat.x - 17 + Scene.PAD) / Scene.CW * 100 + '%'; catSpot.top = (S.cat.y - 26 + Scene.TOP) / Scene.H * 100 + '%'; // 熱區跟著貓走
     const kx = (keys.ArrowRight || 0) - (keys.ArrowLeft || 0), ky = (keys.ArrowDown || 0) - (keys.ArrowUp || 0);
-    if (kx || ky) { pan = 0; wake(); const p = S.p, up = ['work', 'read', 'sleep'].includes(p.pose), F = Scene.FLOOR, ok = (x, y) => x > F[0] && x < F[1] && y > F[2] && y < F[3] && !Scene.blocked(x, y), t = up ? Scene.free(p.x + kx * 30, 262) : [[p.x + kx * 10, p.y + ky * 7], [p.x + kx * 10, p.y], [p.x, p.y + ky * 7]].find(q => (q[0] !== p.x || q[1] !== p.y) && ok(...q)); if (t) Scene.go(...t, linger); } // 撞到家具就貼著邊滑過去
+    if (kx || ky) { pan = 0; wake(); const p = S.p, up = ['work', 'read', 'sleep'].includes(p.pose), F = Scene.FLOOR, ok = (x, y) => x > F[0] && x < F[1] && y > F[2] && y < F[3] && !Scene.blocked(x, y), t = up ? Scene.free(p.x + kx * 30, 262) : [[p.x + kx * 10, p.y + ky * 7], [p.x + kx * 10, p.y], [p.x, p.y + ky * 7]].find(q => (q[0] !== p.x || q[1] !== p.y) && ok(...q)); if (t) { errand = 'floor'; Scene.go(...t, linger); } } // 撞到家具就貼著邊滑過去
     if (S.glow > 1) S.glow = Math.max(1, S.glow - dt * .05);
-    if (['stand', 'reach', 'drink', 'pet'].includes(S.p.pose)) { idle -= dt; if (idle <= 0) goHome(); }
+    if (['stand', 'reach', 'drink', 'pet'].includes(S.p.pose)) { idle -= dt; if (idle <= 0) S.p.pj ? tuck() : goHome(); }
     else if (['warm', 'work', 'read'].includes(S.p.pose) && !night && !bringing && !focusing()) { if ((restless -= dt) <= 0) wander(); } // 專注中就好好坐著
-    else if (S.p.pose === 'sleep' && !night && (restless -= dt) <= 0) { say(vary(['睡飽了。', '嗯…起床吧。', '精神好多了。']), 4); if (focusing()) { restless = STAY(); seat[home](); } else { did = []; wander(); } } // 小睡 5 分鐘左右自己起來
+    else if (S.p.pose === 'sleep' && !night && !(T.run && T.mode === 'long') && (restless -= dt) <= 0) { say(vary(['睡飽了。', '嗯…起床吧。', '精神好多了。']), 4); if (focusing()) { restless = STAY(); seat[home](); } else { did = []; wander(); } } // 小睡 5 分鐘左右自己起來；長休息睡到時間到
     if (bubT > 0 && (bubT -= dt) <= 0) $('bubble').hidden = true;
     if (tell.length && bubT <= 0 && !night && !bringing) tell.shift()(); // 排隊等著說的話
     // 鏡頭用畫布座標（含左右延伸）。寬螢幕整個房間置中；窄螢幕跟著角色走
@@ -162,8 +171,8 @@
   const ping = t => { if (!pingOn() || !document.hidden && document.hasFocus()) return; try { const n = new Notification(cabin, { body: t, tag: 'cabin' }); n.onclick = () => { window.focus(); n.close(); }; } catch { } };
   function finish(skipped) {
     const was = T.mode, run = cfg.auto && !(skipped && !T.run) && (was === 'focus' || skipped || !!cfg.loop); // 休息完預設等人按開始，離開座位才不會一直算番茄
-    if (was === 'focus') { if (!skipped) { record(Math.round(T.total / 60)); T.round++; } setMode(!skipped && T.round % cfg.every === 0 ? 'long' : 'short', run); settle('rest'); if (!skipped) { Sound.bell(true); say('一顆番茄完成！\n' + gain(), 8); reward(); ping('一顆番茄完成！休息一下吧。'); } }
-    else { setMode('focus', run); settle(act); if (!skipped) { waiting = !run; Sound.bell(false); say(run ? '休息夠了，回到位子上。' : '休息夠了，準備好就按「開始」。', 8); ping(run ? '休息夠了，下一顆番茄開始了。' : '休息夠了，準備好就按「開始」。'); draw(); } }
+    if (was === 'focus') { if (!skipped) { record(Math.round(T.total / 60)); T.round++; } setMode(!skipped && T.round % cfg.every === 0 ? 'long' : 'short', run); (skipped ? settle : call)(restAt()); if (!skipped) { Sound.bell(true); say('一顆番茄完成！\n' + gain(), 8); reward(); ping('一顆番茄完成！休息一下吧。'); } }
+    else { setMode('focus', run); (skipped ? settle : call)(act); if (!skipped) { waiting = !run; Sound.bell(false); say(run ? '休息夠了，回到位子上。' : '休息夠了，準備好就按「開始」。', 8); ping(run ? '休息夠了，下一顆番茄開始了。' : '休息夠了，準備好就按「開始」。'); draw(); } }
   }
   function draw() {
     const r = remain(), t = fmt(r), s = today(), cur = notes.find(n => n.id === curId && !n.done);
@@ -174,7 +183,7 @@
     $('mini').textContent = `${NAME[T.mode]} ${t}　${T.run ? '暫停' : '開始'}`; if (T.run || T.mode !== 'focus') waiting = false; document.title = T.run ? `${t} ${NAME[T.mode]}｜${cabin}` : waiting ? `休息結束｜${cabin}` : cabin; S.logs = s.n;
   }
   document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => setAct(b.dataset.act));
-  $('go').onclick = $('mini').onclick = () => { if (T.run) { T.left = Math.max(1, remain()); T.run = false; } else { Sound.init(); T.end = Date.now() + T.left * 1000; T.run = true; settle(T.mode === 'focus' ? act : 'rest'); say(T.mode === 'focus' ? `專心 ${Math.ceil(T.left / 60)} 分鐘，開始。` : '放鬆一下，火正旺。'); } keep(); draw(); };
+  $('go').onclick = $('mini').onclick = () => { if (T.run) { T.left = Math.max(1, remain()); T.run = false; } else { Sound.init(); T.end = Date.now() + T.left * 1000; T.run = true; settle(T.mode === 'focus' ? act : restAt()); say(T.mode === 'focus' ? `專心 ${Math.ceil(T.left / 60)} 分鐘，開始。` : T.mode === 'long' ? '去床上躺一下，時間到再起來。' : '放鬆一下，火正旺。'); } keep(); draw(); };
   $('reset').onclick = () => setMode(T.mode); $('skip').onclick = () => finish(true);
   $('setBtn').onclick = () => { for (const k of ['focus', 'short', 'long', 'every']) $('s-' + k).value = cfg[k]; $('s-auto').checked = cfg.auto; $('s-loop').checked = !!cfg.loop; $('s-loop').disabled = !cfg.auto; $('s-pingL').hidden = !canPing; $('s-ping').checked = pingOn(); $('s-pingNo').hidden = true; $('s-awake').checked = cfg.awake !== false; $('s-bg').checked = Sound.bg; $('set').showModal(); };
   $('s-auto').onchange = e => $('s-loop').disabled = !e.target.checked;
@@ -309,8 +318,9 @@
   const HATS = [['紅', '#c8443f', '#99303a', '#e4705f'], ['湖綠', '#3f8a90', '#2c666f', '#7cc0bd'], ['芥黃', '#d99a35', '#a8702a', '#f3c468'], ['松綠', '#4f8a55', '#34643f', '#83b980'], ['靛藍', '#4b62a8', '#33437c', '#7f95d4'], ['薰衣草', '#9470b4', '#6a4d88', '#bd9bd6']];
   const TOPS = [['芥末黃', '#e3a548', '#bd7d35'], ['莓紅', '#cf5f78', '#a34360'], ['奶油白', '#efe0c4', '#cbb494'], ['霧藍', '#6f9fc0', '#4c7797'], ['抹茶', '#8fae62', '#688544'], ['可可', '#9a6a4e', '#704734']];
   let look = load('look', 'boy'), wear = load('wear', {});
-  const setLook = () => { Scene.setLook(look, { hat: HATS[wear.hat]?.slice(1), sw: TOPS[wear.sw]?.slice(1) }); $('wear').querySelectorAll('[data-look]').forEach(b => b.setAttribute('aria-pressed', b.dataset.look === look)); $('wear').querySelectorAll('.sw').forEach(b => b.setAttribute('aria-pressed', wear[b.dataset.k] === +b.dataset.i)); save('look', look); save('wear', wear); };
+  const setLook = () => { Scene.setLook(look, { hat: HATS[wear.hat]?.slice(1), sw: TOPS[wear.sw]?.slice(1), pj: wear.pj }); $('w-pj').querySelectorAll('.pj').forEach(b => { b.setAttribute('aria-pressed', (wear.pj || 0) === +b.dataset.i); Scene.paintPj(b.firstChild, +b.dataset.i); }); $('wear').querySelectorAll('[data-look]').forEach(b => b.setAttribute('aria-pressed', b.dataset.look === look)); $('wear').querySelectorAll('.sw').forEach(b => b.setAttribute('aria-pressed', wear[b.dataset.k] === +b.dataset.i)); save('look', look); save('wear', wear); };
   for (const [k, list] of [['hat', HATS], ['sw', TOPS]]) $('w-' + k).append(...list.map(([name, c, d], i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sw'; b.dataset.k = k; b.dataset.i = i; b.title = name; b.setAttribute('aria-label', name); b.style.background = `linear-gradient(90deg,${c} 65%,${d} 65%)`; b.onclick = () => { if (wear[k] === i) delete wear[k]; else wear[k] = i; setLook(); }; return b; }));
+  $('w-pj').append(...Scene.pajamas().map((name, i) => { const b = document.createElement('button'), c = document.createElement('canvas'); c.width = 34; c.height = 48; b.type = 'button'; b.className = 'pj'; b.dataset.i = i; b.append(c, name); b.onclick = () => { if (i) wear.pj = i; else delete wear.pj; setLook(); }; return b; })); // 睡衣：上床時穿的款式
   $('wear').querySelectorAll('[data-look]').forEach(b => b.onclick = () => { look = b.dataset.look; setLook(); }); setLook();
   // 貓咪：毛色八種，項圈沒選就不戴
   const kitty = load('kitty', { coat: 'orange' }), nk = () => HATS[kitty.neck]?.slice(1, 3);
@@ -357,7 +367,7 @@
     const k = themeKey.split('-')[0] || 'winter', all = Story.GIFTS.filter(q => !q.season || q.season === k || { newyear: 'winter', dragon: 'summer', moon: 'autumn', halloween: 'autumn' }[k] === q.season), fresh = all.filter(q => !bond.gifts[q.id]);
     const q = pick(fresh.length && Math.random() < .75 ? fresh : all), first = !bond.gifts[q.id]; (bond.gifts[q.id] ||= { n: 0, d: day() }).n++; bond.wait = 0; save('bond', bond);
     tell.push(() => {
-      const p = S.p, at = { warm: [412, 263], read: [262, 272], work: [78, 214] }[p.pose] || [p.x + (p.x > 400 ? -30 : 30), Math.max(212, Math.min(272, p.y + 2))]; bringing = { q, first };
+      const p = S.p, at = { warm: [412, 263], read: [262, 272], work: [78, 214], sleep: [484, 250] }[p.pose] || [p.x + (p.x > 400 ? -30 : 30), Math.max(212, Math.min(272, p.y + 2))]; bringing = { q, first };
       Scene.catGo(at, () => { S.carry = null; S.cat.dir = p.x > S.cat.x ? 1 : -1; S.cat.awake = 6; }); S.carry = q.id;
     });
   }
@@ -394,7 +404,7 @@
   $('nightGo').onclick = () => {
     $('night').close(); if (T.run) { T.left = Math.max(1, remain()); T.run = false; keep(); draw(); }
     const mix = nowMix(), amb = Sound.ambience, ms = nightMin * 60000; Sound.init();
-    Scene.go(492, 216, () => { S.p.pose = 'sleep'; idle = 1e9; }); if (S.cat.at !== 'nest') Scene.catGo('nest', Scene.catPose('sleep', nightMin * 60, -1)); else S.cat.rest = nightMin * 60;
+    errand = ''; bed(); if (S.cat.at !== 'nest') Scene.catGo('nest', Scene.catPose('sleep', nightMin * 60, -1)); else S.cat.rest = nightMin * 60;
     night = { at: Date.now(), ms, mix, amb, lamp: S.lamp }; if ($('nightMix').checked) { mixOn = 1; mixShown = ''; setMix(allMix()[1][1], false); } S.lamp = false; S.dimTo = .45; sky(); $('when').textContent = '時間：夜晚'; $('nightBtn').textContent = '起床'; say(`晚安。${nightMin} 分鐘後會全部安靜下來。`, 6);
   };
   function nightTick() {
@@ -456,7 +466,7 @@
   function apply(d, quiet) { // 換成新的內容；長得不對的項目不收。quiet：別的分頁已經存好了，這裡不用再存
     applying = true; mute = quiet; const ok = k => d[k] !== undefined && KEEP[k](d[k]);
     try {
-      const t = d.timer; if (obj(t) && NAME[t.mode] && num(t.left) && num(t.total) && num(t.end)) { const was = T.mode, rang = T.run && remain() <= 1 && t.mode !== was; Object.assign(T, t); if (t.mode !== was && !night) settle(t.mode === 'focus' ? act : 'rest'); if (rang) { Sound.bell(was === 'focus'); say(was === 'focus' ? '一顆番茄完成！' : '休息夠了，回到位子上。', 8); } }
+      const t = d.timer; if (obj(t) && NAME[t.mode] && num(t.left) && num(t.total) && num(t.end)) { const was = T.mode, rang = T.run && remain() <= 1 && t.mode !== was; Object.assign(T, t); if (t.mode !== was && !night) call(t.mode === 'focus' ? act : restAt()); if (rang) { Sound.bell(was === 'focus'); say(was === 'focus' ? '一顆番茄完成！' : '休息夠了，回到位子上。', 8); } }
       if (ok('log')) { fill(log, d.log); const r = log[day()]; stat = { d: day(), n: r?.n || 0, m: r?.m || 0 }; save('stat', stat); save('log', log); trace(); }
       if (ok('bond')) { Object.assign(bond, clone(d.bond)); S.bond = lv(); save('bond', bond); } if (ok('mail')) { Object.assign(post, clone(d.mail)); save('mail', post); mailSpot(); }
       if (ok('notes')) { notes = clone(d.notes); save('notes', notes); } if (ok('cur')) { curId = d.cur; save('cur', curId); } if (ok('yt')) { yts = clone(d.yt); save('yt', yts); drawYt(); } if (ok('mix')) { if (mixOn >= MIX0.length) mixOn = -1; mixes = clone(d.mix); save('mix', mixes); drawMix(); } if (ok('mix0')) { mix0 = clone(d.mix0); save('mix0', mix0); drawMix(); }
@@ -568,6 +578,7 @@
   S.weather = load('weather', 0); S.lamp = load('lamp', true); S.string = load('string', load('tree', true)); // 以前樹和燈串共用 tree 這個開關
   if (T.run && remain() <= 0) { const m = T.mode; if (m === 'focus') { record(Math.round(T.total / 60), new Date(T.end)); T.round++; setTimeout(reward); } setMode(m !== 'focus' ? 'focus' : T.round % cfg.every ? 'short' : 'long'); } // 關著網頁時響的，記在響的那一天
   if (T.run && T.mode === 'focus') { home = act; const p = S.p; p.pose = act; if (act === 'read') p.x = 312; }
+  if (T.run && T.mode === 'long') { home = 'sleep'; Object.assign(S.p, { pose: 'sleep', pj: true, x: 492, y: 216 }); idle = 1e9; } // 長休息中重新整理，人還在床上
   drawMusic(); drawNotes(); draw(); const beat = () => { if (T.run && remain() <= 0) pull(); if (T.run && remain() <= 0) finish(false); else draw(); }; // 先看別的分頁是不是已經記了這一顆
   setInterval(beat, 250);
   // 分頁切到背景時，瀏覽器會把計時器放慢到一分鐘一次；用 Worker 叫醒，鈴聲和通知才會準

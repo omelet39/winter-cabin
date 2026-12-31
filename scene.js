@@ -12,7 +12,7 @@ const Scene = (() => {
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const S = {
     t: 0, fire: 1, lamp: true, tree: true, weather: 0, music: false, logs: 0, papers: 2,
-    p: { x: 380, y: 261, dir: 1, pose: 'warm', path: [], cb: null, f: 0, cozy: false, nap: false, act: '', actT: 0, gap: 60, swap: 0, sip: 0, thirst: 40 },
+    p: { x: 380, y: 261, dir: 1, pose: 'warm', path: [], cb: null, f: 0, cozy: false, nap: false, pj: false, act: '', actT: 0, gap: 60, swap: 0, sip: 0, thirst: 40 },
     cat: { awake: 0 }, glow: 1, day: 0, dayTo: 0, door: 0, doorTo: 0, robe: 0, robeTo: 0, total: 0, days: {}, ev: null, parcel: 0, party: 0,
     tw: 0, twTo: 0, twK: 'dusk', dim: 0, dimTo: 0, bond: 0, carry: null, mail: 0 // 晨昏、睡前變暗、貓的親近程度、貓叼著的東西、門口的信
   };
@@ -399,13 +399,30 @@ const Scene = (() => {
   const C = { skin: '#f6c9a0', skinD: '#dd9f7c', hair: '#5a3226', hairL: '#7c4a34', hat: '#c8443f', hatD: '#99303a', cream: '#f7ecd8', creamD: '#d8c3ab', sw: '#e3a548', swD: '#bd7d35', pant: '#3f5570', pantD: '#2f4058', boot: '#6a3b2b', book: '#35616b' };
   // 兩種造型：boy 短髮、紅帽、芥末黃毛衣；girl 長髮、藍綠帽、莓紅毛衣與裙子
   const LOOK = { boy: { hat: '#c8443f', hatD: '#99303a', hatL: '#e4705f', sw: '#e3a548', swD: '#bd7d35', hair: '#5a3226', hairL: '#7c4a34' }, girl: { hat: '#3f8a90', hatD: '#2c666f', hatL: '#7cc0bd', sw: '#cf5f78', swD: '#a34360', hair: '#7a4128', hairL: '#a86238' } };
-  let girl = false, worn = ['boy', {}]; const setLook = (k, wear = {}) => { worn = [k, wear]; girl = k === 'girl'; Object.assign(C, LOOK[k]); const ft = TH.fit; if (ft) { [C.hat, C.hatD, C.hatL] = ft.hat; [C.sw, C.swD] = ft.sw; if (girl) { [C.sw, C.swD, C.hat, C.hatD] = [ft.hat[0], ft.hat[1], ft.sw[0], ft.sw[1]]; C.hatL = C.cream; } } if (wear.hat) [C.hat, C.hatD, C.hatL] = wear.hat; if (wear.sw) [C.sw, C.swD] = wear.sw; }; setLook('boy');
+  // 睡衣：S.p.pj 為真時整套換掉（不戴毛帽、不圍圍巾），畫完換回來。存檔記的是順序，新款式只能加在最後面
+  const PJS = [
+    { name: '素面', sw: '#9fc0e6', swD: '#7698c6', girl: ['#f2b3c6', '#d489a2'] },
+    { name: '星空', sw: '#4d5a9c', swD: '#38427a', cap: 'night', pat: (c, y, h) => { for (const [x, d] of [[-5, 3], [2, 2], [-2, 6], [4, 7], [-6, 9]]) if (d < h) R(c, x, y - h + d, 1, 1, '#ffe08a'); } },
+    { name: '條紋', sw: '#f3ead8', swD: '#d8c8b0', pat: (c, y, h) => { for (const x of [-6, -3, 2, 5]) R(c, x, y - h, 1, h, '#6fa38c'); } },
+    { name: '格子', sw: '#c4574f', swD: '#97403c', pat: (c, y, h) => { for (const x of [-5, 3]) R(c, x, y - h, 2, h, '#7d2f33'); for (let d = 2; d < h; d += 4) R(c, -7, y - h + d, 14, 1, '#f3c9a0'); } },
+    { name: '小熊', sw: '#b98a60', swD: '#8f6645', cap: 'bear', pat: (c, y, h) => { R(c, -4, y - h + 3, 8, h - 3, '#f0dcc0'); } },
+    { name: '草莓', sw: '#fdeef0', swD: '#e8c4cc', pat: (c, y, h) => { for (const [x, d] of [[-5, 3], [2, 3], [-2, 7], [4, 8]]) if (d + 1 < h) { R(c, x, y - h + d, 2, 2, '#dc4a55'); R(c, x, y - h + d - 1, 1, 1, '#5f9a55'); } } }
+  ];
+  let pjAt = 0; const pj = () => PJS[pjAt] || PJS[0];
+  const dressed = f => { if (!S.p.pj) return f(); const k = { ...C }, q = pj(), [a, b] = girl && q.girl || [q.sw, q.swD]; Object.assign(C, { sw: a, swD: b, pant: a, pantD: b, boot: '#f7ecd8' }); f(); Object.assign(C, k); };
+  const pjCap = (c, y) => {
+    const k = pj().cap;
+    if (k === 'night') { R(c, -7, y - 16, 14, 4, C.sw); R(c, -6, y - 18, 11, 2, C.sw); R(c, -9, y - 17, 5, 4, C.swD); R(c, -11, y - 14, 4, 6, C.swD); R(c, -12, y - 9, 4, 4, C.cream); R(c, -8, y - 13, 16, 3, C.cream); R(c, 1, y - 16, 1, 1, '#ffe08a'); R(c, -3, y - 17, 1, 1, '#ffe08a'); }
+    if (k === 'bear') { for (const x of [-8, 3]) { R(c, x, y - 18, 5, 5, C.sw); R(c, x + 1, y - 17, 3, 3, '#f0dcc0'); } R(c, -7, y - 15, 14, 5, C.sw); R(c, -8, y - 13, 16, 3, C.sw); R(c, -8, y - 11, 4, 11, C.sw); R(c, -8, y - 11, 1, 11, C.swD); R(c, 4, y - 14, 3, 3, C.swD); }
+  };
+  let girl = false, worn = ['boy', {}]; const setLook = (k, wear = {}) => { worn = [k, wear]; pjAt = wear.pj || 0; girl = k === 'girl'; Object.assign(C, LOOK[k]); const ft = TH.fit; if (ft) { [C.hat, C.hatD, C.hatL] = ft.hat; [C.sw, C.swD] = ft.sw; if (girl) { [C.sw, C.swD, C.hat, C.hatD] = [ft.hat[0], ft.hat[1], ft.sw[0], ft.sw[1]]; C.hatL = C.cream; } } if (wear.hat) [C.hat, C.hatD, C.hatL] = wear.hat; if (wear.sw) [C.sw, C.swD] = wear.sw; }; setLook('boy');
   function head(c, y, back, blink, down = 0) {
     if (girl) { if (back) { R(c, -8, y - 8, 16, 18, C.hair); for (const i of [-5, 0, 4]) R(c, i, y - 6, 1, 14, C.hairL); } else { R(c, -10, y - 8, 6, 18, C.hair); R(c, -8, y - 5, 1, 13, C.hairL); } }
     R(c, -7, y - 11, 14, 11, C.hair); if (!back) { R(c, -5, y - 9, 12, 9, C.skin); R(c, -5, y - 9, 12, 2, C.hair); R(c, -5, y - 7, 2, 3, C.hair); R(c, -6, y - 5, 2, 2, C.skinD); if (blink) { R(c, 0, y - 4 + down, 2, 1, '#2b1420'); R(c, 4, y - 4 + down, 2, 1, '#2b1420'); } else { R(c, 0, y - 6 + down, 2, 3, '#2b1420'); R(c, 4, y - 6 + down, 2, 3, '#2b1420'); } R(c, -2, y - 3 + down, 2, 1, '#ee8f7c'); R(c, 5, y - 3 + down, 2, 1, '#ee8f7c'); } else { R(c, -5, y - 8, 3, 6, C.hairL); if (!girl) { R(c, -7, y, 14, 1, C.hair); R(c, -4, y - 3, 8, 4, C.skinD); } }
     if (girl && !back && !blink) { R(c, -1, y - 7 + down, 1, 1, '#2b1420'); R(c, 6, y - 7 + down, 1, 1, '#2b1420'); }
-    const hk = TH.hat; if (hk) {
+    const hk = S.p.pj ? 'none' : TH.hat; if (hk) {
       if (hk !== 'witch' && hk !== 'straw' && hk !== 'bucket') { R(c, -7, y - 14, 14, 4, C.hair); R(c, -5, y - 16, 10, 2, C.hair); R(c, -4, y - 15, 5, 1, C.hairL); if (!back) R(c, 4, y - 10, 3, 2, C.hair); }
+      if (S.p.pj) return pjCap(c, y);
       if (hk === 'pin') { if (girl || TH.pin === '#a9dce4') { R(c, -7, y - 13, 4, 4, TH.pin); R(c, -6, y - 12, 2, 2, '#fff6d8'); } }
       else if (hk === 'band') { R(c, -8, y - 13, 16, 2, C.hat); R(c, 4, y - 13, 4, 2, C.hatD); R(c, -10, y - 13, 3, 4, C.hat); }
       else if (hk === 'straw') { R(c, -6, y - 17, 13, 6, '#ecca7c'); R(c, -5, y - 18, 11, 1, '#f7dfa0'); R(c, 3, y - 17, 4, 6, '#cfa552'); R(c, -6, y - 13, 13, 2, C.hat); R(c, -12, y - 11, 25, 2, '#ecca7c'); R(c, -12, y - 11, 25, 1, '#f7dfa0'); R(c, 6, y - 10, 7, 1, '#cfa552'); }
@@ -415,8 +432,8 @@ const Scene = (() => {
     }
     R(c, -7, y - 17, 14, 6, C.hat); R(c, -5, y - 19, 10, 2, C.hat); R(c, 3, y - 17, 4, 5, C.hatD); R(c, -4, y - 18, 3, 1, C.hatL); R(c, -8, y - 12, 16, 4, C.cream); for (let i = 0; i < 5; i++) R(c, -6 + i * 3, y - 12, 1, 4, C.creamD); R(c, -2, y - 23, 5, 5, C.cream); R(c, 1, y - 20, 2, 2, C.creamD);
   }
-  function torso(c, y, h = 12) { R(c, -7, y - h, 14, h, C.sw); R(c, 3, y - h, 4, h, C.swD); for (let i = -6; i < 6; i += 4) { R(c, i, y - h + 5, 2, 1, C.cream); R(c, i + 1, y - h + 6, 2, 1, C.hat); } R(c, -7, y - 2, 14, 2, C.swD); }
-  const scarf = (c, y) => { if (!TH.scarf) { R(c, -5, y, 10, 2, C.swD); return; } R(c, -7, y - 1, 14, 4, C.hat); R(c, 2, y - 1, 5, 4, C.hatD); R(c, -5, y + 3, 4, 6, C.hat); R(c, -5, y + 8, 4, 1, C.cream); };
+  function torso(c, y, h = 12) { R(c, -7, y - h, 14, h, C.sw); R(c, 3, y - h, 4, h, C.swD); if (S.p.pj) { R(c, -4, y - h, 8, 2, C.cream); for (let i = 3; i < h - 2; i += 3) R(c, 0, y - h + i, 1, 1, C.cream); pj().pat?.(c, y, h); return; } for (let i = -6; i < 6; i += 4) { R(c, i, y - h + 5, 2, 1, C.cream); R(c, i + 1, y - h + 6, 2, 1, C.hat); } R(c, -7, y - 2, 14, 2, C.swD); }
+  const scarf = (c, y) => { if (S.p.pj || !TH.scarf) { R(c, -5, y, 10, 2, C.swD); return; } R(c, -7, y - 1, 14, 4, C.hat); R(c, 2, y - 1, 5, 4, C.hatD); R(c, -5, y + 3, 4, 6, C.hat); R(c, -5, y + 8, 4, 1, C.cream); };
   const arm = (c, d, y, o, col) => { const B = (x, y, w, h, k) => R(c, d < 0 ? x : -x - w, y, w, h, k); B(-10, y, 4, 7, col); for (let i = 1; i <= o; i++) B(-10 - i, y - i, 4, 5, col); B(-11 - o, y - o - 2, 3, 3, C.skin); }; // 伸懶腰：手短短地往斜上 45 度小伸一下，不舉高（使用者要求）
   const zed = (X, Y, z, a) => { g.globalAlpha = a; R(g, X, Y, z, 1, '#fff'); line(g, X + z - 1, Y + 1, X, Y + z - 1, '#fff'); R(g, X, Y + z, z, 1, '#fff'); g.globalAlpha = 1; }; // 睡著的 Z
   function drawPerson() {
@@ -426,7 +443,7 @@ const Scene = (() => {
       g.fillStyle = 'rgba(30,12,20,.35)'; g.fillRect(Math.round(p.x) - 14, Math.round(p.y) - 1, 28, 4);
       figure(p.x, p.y, p.dir, c => { const bk = p.pose === 'reach';
         for (const [x, d, c1] of [[-5, a, C.pantD], [1, -a, C.pant]]) { R(c, x + d, -9, 4, 7, c1); R(c, x + d, -3, 6, 3, C.boot); }
-        if (girl) { R(c, -8, -11 - up, 16, 5, C.swD); R(c, -8, -7 - up, 16, 1, C.cream); } torso(c, -8 - up); const ay = -19 - up;
+        if (girl && !p.pj) { R(c, -8, -11 - up, 16, 5, C.swD); R(c, -8, -7 - up, 16, 1, C.cream); } torso(c, -8 - up); const ay = -19 - up;
         if (bk) { R(c, -9, ay - 7, 4, 10, C.sw); R(c, 6, ay - 7, 4, 10, C.swD); R(c, -9, ay - 9, 4, 3, C.skin); R(c, 6, ay - 9, 4, 3, C.skin); } else if (p.pose === 'drink') { R(c, 0, ay + 4, 8, 4, C.swD); R(c, 6, ay + 1 + br, 6, 6, C.cream); R(c, 12, ay + 3 + br, 1, 2, C.cream); R(c, 6, ay + 4 + br, 2, 3, C.skin); } else { R(c, -4 - a, ay + 2, 4, 6, C.swD); R(c, -4 - a, ay + 7, 4, 3, C.skin); }
         head(c, ay + 1, bk, blink); scarf(c, ay); });
       if (p.pose === 'drink') steam(p.x + 14 * p.dir, p.y - 34);
@@ -485,7 +502,7 @@ const Scene = (() => {
     for (const a of [x - 6, x + w + 1]) { box(a, 126, 5, 50, '#7a4632', '#d29a66'); R(g, a, 124, 5, 2, '#d29a66'); }
     R(g, x - 1, 154, w + 2, 64, '#2b1420'); R(g, x, 154, w, 62, '#ead9c0'); R(g, x, 154, 1, 62, '#fff8ea');
     box(cx - 20, 145, 40, 18, '#f7ecd8', '#fff8ea'); R(g, cx - 18, 159, 36, 4, '#d8c3ab');
-    if (zz) figure(cx, 169, 1, c => { torso(c, 4, 8); head(c, -1, false, true, 1); });
+    if (zz) dressed(() => figure(cx, 169, 1, c => { torso(c, 4, 8); head(c, -1, false, true, 1); }));
     g.drawImage(quilts[zz ? 1 + blow : 0], x - 2, 140);
   }
   function drawSeat() {
@@ -666,7 +683,7 @@ const Scene = (() => {
     g.drawImage(bg, -PAD, -TOP); drawWindow(); drawDoor(); wires(); drawClock(); drawNotice(); at(g, 'fire', () => { drawFlame(); drawWood(); }); at(g, 'gram', () => { drawBoard(); drawGram(); }); at(g, 'shelf', drawBooks); at(g, 'jars', drawStars); drawCalendar(); drawRobe();
     const p = S.p, q = [];
     q.push([200, () => at(g, 'desk', drawSeat)], [181, () => at(g, 'tree', drawTree)], [234, () => { drawBed(); if (p.pose === 'sleep') drawPerson(); }], [214, () => at(g, 'cattree', drawCatTree)], [NEST.y, drawNest], [180, drawMail], [cat.at === 'desk' || cat.jump && cat.jump.at === 'desk' ? 199 : cat.at === 'bed' || cat.jump && cat.jump.at === 'bed' ? 235 : cat.at === 'nest' || cat.jump && cat.jump.at === 'nest' ? NEST.y + 1 : cat.at !== 'floor' || cat.jump ? 215 : Math.max(cat.y, 214.5), () => inNest() || drawCat()], [255, () => at(g, 'table', drawTable)], [254, () => at(g, 'chair', () => { drawChairBack(); if (p.pose === 'read') drawPerson(); drawChairFront(); })]);
-    if (p.pose === 'work') q.push([201, () => at(g, 'desk', drawPerson)]); else if (p.pose !== 'sleep' && p.pose !== 'read') q.push([p.y, drawPerson]);
+    if (p.pose === 'work') q.push([201, () => at(g, 'desk', drawPerson)]); else if (p.pose !== 'sleep' && p.pose !== 'read') q.push([p.y, () => dressed(drawPerson)]);
     q.sort((a, c) => a[0] - c[0]).forEach(e => e[1]()); light(); emissive(); drawDraft(); if (S.dim > 0) { g.globalAlpha = S.dim * .34; R(g, -PAD, -TOP, CW, H, '#0a0716'); g.globalAlpha = 1; }
   }
 
@@ -674,7 +691,7 @@ const Scene = (() => {
   function go(x, y, cb) { // 座位和家具旁的點可以直接給；隨意的地點先用 free 移出家具
     const p = S.p;
     if (p.pose === 'sleep') { p.x = 492; p.y = 216; } else if (p.pose === 'work') { p.x = 44; p.y = LANE; } else if (p.pose === 'read') { p.x = 312; p.y = 238; }
-    p.path = route(p.x, p.y, x, y); p.cb = cb || null; p.pose = 'walk';
+    p.path = route(p.x, p.y, x, y); p.cb = cb || null; p.pose = 'walk'; p.pj = false;
   }
   function step(dt) {
     const p = S.p; S.t += dt; S.fire = Math.max(.3, S.fire - dt / 900); catStep(dt); if (S.ev && (S.ev.t += dt) > 10) S.ev = null; if (S.door !== S.doorTo) S.door = still ? S.doorTo : S.door < S.doorTo ? Math.min(1, S.door + dt * 1.3) : Math.max(0, S.door - dt * 1.6); if (S.robe !== S.robeTo) S.robe = still ? S.robeTo : S.robe < S.robeTo ? Math.min(1, S.robe + dt * 2.6) : Math.max(0, S.robe - dt * 2.6); if (S.day !== S.dayTo) S.day = S.day < S.dayTo ? Math.min(S.dayTo, S.day + dt * .7) : Math.max(S.dayTo, S.day - dt * .7);
@@ -704,5 +721,11 @@ const Scene = (() => {
   // 換裝視窗裡的貓：畫在傳進來的小畫布上
   const paintCat = (cv2, k, nk) => { const [t1, c1] = mk(34, 34), [t2, c2] = mk(34, 34), c = cv2.getContext('2d'); c1.translate(17, 31); const t = S.t; S.t = 1; catArt(c1, 'sit', COATS[k], nk, { f: 0 }); S.t = t; c2.drawImage(t1, 0, 0); c2.globalCompositeOperation = 'source-in'; c2.fillStyle = '#2b1420'; c2.fillRect(0, 0, 34, 34); c.clearRect(0, 0, 34, 34); for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) c.drawImage(t2, x, y); c.drawImage(t1, 0, 0); };
   const canLight = () => LIT.includes(TH.string?.[0] || 'bulb'); // 旗子和香包本來就不會亮
-  return { S, canLight, setLook, setCat, paintCat, coats: () => Object.entries(COATS).map(([k, v]) => [k, v.name]), setTheme, theme: () => TH, themes: () => Object.entries(TK.T).map(([k, t]) => [k, t.name]), catGo, catHold, catPose, free, blocked, spot, FLOOR, PAD, TOP, XR, CW, H, LANE, go, anchor, onFrame: f => hooks.push(f), tick: step, view, start: () => view(window), set focus(r) { focus = r; } };
+  // 換裝視窗裡的睡衣小圖：穿著第 i 款站著
+  const paintPj = (cv2, i) => {
+    const [t1, c1] = mk(34, 48), [t2, c2] = mk(34, 48), c = cv2.getContext('2d'), was = [S.p.pj, pjAt]; S.p.pj = true; pjAt = i; c1.translate(17, 46);
+    dressed(() => { for (const x of [-5, 1]) { R(c1, x, -9, 4, 7, x < 0 ? C.pantD : C.pant); R(c1, x, -3, 6, 3, C.boot); } torso(c1, -8); R(c1, -4, -17, 4, 6, C.swD); R(c1, -4, -12, 4, 3, C.skin); head(c1, -18, false, false); scarf(c1, -19); }); [S.p.pj, pjAt] = was;
+    c2.drawImage(t1, 0, 0); c2.globalCompositeOperation = 'source-in'; c2.fillStyle = '#2b1420'; c2.fillRect(0, 0, 34, 48); c.clearRect(0, 0, 34, 48); for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) c.drawImage(t2, x, y); c.drawImage(t1, 0, 0);
+  };
+  return { S, canLight, paintPj, pajamas: () => PJS.map(q => q.name), setLook, setCat, paintCat, coats: () => Object.entries(COATS).map(([k, v]) => [k, v.name]), setTheme, theme: () => TH, themes: () => Object.entries(TK.T).map(([k, t]) => [k, t.name]), catGo, catHold, catPose, free, blocked, spot, FLOOR, PAD, TOP, XR, CW, H, LANE, go, anchor, onFrame: f => hooks.push(f), tick: step, view, start: () => view(window), set focus(r) { focus = r; } };
 })();
